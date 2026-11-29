@@ -37,17 +37,19 @@ test('signed Worlds sign-out invalidates both previous credentials for the linke
         const {kty, crv, x} = await exportJWK(publicKey);
         const kid = 'fixture', subject = token();
         const config = worldsConfig({...env, WORLDS_HUB_SESSION_EVENT_JWK: JSON.stringify({kty, crv, x, kid})}, query)!;
-        const local = {AUTH_COOKIE_SECRET: 'a local test signing secret long enough', worlds: worldsAccounts(config, query)};
+        const local = {AUTH_COOKIE_SECRET: 'a local test signing secret long enough', worlds: worldsAccounts(config, query),
+            verifyHfIdentity: async (connection: string | undefined, accountId: string) =>
+                connection === 'hf-for-' + accountId};
         const auth = profileAuthConfig(local, profiles);
         const account = (cookie: string) => requestAccount(new Request(origin + '/api/session', {headers: {cookie}}), auth);
-        const login = async (username: string) => {
+        const login = async (username: string, id: string) => {
             const response = await sessionResponse(new Request(origin + '/api/session', {
-                method: 'POST', headers: {origin}, body: JSON.stringify({mode: 'login', username})
+                method: 'POST', headers: {origin, cookie: 'slop_hf=hf-for-' + id}, body: JSON.stringify({mode: 'login', username})
             }), local, profiles);
             assert.equal(response.status, 200);
             return response.headers.get('set-cookie')!.split(';')[0];
         };
-        const legacy = await login(linked.name), unrelated = await login(other.name);
+        const legacy = await login(linked.name, linked.id), unrelated = await login(other.name, other.id);
         const cutoff = Math.ceil(Date.now() / 1000) * 1000;
         await query('INSERT INTO worlds_identity_links(issuer,subject,local_user_id) VALUES($1,$2,$3)', [issuer, subject, linked.id]);
         async function central(authenticatedAt: number) {
@@ -547,8 +549,8 @@ test('Slop Worlds linking checks both proofs and atomically keeps the local prof
         assert.equal(account.id, protectedProfile.id);
         assert.equal(account.hfConnectionId, undefined);
         assert.equal(await accountIsCurrent(account, auth), true);
-        assert.equal((await requestAccount(sessionRequest(second.cookie + '; ' + openCookie), auth))?.id, open.id,
-            'An active legacy login does not switch accounts silently');
+        await assert.rejects(() => requestAccount(sessionRequest(second.cookie + '; ' + openCookie), auth),
+            'A pending legacy login has no access and does not switch accounts silently');
         const switchAccount = (originHeader = origin) => worldsResponse(new Request(origin + '/auth/worlds/play', {method: 'POST',
             headers: {origin: originHeader, cookie: second.cookie + '; ' + openCookie}, body: new URLSearchParams({csrf: second.csrf})
         }), config, local, profiles, query);
@@ -559,7 +561,8 @@ test('Slop Worlds linking checks both proofs and atomically keeps the local prof
             const response = await sessionResponse(sessionRequest(second.cookie, method), auth, profiles);
             assert.equal(response.status, 200);
             const body = await response.json() as Record<string, unknown>;
-            assert.deepEqual(body.account, {id: account.id, name: account.name, expiresAt: account.expiresAt});
+            assert.deepEqual(body.account, {id: account.id, name: account.name, expiresAt: account.expiresAt,
+                ...(method === 'GET' ? { identityVerified: true } : {})});
             assert.equal(body.token, undefined);
             assert.doesNotMatch(JSON.stringify(body), /worldsSessionKey|hfConnectionId/);
         }

@@ -46,6 +46,18 @@ try {
     assert.equal(await central.locator('#authForm').isVisible(),false,'Worlds mode must not offer local username or password authentication');
     const link=central.locator('#worldsSignIn a');assert.equal(await link.isVisible(),true);assert.match(await link.getAttribute('href')??'',/^\/auth\/start\?/);
     assert.ok(await central.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    const transition = await browser.newPage({locale: 'de-DE', viewport: {width: 320, height: 740}});
+    await transition.route('**/api/config', route => route.fulfill({json: {
+        authEnabled: true, worldsEnabled: true, worldsTransition: true, hfRequired: true
+    }}));
+    await transition.route('**/api/session', route => route.fulfill({status: 401, json: {}}));
+    await transition.goto(base);
+    await transition.getByRole('link', { name: 'Mit Worlds anmelden', exact: true }).waitFor();
+    assert.equal(await transition.locator('#authForm').isVisible(), false);
+    await transition.getByText('Vorhandenes Slop-Profil übernehmen', {exact: true}).click();
+    assert.equal(await transition.getByRole('button', {name: 'Bisheriges Profil bestätigen'}).isVisible(), true);
+    assert.equal(await transition.locator('#authSubmit').isVisible(), false);
+    await transition.close();
     for(const locale of ['de-DE','en-GB']){
         const expiry=await browser.newPage({locale,viewport:{width:320,height:740}});
         await expiry.clock.install();

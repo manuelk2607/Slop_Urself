@@ -21,6 +21,8 @@ export const cloudflareWorldsQuery = (env: Env): PgQuery => async (text, values)
 export function cloudflareAuth(env: Env, profiles = serviceProfiles(env)) {
     const query = cloudflareWorldsQuery(env);
     return profileAuthConfig({
-        ...env, worlds: worldsAccounts(worldsConfig(env, query), query)
+        ...env, worlds: worldsAccounts(worldsConfig(env, query), query),
+        verifyHfIdentity: async (connection: string | undefined, accountId: string) =>
+            Boolean((await service(env, '/hf/identity', { connection, accountId })).verified)
     }, profiles);
 }

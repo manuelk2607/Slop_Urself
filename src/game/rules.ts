@@ -4,9 +4,12 @@ import { gameOptions, assignTasks, type GameOptions } from './options';
 import type { SharedImage } from './images';
 import { isArchiveGame, type ArchiveClip } from './archive-play';
 import { resetReady, startProblem } from './participants';
+import type { GenerationStage, GenerationView } from '../shared/generation';
 
 export type GameState = 'LOBBY' | 'IDLE' | 'GENERATING' | 'VOTING' | 'GUESS_REVIEW' | 'RESULTS' | 'GAME_OVER';
-export const DISCONNECT_GRACE_MS = 15_000;
+// Mobile backgrounding and HF approval commonly outlast a short network retry.
+// Explicit leaving still removes immediately; disconnected players cannot vote.
+export const DISCONNECT_GRACE_MS = 90_000;
 
 export interface Player {
     id: string;
@@ -32,6 +35,7 @@ export interface Room {
     state: GameState;
     activeCreatorIndex: number;
     currentVotes: Record<string, number>;
+    ballotId?: string;
     currentRound: number;
     maxRounds: number;
     roundPlayers?: string[];
@@ -42,12 +46,17 @@ export interface Room {
     currentPrompt: string;
     currentVideoUrl: string;
     generationId?: string;
+    generationStartedAt?: number;
+    generationStage?: GenerationStage;
     generationJob?: AiJob;
     generationRetryAt?: number;
-    lastResult?: { authorName: string; roundPoints: number };
+    lastResult?: { authorName: string; roundPoints: number; abstentions?: number };
+    previewDeadline?: number;
+    previewConfirmed?: boolean;
     options?: GameOptions;
     imageProfile?: 'bounded';
     sharedImage?: SharedImage;
+    sharedImagePending?: boolean;
     tasks?: Record<string, string>;
     guesses?: Record<string, { text: string; correct?: boolean }>;
     guessesReviewed?: boolean;
@@ -62,8 +71,10 @@ export interface Room {
 export function activeCreator(room: Room) {
     return room.players[room.activeCreatorIndex];
 }
+export const roomAccountIds = (room: Room) => [...new Set(room.players.map(p => p.accountId).filter((id): id is string => Boolean(id)))];
 
 export function startRounds(room: Room) {
+    room.ballotId = crypto.randomUUID();
     room.roundPlayers = room.players.map(p => p.id);
     room.pendingCreators = [...room.roundPlayers];
     room.currentRound = 1;
@@ -84,6 +95,7 @@ export function extendRound(room: Room) {
     room.pendingCreators = [...room.roundPlayers];
     room.activeCreatorIndex = 0;
     room.currentVotes = {};
+    room.ballotId = crypto.randomUUID();
     room.currentPrompt = '';
     room.currentVideoUrl = '';
     room.lastResult = undefined;
@@ -127,6 +139,7 @@ export function advanceTurn(room: Room) {
     else { room.activeCreatorIndex = (room.activeCreatorIndex + 1) % room.players.length; room.currentRound++; room.state = 'IDLE'; }
     room.videoNumber = (room.videoNumber || room.currentRound - 1) + 1;
     room.currentVotes = {};
+    room.ballotId = crypto.randomUUID();
     room.currentPrompt = '';
     room.currentVideoUrl = '';
     room.lastResult = undefined;
@@ -145,6 +158,7 @@ export function publicPlayers(room: Room) {
 
 export function roomSnapshot(room: Room, viewerId?: string) {
     const creator = activeCreator(room);
+    room.ballotId ||= crypto.randomUUID();
     return {
         roomId: room.code, playerCount: room.players.filter(p => p.connected).length,
         spectators: (room.spectators || []).map(({ id, name, connected }) => ({ id, name, connected })),
@@ -154,16 +168,22 @@ export function roomSnapshot(room: Room, viewerId?: string) {
         players: publicPlayers(room), hostId: room.hostId, gameState: room.state,
         currentRound: room.currentRound, maxRounds: room.maxRounds,
         videoNumber: room.videoNumber || room.currentRound,
+        ballotId: room.ballotId,
         turnNumber: room.roundPlayers ? Math.max(1, room.roundPlayers.indexOf(creator?.id || '') + 1) : undefined,
         turnCount: room.roundPlayers?.length,
         nextRound: nextRoundNumber(room), quota: room.quota, extensionQuota: room.extensionQuota,
         activeCreatorId: creator?.id, activeCreatorName: creator?.name,
+        generation: generationView(room),
         currentVideoUrl: room.currentVideoUrl, lastResult: room.lastResult, phaseKey: room.phaseKey, phaseDeadline: room.phaseDeadline, serverTime: Date.now(),
         archiveAuthor: isArchiveGame(room) ? room.archiveCurrent?.creatorName : undefined,
         archiveResults: room.archiveResults,
         votedPlayerIds: Object.keys(room.currentVotes),
+        voting: ballotProgress(room),
+        hasAbstained: viewerId ? room.currentVotes[viewerId] === 0 : false,
+        previewDeadline: room.previewDeadline, previewConfirmed: room.previewConfirmed,
         options: gameOptions(room.options),
         sharedImageUrl: room.sharedImage ? `/api/rooms/${room.code}/image?id=${room.sharedImage.id}` : undefined,
+        sharedImagePending: Boolean(room.sharedImagePending),
         ownTask: viewerId === creator?.id ? room.tasks?.[viewerId] : undefined,
         ownGuess: viewerId ? room.guesses?.[viewerId]?.text : undefined,
         task: room.players.some(p => p.id === viewerId) ? revealedTask(room) : undefined,
@@ -171,6 +191,22 @@ export function roomSnapshot(room: Room, viewerId?: string) {
         reviewGuesses: room.state === 'GUESS_REVIEW' && viewerId === creator?.id ? guessList(room) : undefined,
         reveal: ['RESULTS', 'GAME_OVER'].includes(room.state) ? { prompt: room.currentPrompt, task: room.tasks?.[creator?.id || ''], guesses: guessList(room) } : undefined
     };
+}
+
+export function generationView(room: Room): GenerationView | undefined {
+    const startedAt = room.generationStartedAt || room.generationJob?.submittedAt;
+    if (room.state !== 'GENERATING' || !room.generationId || !Number.isSafeInteger(startedAt) || !startedAt || startedAt < 0) return undefined;
+    return { id: room.generationId, startedAt, stage: room.generationJob?.status === 'complete' ? 'archive' : room.generationStage || 'result' };
+}
+
+export function ballotProgress(room: Room) {
+    const includesCreator = gameOptions(room.options).mode === 'archive-vote';
+    const creator = activeCreator(room)?.id;
+    const submitted = Object.keys(room.currentVotes).filter(id => includesCreator || id !== creator);
+    // Departed voters retain their accepted vote and place in the denominator;
+    // only a departed uncast vote ceases to be due. Spectators never enter it.
+    const eligible = new Set([...room.players.filter(player => includesCreator || player.id !== creator).map(player => player.id), ...submitted]);
+    return { voted: submitted.length, total: eligible.size };
 }
 
 export function finalStandings(room: Room) {
@@ -193,9 +229,8 @@ export function removePlayer(room: Room, playerId: string) {
     if (room.pendingCreators) room.pendingCreators = room.pendingCreators.filter(id => id !== playerId);
     room.players.splice(index, 1);
     resetReady(room);
-    delete room.currentVotes[playerId];
-    if (room.guesses) delete room.guesses[playerId];
-    if (room.voteDetails) delete room.voteDetails[playerId];
+    // Accepted ballots remain immutable when their voter leaves. Only uncast
+    // votes cease to be due; retained details still belong in persistence.
     if (!room.players.length) return skippedGenerations;
     if (index < room.activeCreatorIndex) room.activeCreatorIndex--;
     room.activeCreatorIndex %= room.players.length;
@@ -205,6 +240,7 @@ export function removePlayer(room: Room, playerId: string) {
     }
     if (room.hostId === playerId) room.hostId = (room.players.find(p => p.connected) || room.players[0]).id;
     if (wasActive && ['IDLE', 'GENERATING', 'VOTING', 'GUESS_REVIEW'].includes(room.state)) {
+        room.ballotId = crypto.randomUUID();
         room.state = 'IDLE';
         room.currentVotes = {};
         room.currentPrompt = '';
@@ -220,15 +256,30 @@ export function removePlayer(room: Room, playerId: string) {
 }
 
 // Complete synchronously before any persistence await, so a second vote cannot score twice.
-export function finishVoting(room: Room, confirmedSolo = false, abstainMissing = false) {
+export function beginViewing(room: Room, now = Date.now()) {
+    room.previewConfirmed = false;
+    room.previewDeadline = !isArchiveGame(room) && room.players.length > 1 ? now + 45_000 : undefined;
+}
+export function confirmPreview(room: Room, player: Player, payload: Record<string, unknown>) {
+    if (room.state !== 'VOTING' || activeCreator(room)?.id !== player.id) return false;
+    if (payload.ballotId !== room.ballotId || payload.videoNumber !== (room.videoNumber || room.currentRound) || payload.currentRound !== room.currentRound) throw new Error('Diese Bestätigung gehört zu einem anderen Video.');
+    room.previewConfirmed = true;
+    return true;
+}
+export function finishVoting(room: Room, confirmedSolo = false, abstainMissing = false, now = Date.now()) {
     if (room.state === 'GUESS_REVIEW' && !Object.keys(room.guesses || {}).length) { room.guessesReviewed = true; room.state = 'VOTING'; }
     if (room.state !== 'VOTING') return false;
     const creator = activeCreator(room);
     if (!creator) return false;
     const voters = room.players.filter(p => gameOptions(room.options).mode === 'archive-vote' || p.id !== creator.id);
+    if (confirmedSolo) room.previewConfirmed = true;
     if (abstainMissing) for (const voter of voters) room.currentVotes[voter.id] ??= 0;
     if (voters.some(p => room.currentVotes[p.id] === undefined)) return false;
-    if (!voters.length && !confirmedSolo) return false;
+    if (!voters.length && !confirmedSolo && !room.previewDeadline) return false;
+    if (room.previewDeadline && !room.previewConfirmed && !abstainMissing) {
+        if (now < room.previewDeadline) return false;
+        room.previewConfirmed = true;
+    }
     if (!abstainMissing && gameOptions(room.options).guessPrompt && !room.guessesReviewed && Object.values(room.guesses || {}).some(guess => guess.text)) {
         room.state = 'GUESS_REVIEW'; return false;
     }
@@ -236,7 +287,9 @@ export function finishVoting(room: Room, confirmedSolo = false, abstainMissing =
     if (!isArchiveGame(room)) creator.score += points;
     else if (room.archiveCurrent) (room.archiveResults ??= []).push({ id: room.archiveCurrent.id, creatorName: room.archiveCurrent.creatorName,
         points, votes: Object.values(room.currentVotes).filter(value => value > 0).length, prompt: room.currentPrompt });
-    room.lastResult = { authorName: isArchiveGame(room) ? room.archiveCurrent?.creatorName || creator.name : creator.name, roundPoints: points };
+    const abstentions = Object.values(room.currentVotes).filter(value => value === 0).length;
+    room.lastResult = { authorName: isArchiveGame(room) ? room.archiveCurrent?.creatorName || creator.name : creator.name, roundPoints: points,
+        ...abstentions ? { abstentions } : {} };
     if (room.pendingCreators) room.pendingCreators = room.pendingCreators.filter(id => id !== creator.id);
     room.state = room.currentRound >= room.maxRounds && !room.pendingCreators?.length ? 'GAME_OVER' : 'RESULTS';
     if (room.state === 'GAME_OVER') room.extensionQuota = undefined;
@@ -250,7 +303,10 @@ export function guessList(room: Room) {
 
 export function recordVote(room: Room, player: Player, payload: Record<string, unknown>) {
     if (!room.players.some(p => p.id === player.id)) throw new Error('Zuschauer dürfen nicht bewerten.');
+    if (!room.ballotId || payload.ballotId !== room.ballotId || payload.videoNumber !== (room.videoNumber || room.currentRound)
+        || payload.currentRound !== room.currentRound) throw new Error('Diese Bewertung gehört zu einem anderen Video. Bitte warte auf den aktuellen Spielstand.');
     if (room.state !== 'VOTING' || (gameOptions(room.options).mode !== 'archive-vote' && activeCreator(room)?.id === player.id) || room.currentVotes[player.id] !== undefined) return;
+    if (payload.abstain === true) { room.currentVotes[player.id] = 0; return; }
     const options = gameOptions(room.options);
     let points = Number(payload.points);
     let details: { taskPoints: number; funPoints: number } | undefined;

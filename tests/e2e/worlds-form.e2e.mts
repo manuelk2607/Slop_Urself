@@ -10,7 +10,7 @@ import {sameOrigin,type AuthConfig,SESSION_COOKIE} from '../../src/auth/worlds-s
 let origin='';
 const secret='synthetic-local-account-signing-secret-only';
 const profile={id:'fixture-profile',name:'Test profile',passwordHash:'fixture-only',authVersion:'0'};
-const legacy=await new SignJWT({name:profile.name,role:'player',av:'0'}).setSubject(profile.id).setProtectedHeader({alg:'HS256'}).setIssuer('slopurself').setAudience('game').setExpirationTime('5m').sign(new TextEncoder().encode(secret));
+const legacy=await new SignJWT({name:profile.name,role:'player',av:'0',proof:'owner'}).setSubject(profile.id).setProtectedHeader({alg:'HS256'}).setIssuer('slopurself').setAudience('game').setExpirationTime('5m').sign(new TextEncoder().encode(secret));
 const server=createServer(async(incoming,outgoing)=>{
  try{
   const url=new URL(incoming.url!,origin);

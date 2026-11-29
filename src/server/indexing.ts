@@ -1,12 +1,19 @@
+import { securityHeaders } from '../security/headers';
+
 export const privatePath = (pathname: string) => /^\/(api|auth|ws|socket\.io)(\/|$)/.test(pathname) || pathname.startsWith('/.well-known/');
 
 export function indexingResponse(request: Request, response: Response, privateDeployment = false) {
     // A WebSocket handshake must keep its original socket-bearing response.
-    if (response.status === 101 || (!privateDeployment && !privatePath(new URL(request.url).pathname))) return response;
+    if (response.status === 101) return response;
     const headers = new Headers(response.headers);
-    headers.set('X-Robots-Tag', 'noindex, nofollow, nosnippet');
-    headers.set('Cache-Control', 'no-store');
-    headers.set('X-Content-Type-Options', 'nosniff');
+    const url = new URL(request.url);
+    for (const [name, value] of Object.entries(securityHeaders(url.origin))) {
+        if (!url.pathname.startsWith('/auth/') || !headers.has(name)) headers.set(name, value);
+    }
+    if (privateDeployment || privatePath(url.pathname)) {
+        headers.set('X-Robots-Tag', 'noindex, nofollow, nosnippet');
+        headers.set('Cache-Control', 'no-store');
+    }
     return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

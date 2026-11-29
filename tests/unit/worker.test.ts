@@ -2,12 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomDurableObject, ServiceDurableObject, Env } from '../../src/server/cloudflare/worker';
 import { AI_JOB_MAX_AGE_MS, type AiJob } from '../../src/ai/generation';
-import { Room } from '../../src/game/rules';
+import { Room, roomSnapshot, DISCONNECT_GRACE_MS } from '../../src/game/rules';
 import { getDatabase } from '../../src/database/neon';
 import { DATABASE_SCHEMA } from '../../src/database/schema';
 import { testImageData } from '../support/images';
 import { gameOptions } from '../../src/game/options';
 import { testHfPlayers, heldHfVideos } from '../support/hf-fixture';
+import { normalizeImage } from '../../src/security/images';
+import { testModerationConfig } from '../support/moderation-fixture';
+import { PendingInputs } from '../../src/security/pending-input';
 
 class TestSocket {
     get readyState() { return this.closed ? 3 : 1; }
@@ -23,7 +26,7 @@ class TestSocket {
 async function fixture(stateName: Room['state'] = 'VOTING', overrides: Partial<Env> = {}, rounds = 1, initial: Partial<Room> = {}) {
     const players = ['a', 'b', 'c'].map(id => ({ id, sessionId: `session-${id}-1234567890`, name: id, score: 0, connected: true, connectionId: `conn-${id}` }));
     const room: Room = { code: 'TEST', hostId: 'a', players, state: stateName, activeCreatorIndex: 0,
-        currentVotes: {}, currentRound: 1, maxRounds: rounds, currentPrompt: 'wave', currentVideoUrl: '/assets/mock-video.mp4', ...initial };
+        currentVotes: {}, ballotId: crypto.randomUUID(), currentRound: 1, maxRounds: rounds, currentPrompt: 'wave', currentVideoUrl: '/assets/mock-video.mp4', ...initial };
     const sockets = players.map(p => new TestSocket({ socketId: p.connectionId, playerId: p.id, sessionId: p.sessionId }));
     const outsider = new TestSocket({ socketId: 'outsider' }); sockets.push(outsider);
     const data = new Map<string, unknown>([['room', room]]);
@@ -46,14 +49,41 @@ async function fixture(stateName: Room['state'] = 'VOTING', overrides: Partial<E
     };
     const worker = new RoomDurableObject(state as any, { AI_PROVIDER: 'mock', AUTH_MODE: 'disabled', ...overrides } as any);
     await ready;
-    const message = (socket: TestSocket, type: string, payload: unknown = {}) => worker.webSocketMessage(socket as any, JSON.stringify({ type, payload }));
+    const message = (socket: TestSocket, type: string, payload: Record<string, unknown> = {}) => {
+        const r = data.get('room') as Room;
+        return worker.webSocketMessage(socket as any, JSON.stringify({ type, payload: ['submitVote', 'finishPreview'].includes(type)
+            ? { ballotId: r.ballotId, currentRound: r.currentRound, videoNumber: r.videoNumber || r.currentRound, ...payload } : payload }));
+    };
     const recreate = async () => {
         const restored = new RoomDurableObject(state as any, { AI_PROVIDER: 'mock', AUTH_MODE: 'disabled', ...overrides } as any);
         await ready;
         return restored;
     };
-    return { worker, sockets, outsider, data, pending, message, recreate, alarms };
+    return { worker, sockets, outsider, data, pending, message, recreate, alarms, storage: state.storage };
 }
+
+test('Worker preserves a mobile participant for 90 seconds, resumes safely and expires the new disconnect at its boundary', async () => {
+    const originalNow = Date.now; let now = originalNow(); Date.now = () => now;
+    try {
+        const f = await fixture('LOBBY');
+        await f.message(f.sockets[1], 'setReady', { ready: true });
+        await f.worker.webSocketClose(f.sockets[1] as never);
+        now += 20_000; await f.worker.alarm();
+        let room = f.data.get('room') as Room;
+        assert.equal(room.players.length, 3); assert.equal(room.players[1].connected, false);
+        assert.equal(room.players[1].ready, false);
+        await f.message(f.outsider, 'resumeRoom', { sessionId: 'session-b-1234567890' });
+        room = f.data.get('room') as Room;
+        assert.equal(room.players[1].connectionId, 'outsider'); assert.equal(room.players[1].connected, true);
+        assert.equal(room.players[1].ready, false);
+        await f.worker.webSocketClose(f.outsider as never);
+        now += DISCONNECT_GRACE_MS - 1; await f.worker.alarm();
+        assert.equal((f.data.get('room') as Room).players.length, 3);
+        now++; await f.worker.alarm();
+        assert.equal((f.data.get('room') as Room).players.length, 2);
+        assert.equal((f.data.get('room') as Room).players.some(player => player.id === 'b'), false);
+    } finally { Date.now = originalNow; }
+});
 
 test('Worker serializes votes and ignores duplicates; outsiders cannot vote or read room snapshots', async () => {
     const f = await fixture();
@@ -134,7 +164,7 @@ test('Worker withholds new private snapshots from a revoked idle WebSocket sessi
         return Response.json({ aiRoundLimit: 5, quotaMode: 'mock' });
     } }) };
     const f = await fixture('IDLE', { AUTH_MODE: '', SERVICES: services as any });
-    for (const socket of f.sockets.slice(0, 3)) socket.attachment.account = { id: socket.attachment.playerId, name: socket.attachment.playerId, expiresAt: Date.now() + 60_000, authVersion: '0' };
+    for (const socket of f.sockets.slice(0, 3)) socket.attachment.account = { id: socket.attachment.playerId, name: socket.attachment.playerId, expiresAt: Date.now() + 60_000, authVersion: '0', identityProof: 'owner' };
     (f.worker as any).broadcastRoomUpdate(); await Promise.all(f.pending);
     const previous = f.sockets[0].messages.filter(m => m.type === 'roomDataUpdate').length;
     assert.equal(previous, 1); rotated = true;
@@ -185,12 +215,72 @@ test('Worker archive games bypass HF, persist replay state and never rewrite cre
         await f.message(f.sockets[0], 'startGame'); let r = f.data.get('room') as Room;
         assert.equal(r.state, 'VOTING'); assert.equal(r.quota?.quotaMode, 'archive'); assert.equal(r.archiveClips?.length, 2);
         const worker = await f.recreate();
-        for (const socket of f.sockets.slice(0, 3)) await worker.webSocketMessage(socket as any, JSON.stringify({ type: 'submitVote', payload: { points: 4 } }));
+        for (const socket of f.sockets.slice(0, 3)) {
+            const r = f.data.get('room') as Room;
+            await worker.webSocketMessage(socket as any, JSON.stringify({ type: 'submitVote', payload: { ...roomSnapshot(r), points: 4 } }));
+        }
         r = f.data.get('room') as Room; assert.equal(r.state, 'RESULTS'); assert.equal(r.archiveResults?.[0].points, 12);
         assert.equal(r.players.every(player => player.score === 0), true); assert.deepEqual(f.data.get('pendingRounds'), []);
         await worker.webSocketMessage(f.sockets[0] as any, JSON.stringify({ type: 'startNextRound', payload: {} }));
         r = f.data.get('room') as Room; assert.equal(r.state, 'VOTING'); assert.equal(r.archiveClips?.length, 1);
     } finally { database.playableArchive = original; }
+});
+
+test('Worker rechecks active archive bans before scores and after hibernation, holding on unavailable status', async () => {
+    const videoUrl = '/api/videos/videos/1792000000000-abcd-aabbcc.mp4';
+    let denied = true, unavailable = false;
+    const services = { idFromName: () => 'global', get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        if (path === '/security/content/blocked') return new Response(JSON.stringify(unavailable ? {} : { blocked: denied }), { status: unavailable ? 503 : 200 });
+        return new Response(JSON.stringify({ ok: true }));
+    } }) } as unknown as Env['SERVICES'];
+    const initial: Partial<Room> = { options: gameOptions({ mode: 'archive-vote' }), currentVideoUrl: videoUrl,
+        archiveCurrent: { id: 'old', creatorId: 'old', creatorName: 'Original', prompt: 'private old prompt', videoUrl },
+        pendingCreators: ['a', 'b', 'c'], roundPlayers: ['a', 'b', 'c'], archiveResults: [], currentVotes: { a: 5, b: 4 } };
+    const f = await fixture('VOTING', { SERVICES: services }, 1, initial);
+    await f.message(f.sockets[2], 'submitVote', { points: 5 });
+    let r = f.data.get('room') as Room;
+    assert.equal(r.state, 'RESULTS'); assert.deepEqual(r.archiveResults, []); assert.equal(r.currentVideoUrl, '');
+    assert.equal(r.players.every(player => player.score === 0), true); assert.deepEqual(r.currentVotes, {});
+    const notices = f.sockets[0].messages.filter(m => m.type === 'roomNotice'); assert.match(notices.at(-1)!.payload, /übersprungen/);
+    // A different currently displayed ballot survives a service outage without
+    // awarding its otherwise complete votes, even when the host closes it.
+    r = { ...r, ...structuredClone(initial), state: 'VOTING', phaseKey: undefined, phaseDeadline: undefined };
+    f.data.set('room', r); denied = false; unavailable = true;
+    const restored = await f.recreate(); await restored.alarm();
+    r = f.data.get('room') as Room; assert.equal(r.state, 'VOTING'); assert.deepEqual(r.archiveResults, []);
+    await restored.webSocketMessage(f.sockets[0] as never, JSON.stringify({ type: 'closePhase', payload: { phaseKey: r.phaseKey } }));
+    assert.equal((f.data.get('room') as Room).state, 'VOTING');
+    unavailable = false; denied = true;
+    const restarted = await f.recreate(); await restarted.alarm();
+    assert.equal((f.data.get('room') as Room).state, 'RESULTS');
+    assert.ok(f.alarms.some(time => time <= Date.now() + 10_100));
+});
+
+test('Worker stops scoring a newly banned classic video after hibernation and preserves a failed status check', async () => {
+    let denied = false, unavailable = true;
+    const paths: string[] = [];
+    const services = { idFromName: () => 'global', get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname; paths.push(path);
+        if (path === '/security/content/blocked') return Response.json(unavailable ? {} : { blocked: denied }, { status: unavailable ? 503 : 200 });
+        return Response.json({ ok: true, aiRoundLimit: 0 });
+    } }) } as unknown as Env['SERVICES'];
+    const f = await fixture('GUESS_REVIEW', { SERVICES: services }, 1, {
+        options: gameOptions({ guessPrompt: true }), currentVideoUrl: '/api/videos/videos/1792000000000-abcd-aabbcc.mp4',
+        pendingCreators: ['a'], roundPlayers: ['a', 'b', 'c'], currentVotes: { b: 5, c: 4 },
+        guesses: { b: { text: 'wave', correct: true }, c: { text: 'dance', correct: false } }, guessesReviewed: false
+    });
+    const restored = await f.recreate(); await restored.alarm();
+    let r = f.data.get('room') as Room;
+    assert.equal(r.state, 'GUESS_REVIEW'); assert.equal(r.players.every(p => p.score === 0), true);
+    assert.equal(r.currentVotes.b, 5);
+    unavailable = false; denied = true;
+    const restarted = await f.recreate(); await restarted.alarm();
+    r = f.data.get('room') as Room;
+    assert.equal(r.state, 'GAME_OVER'); assert.equal(r.currentVideoUrl, ''); assert.equal(r.currentPrompt, '');
+    assert.deepEqual(r.currentVotes, {}); assert.deepEqual(r.guesses, {});
+    assert.equal(r.players.every(p => p.score === 0), true); assert.ok(paths.includes('/quota/release'));
+    assert.deepEqual(f.data.get('pendingRounds') || [], []);
 });
 
 test('Worker restores private tasks, chunked common images and creator-only guess review after recreation', async () => {
@@ -205,7 +295,7 @@ test('Worker restores private tasks, chunked common images and creator-only gues
     const path = `https://game.test/api/rooms/TEST/image?id=${room.sharedImage!.id}`;
     const response = await worker.fetch(new Request(path));
     assert.equal(response.status, 200); assert.equal(response.headers.get('cache-control'), 'private, no-store');
-    assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(image.split(',')[1], 'base64'));
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from((await normalizeImage(image)).split(',')[1], 'base64'));
     room.state = 'IDLE'; room.sharedImage!.expiresAt = Date.now() - 1;
     f.data.set('room', room); worker = await f.recreate(); await worker.alarm();
     assert.equal((f.data.get('room') as Room).sharedImage, undefined);
@@ -214,7 +304,8 @@ test('Worker restores private tasks, chunked common images and creator-only gues
     room = f.data.get('room') as Room; assert.ok(room.sharedImage);
     room.state = 'VOTING'; room.tasks = { a: 'Auftrag a', b: 'Auftrag b', c: 'Auftrag c' }; room.currentPrompt = 'private prompt';
     f.data.set('room', room); worker = await f.recreate();
-    const send = (index: number, type: string, payload: unknown) => worker.webSocketMessage(f.sockets[index] as any, JSON.stringify({ type, payload }));
+    const send = (index: number, type: string, payload: Record<string, unknown>) => worker.webSocketMessage(f.sockets[index] as any,
+        JSON.stringify({ type, payload: type === 'submitVote' ? { ...roomSnapshot(f.data.get('room') as Room), ...payload } : payload }));
     await send(1, 'submitVote', { taskPoints: 5, funPoints: 3, guess: 'spin' });
     await send(2, 'submitVote', { taskPoints: 2, funPoints: 4, guess: 'run' });
     assert.equal((f.data.get('room') as Room).state, 'GUESS_REVIEW');
@@ -333,12 +424,12 @@ test('global video-cleanup alarms survive service recreation and retry failed st
     } finally { globalThis.fetch = original; }
 });
 
-test('Worker applies actual lobby membership to the round limit and reserves all videos', async () => {
+test('Worker reserves all videos against distinct personal accounts and releases only the leaving player', async () => {
     const original = globalThis.fetch;
     let current = 720;
     globalThis.fetch = async () => Response.json({ base: 720, current, resetsAt: null, runs: { remaining: 8 } });
     const budgetData = new Map<string, any>();
-    const personal = await testHfPlayers(budgetData, ['a', 'b', 'c']);
+    const personal = await testHfPlayers(budgetData, ['a', 'b', 'c'], true);
     const state = { storage: personal.storage };
     const services = new ServiceDurableObject(state as any, { ...personal.config, HF_TOKEN: 'must-never-be-used', AI_PROVIDER_CHAIN: 'ltx' } as any);
     const SERVICES = { idFromName: (name: string) => name, get: () => ({ fetch: (request: Request) => services.fetch(request) }) } as any;
@@ -346,27 +437,22 @@ test('Worker applies actual lobby membership to the round limit and reserves all
         const f = await fixture('LOBBY', { SERVICES }, 5, { players: personal.players });
         await f.message(f.sockets[0], 'refreshQuota');
         let r = f.data.get('room') as Room;
-        assert.equal(r.quota?.playerCount, 3); assert.equal(r.maxRounds, 2);
+        assert.equal(r.quota?.playerCount, 3); assert.equal(r.maxRounds, 5);
         await f.message(f.sockets[1], 'setRoundCount', { rounds: 1 });
-        assert.equal((f.data.get('room') as Room).maxRounds, 2, 'Only the host can change rounds.');
-        current = 185;
-        await f.message(f.sockets[0], 'startGame');
-        r = f.data.get('room') as Room;
-        assert.equal(r.maxRounds, 0); assert.equal(r.state, 'LOBBY'); assert.equal(heldHfVideos(budgetData), 0);
-        current = 720;
+        assert.equal((f.data.get('room') as Room).maxRounds, 5, 'Only the host can change rounds.');
         await f.message(f.sockets[0], 'setRoundCount', { rounds: 999 });
-        assert.equal((f.data.get('room') as Room).maxRounds, 2);
+        assert.equal((f.data.get('room') as Room).maxRounds, 6);
         await f.message(f.sockets[0], 'startGame');
         r = f.data.get('room') as Room;
         assert.equal(r.state, 'IDLE'); assert.deepEqual(r.pendingCreators, ['a', 'b', 'c']);
-        assert.equal(heldHfVideos(budgetData), 6);
+        assert.equal(heldHfVideos(budgetData), 18);
         await f.message(f.sockets[1], 'leaveRoom');
-        assert.equal(heldHfVideos(budgetData), 4);
+        assert.equal(heldHfVideos(budgetData), 12);
         assert.deepEqual((f.data.get('room') as Room).roundPlayers, ['a', 'c']);
     } finally { globalThis.fetch = original; }
 });
 
-test('Worker includes cheap fallbacks and restores a two-player round when the third player leaves', async () => {
+test('Worker refuses legacy duplicate-HF voting rosters before reserving GPU quota', async () => {
     const original = globalThis.fetch;
     globalThis.fetch = async () => Response.json({ base: 300, current: 185, resetsAt: null, runs: { remaining: 7 } });
     const data = new Map<string, any>();
@@ -378,14 +464,16 @@ test('Worker includes cheap fallbacks and restores a two-player round when the t
         const f = await fixture('LOBBY', { SERVICES }, 2, { players: personal.players });
         await f.message(f.sockets[0], 'startGame');
         assert.equal((f.data.get('room') as Room).state, 'LOBBY');
+        assert.match(f.sockets[0].messages.at(-1)?.payload, /nur einen Spieler/);
+        assert.equal(heldHfVideos(data), 0);
         await f.message(f.sockets[2], 'leaveRoom');
         const r = f.data.get('room') as Room;
         assert.equal(r.quota?.playerCount, 2); assert.equal(r.quota?.aiRoundLimit, 1);
         assert.equal(r.quota?.sharedQuota, false);
         await f.message(f.sockets[0], 'startGame');
-        assert.equal((f.data.get('room') as Room).state, 'IDLE');
-        assert.equal(heldHfVideos(data), 2);
-        assert.equal(data.get('hf-budget:shared-test:reservations')['TEST:a'].gpuSecondsPerVideo, 92);
+        assert.equal((f.data.get('room') as Room).state, 'LOBBY');
+        assert.equal(heldHfVideos(data), 0);
+        assert.match(f.sockets[0].messages.at(-1)?.payload, /nur einen Spieler/);
     } finally { globalThis.fetch = original; }
 });
 
@@ -402,7 +490,7 @@ test('Worker resume retains the player ID, scores and votes while replacing the 
 
 test('Worker discards a generation completed after its creator leaves', async () => {
     const f = await fixture('IDLE');
-    const imageBase64 = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a7VQAAAAASUVORK5CYII=';
+    const imageBase64 = testImageData(1, 1);
     await f.message(f.sockets[0], 'sendImage', { imageBase64, prompt: 'wave' });
     await f.message(f.sockets[0], 'leaveRoom');
     await Promise.all(f.pending);
@@ -442,17 +530,58 @@ test('Worker solo preview survives alarms and recreation until its player confir
     assert.equal((f.data.get('room') as Room).players[0].score, 0);
 });
 
-test('Worker never publishes an external video when archival fails', async () => {
-    const SERVICES = { idFromName: (name: string) => name, get: () => ({ fetch: async (request: Request) => request.url.endsWith('/archive')
-        ? Response.json({ error: 'Videoarchiv nicht erreichbar.' }, { status: 503 }) : Response.json({}) }) } as any;
+test('Worker retains completed output after archive failure and recovers without a token or another GPU job', async () => {
+    let offline = true; const paths: string[] = [];
+    const SERVICES = { idFromName: (name: string) => name, get: () => ({ fetch: async (request: Request) => {
+        paths.push(new URL(request.url).pathname);
+        return request.url.endsWith('/archive') ? offline ? Response.json({ error: 'Videoarchiv nicht erreichbar.' }, { status: 503 })
+            : Response.json({ url: '/api/videos/videos/1234567890123-test.mp4' }) : Response.json({});
+    } }) } as any;
     const f = await fixture('GENERATING', { SERVICES }, 1, { generationId: 'generation-1',
         generationJob: fakeJob({ status: 'complete', videoUrl: 'https://test.hf.space/video.mp4' }), currentVideoUrl: '' });
     await new Promise(resolve => setTimeout(resolve, 110));
     await f.worker.alarm(); await Promise.all(f.pending);
     const room = f.data.get('room') as Room;
-    assert.equal(room.state, 'IDLE'); assert.equal(room.currentVideoUrl, '');
-    assert.ok(f.sockets[0].messages.some(message => message.type === 'errorMsg' && message.payload.includes('Videoarchiv')));
+    assert.equal(room.state, 'GENERATING'); assert.equal(room.currentVideoUrl, '');
+    assert.equal(room.generationJob?.status, 'complete'); assert.ok(room.generationRetryAt! > Date.now());
     assert.equal(f.sockets[0].messages.some(message => message.type === 'roomDataUpdate' && message.payload.gameState === 'VOTING'), false);
+    offline = false;
+    const restored = await f.recreate(); await new Promise(resolve => setTimeout(resolve, 110));
+    await restored.alarm(); await Promise.all(f.pending);
+    assert.equal((f.data.get('room') as Room).state, 'VOTING');
+    assert.equal(paths.filter(p => p === '/archive').length, 2);
+    assert.equal(paths.includes('/quota/token'), false); assert.equal(paths.includes('/quota/attempt'), false);
+});
+
+test('Worker recovers a lost publication checkpoint from completed output without new inference or token use', async () => {
+    const paths: string[] = [], artifacts: unknown[] = [];
+    const SERVICES = { idFromName: () => 'global', get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname; paths.push(path);
+        if (path === '/archive') {
+            artifacts.push((await request.json() as { artifact: unknown }).artifact);
+            return Response.json({ url: '/api/videos/videos/1792000000000-checkpoint.mp4' });
+        }
+        return Response.json({});
+    } }) } as unknown as Env['SERVICES'];
+    const f = await fixture('GENERATING', { SERVICES }, 1, { generationId: 'publication-job',
+        generationJob: fakeJob({ status: 'complete', videoUrl: 'https://test.hf.space/finished.mp4' }), currentVideoUrl: '' });
+    const originalPut = f.storage.put;
+    let failPublication = true;
+    f.storage.put = async (key, value) => {
+        if (key === 'room' && (value as Room).state === 'VOTING' && failPublication) {
+            failPublication = false; throw new Error('simulated publication checkpoint outage');
+        }
+        await originalPut(key, value);
+    };
+    await new Promise(resolve => setTimeout(resolve, 110)); await f.worker.alarm(); await Promise.all(f.pending);
+    assert.equal((f.data.get('room') as Room).state, 'GENERATING');
+    assert.equal((f.data.get('room') as Room).generationJob?.status, 'complete');
+    const restored = await f.recreate(); await new Promise(resolve => setTimeout(resolve, 110));
+    await Promise.all([restored.alarm(), restored.alarm()]); await Promise.all(f.pending);
+    assert.equal((f.data.get('room') as Room).state, 'VOTING');
+    assert.equal(artifacts.length, 2); assert.deepEqual(artifacts[0], artifacts[1], 'Archive retry retains the same deterministic artifact identity.');
+    assert.equal(paths.some(path => ['/quota/token', '/quota/attempt', '/quota/begin'].includes(path)), false);
+    assert.equal((f.data.get('room') as Room).currentVideoUrl, '/api/videos/videos/1792000000000-checkpoint.mp4');
 });
 
 test('Worker restart resumes a persisted job once without another upload or quota reservation', async () => {
@@ -471,8 +600,11 @@ test('Worker restart resumes a persisted job once without another upload or quot
     };
     try {
         const f = await fixture('GENERATING', { SERVICES }, 1, { generationId: 'generation-1', generationJob: fakeJob(), currentVideoUrl: '' });
+        const before = roomSnapshot(f.data.get('room') as Room, 'a').generation;
+        assert.equal(before?.id, 'generation-1'); assert.ok(before!.startedAt > 0);
         assert.equal((f.data.get('room') as Room).state, 'GENERATING');
         const restored = await f.recreate();
+        assert.deepEqual(roomSnapshot(f.data.get('room') as Room, 'a').generation, before, 'A reconstructed DO preserves the known job and elapsed time.');
         await new Promise(resolve => setTimeout(resolve, 110));
         await Promise.all([restored.alarm(), restored.alarm()]);
         await Promise.all(f.pending);
@@ -598,5 +730,127 @@ test('Worker retries the final write before the continuation marker after a data
         assert.ok(transactions[2].some(sql => sql.includes("status = 'PLAYING'") && sql.includes('winner_socket_id = null')));
         assert.ok(transactions[2].some(sql => sql.includes('final_rank = null')));
         assert.equal((f.data.get('room') as Room).players[0].score, 9);
+    } finally { globalThis.fetch = original; }
+});
+
+test('private input moderation survives Room recreation, starts budget only after approval and never exposes private media/tickets', async () => {
+    const original = globalThis.fetch; let approved = false, posts = 0, gets = 0;
+    const calls: string[] = [], ticket = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const services = { idFromName: () => ({}), get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname; calls.push(path);
+        const data = await request.json() as { name?: string };
+        return Response.json(path === '/profiles/find' ? { profile: { id: `account-${data.name}`, name: data.name } } : { ok: true });
+    } }) };
+    globalThis.fetch = async (input, options) => {
+        assert.ok(String(input).startsWith('https://moderation.test/'), 'No HF/GPU calls in this fixture');
+        const digest = new Headers(options?.headers).get('x-content-sha256');
+        if (options?.method === 'POST') { posts++; return Response.json({ id: ticket, digest, status: 'pending' }, { status: 202 }); }
+        gets++; return approved ? Response.json({ decision: 'allow', digest, decodeComplete: true,
+            policyVersion: testModerationConfig.MODERATION_POLICY_VERSION, modelVersion: testModerationConfig.MODERATION_MODEL_VERSION })
+            : Response.json({ digest, status: 'pending' }, { status: 202 });
+    };
+    try {
+        const f = await fixture('IDLE', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', AUTH_MODE: '',
+            AUTH_COOKIE_SECRET: 'fixture-owner-proof-at-least-32-characters', SERVICES: services as never,
+            WAN_SPACE_ID: 'fixture/producer', WAN_SPACE_REVISION: 'a'.repeat(40), WAN_MODEL_ID: 'fixture/model', WAN_MODEL_REVISION: 'b'.repeat(40),
+            AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_ENDPOINT_URL_S3: 'https://storage.test' });
+        const worker = f.worker as any, room = worker.room as Room;
+        room.players.forEach(p => { p.accountId = `account-${p.id}`; });
+        f.sockets.slice(0, 3).forEach(s => { s.attachment.account = { id: `account-${s.attachment.playerId}`, name: s.attachment.playerId, identityProof: 'owner', expiresAt: Date.now() + 60_000 }; });
+        let generations = 0; worker.runGeneration = () => { generations++; };
+        await worker.sendImage(room.players[0], { imageBase64: testImageData(832, 624), prompt: 'Private harmless animation' });
+        await Promise.all(f.pending);
+        assert.equal(posts, 1); assert.equal(generations, 0); assert.ok(!calls.includes('/quota/begin'));
+        const snapshot = JSON.stringify(roomSnapshot(room, 'b'));
+        assert.ok(!snapshot.includes('Private harmless animation')); assert.ok(!snapshot.includes('data:image')); assert.ok(!snapshot.includes(ticket));
+        assert.equal((f.data.get('room') as Room).generationStage, 'moderation');
+        const restored = await f.recreate() as any;
+        restored.runGeneration = () => { generations++; };
+        restored.input.retryAt = 0; await restored.alarm(); await Promise.all(f.pending);
+        assert.equal(posts, 1); assert.equal(gets, 1); assert.equal(generations, 0);
+        approved = true; restored.input.retryAt = 0; await restored.alarm(); await Promise.all(f.pending);
+        assert.equal(posts, 1); assert.equal(generations, 1); assert.equal(calls.filter(path => path === '/quota/begin').length, 1);
+        restored.room.generationJob = { status: 'submitting' };
+        await restored.saveRoom();
+        assert.equal(f.data.has('pendingInput'), false); assert.equal([...f.data.keys()].some(key => key.startsWith('image:')), false);
+    } finally { globalThis.fetch = original; }
+});
+
+test('expired, staging and newly disabled private input jobs are cleaned without external moderation or GPU submission', async () => {
+    const original = globalThis.fetch; globalThis.fetch = async () => { throw new Error('Unexpected external request'); };
+    try {
+        for (const mode of ['expired', 'staging', 'blocked']) {
+            const calls: string[] = [];
+            const services = { idFromName: () => ({}), get: () => ({ fetch: async (r: Request) => { calls.push(new URL(r.url).pathname); return Response.json({ ok: true }); } }) };
+            const f = await fixture('IDLE', { ...testModerationConfig, AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: mode === 'blocked' ? 'blocked' : undefined,
+                SERVICES: services as never });
+            const worker = f.worker as any, room = worker.room as Room;
+            room.players[0].accountId = 'account-a';
+            const input = await new PendingInputs(f.storage).create({ id: crypto.randomUUID(), code: room.code, creatorId: 'a', accountId: 'account-a', ballotId: room.ballotId, prompt: 'Private expired prompt' }, testImageData(832, 624));
+            if (mode === 'expired') input.expiresAt = Date.now() - 1;
+            if (mode === 'staging') input.stage = 'staging';
+            await f.storage.put('pendingInput', input);
+            room.state = 'GENERATING'; room.generationId = input.id; room.currentPrompt = input.prompt;
+            await worker.saveRoom();
+            const restored = await f.recreate() as any;
+            if (restored.input) { restored.input.retryAt = 0; await restored.alarm(); await Promise.all(f.pending); }
+            assert.equal(f.data.has('pendingInput'), false, mode);
+            assert.equal([...f.data.keys()].some(key => key.startsWith('image:')), false, mode);
+            assert.equal((f.data.get('room') as Room).state, 'IDLE', mode);
+            assert.equal((f.data.get('room') as Room).currentPrompt, '', mode);
+            assert.ok(!calls.includes('/quota/begin'), mode);
+        }
+    } finally { globalThis.fetch = original; }
+});
+
+test('approval arriving after the creator turn changes cannot restore private input or begin a generation', async () => {
+    const original = globalThis.fetch; let notify!: () => void, complete!: () => void;
+    const started = new Promise<void>(resolve => { notify = resolve; }), done = new Promise<void>(resolve => { complete = resolve; });
+    const calls: string[] = [];
+    globalThis.fetch = async (_url, options) => {
+        notify(); await done;
+        return Response.json({ id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', digest: new Headers(options?.headers).get('x-content-sha256'), status: 'pending' }, { status: 202 });
+    };
+    try {
+        const services = { idFromName: () => ({}), get: () => ({ fetch: async (r: Request) => { calls.push(new URL(r.url).pathname); return Response.json({ ok: true }); } }) };
+        const f = await fixture('IDLE', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', SERVICES: services as never });
+        const worker = f.worker as any, room = worker.room as Room; room.players[0].accountId = 'account-a';
+        const input = await new PendingInputs(f.storage).create({ id: crypto.randomUUID(), code: room.code, creatorId: 'a', accountId: 'account-a', ballotId: room.ballotId, prompt: 'Safe pending prompt' }, testImageData(832, 624));
+        room.state = 'GENERATING'; room.generationId = input.id; room.currentPrompt = input.prompt; await worker.saveRoom();
+        const restored = await f.recreate() as any; restored.input.retryAt = 0;
+        await restored.alarm(); await started;
+        restored.room.state = 'IDLE'; restored.room.generationId = undefined; restored.room.currentPrompt = ''; restored.room.activeCreatorIndex = 1;
+        await restored.saveRoom(); complete(); await Promise.all(f.pending);
+        assert.equal(f.data.has('pendingInput'), false); assert.equal(f.data.has('moderation-checkpoints'), false);
+        assert.ok(!calls.includes('/quota/begin')); assert.equal((f.data.get('room') as Room).activeCreatorIndex, 1);
+    } finally { complete?.(); globalThis.fetch = original; }
+});
+
+test('shared lobby images stay private until approval and survive recreation without GPU budget calls', async () => {
+    const original = globalThis.fetch; let approved = false, posts = 0;
+    const calls: string[] = [];
+    globalThis.fetch = async (_url, options) => {
+        const digest = new Headers(options?.headers).get('x-content-sha256');
+        if (options?.method === 'POST') { posts++; assert.equal(JSON.parse(String(options.body)).prompt, ''); return Response.json({ id: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', digest, status: 'pending' }, { status: 202 }); }
+        return approved ? Response.json({ decision: 'allow', digest, decodeComplete: true, policyVersion: testModerationConfig.MODERATION_POLICY_VERSION, modelVersion: testModerationConfig.MODERATION_MODEL_VERSION }) : Response.json({ digest, status: 'pending' }, { status: 202 });
+    };
+    try {
+        const services = { idFromName: () => ({}), get: () => ({ fetch: async (r: Request) => {
+            const path = new URL(r.url).pathname; calls.push(path);
+            const body = await r.json() as { name?: string };
+            return Response.json(path === '/profiles/find' ? { profile: { id: `account-${body.name}`, name: body.name } } : { aiRoundLimit: 5 });
+        } }) };
+        const f = await fixture('LOBBY', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', AUTH_MODE: '', SERVICES: services as never }, 1, { options: gameOptions({ sharedImage: true }) });
+        const worker = f.worker as any, room = worker.room as Room; room.players[0].accountId = 'account-a';
+        f.sockets[0].attachment.account = { id: 'account-a', name: 'a', identityProof: 'owner', expiresAt: Date.now() + 60_000 };
+        await worker.setSharedImage(room.players[0], { imageBase64: testImageData(832, 624) }); await Promise.all(f.pending);
+        assert.equal(room.sharedImage, undefined); assert.equal(roomSnapshot(room, 'b').sharedImagePending, true);
+        await assert.rejects(worker.startGame(room.players[0]), /geprüft/);
+        const restored = await f.recreate() as any; approved = true; restored.input.retryAt = 0;
+        await restored.alarm(); await Promise.all(f.pending);
+        assert.equal(posts, 1); assert.ok(restored.room.sharedImage); assert.equal(restored.room.sharedImagePending, false);
+        assert.equal(restored.room.state, 'LOBBY'); assert.equal(f.data.has('pendingInput'), false);
+        assert.ok([...f.data.keys()].some(key => key.startsWith('image:')), 'approved room reference retains its chunks');
+        assert.ok(!calls.includes('/quota/begin')); assert.ok(!calls.includes('/archive/preflight'));
     } finally { globalThis.fetch = original; }
 });

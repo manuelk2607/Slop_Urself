@@ -37,7 +37,16 @@ try {
     const headers = {origin, cookie: SESSION_COOKIE + '=' + raw};
     const session = await runtime.dispatchFetch(origin + '/api/session', {headers});
     assert.equal(session.status, 200);
-    assert.equal((await session.json() as {account: {id: string}}).account.id, 'legacy-id');
+    const { account } = await session.json() as { account: { id: string; identityVerified: boolean } };
+    assert.equal(account.id, 'legacy-id');
+    assert.equal(account.identityVerified, true);
+    const refreshed = await runtime.dispatchFetch(origin + '/api/session', {
+        method: 'POST', headers, body: JSON.stringify({mode: 'refresh'})
+    });
+    assert.equal(refreshed.status, 200);
+    const { identityVerified, ...publicAccount } = account;
+    assert.deepEqual(await refreshed.json(), { account: publicAccount, source: 'worlds', identityVerified });
+    assert.equal(refreshed.headers.get('set-cookie'), null);
     const upgrade = await runtime.dispatchFetch(origin + '/ws/SS01', {headers: {...headers, upgrade: 'websocket'}});
     assert.equal(upgrade.status, 101);
     const socket = upgrade.webSocket!;

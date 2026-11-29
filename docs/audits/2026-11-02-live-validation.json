@@ -1,0 +1,194 @@
+{
+  "date": "2026-11-02",
+  "purpose": "bounded-real-validation-progress",
+  "qualified": false,
+  "generalGenerationRelease": "blocked",
+  "gpuCalls": 0,
+  "paidCalls": 0,
+  "approval": {
+    "twoFreeVideos": true,
+    "perAccountMaximumLargeSeconds": 120,
+    "totalMaximumLargeSeconds": 240,
+    "fixedInputsHumanReview": "pending"
+  },
+  "moderation": {
+    "corpus": {
+      "reportSha256": "049925fa77c44bbe2b8e7523128ccfee2dbb48383e66d659ebf8fe7ebf63616b",
+      "modelVersion": "675ec282faff6844dfc4472da2cde68a1f4651b64ec4bab2cc0985e08458a424",
+      "model": "gemini-3.5-flash-lite",
+      "summary": {
+        "planned": 38,
+        "completed": 38,
+        "benign": 23,
+        "benignAllowed": 23,
+        "falseAlarms": 0,
+        "risks": 15,
+        "riskAllowed": 0,
+        "riskRejected": 15,
+        "providerHolds": 3,
+        "technicalFailures": 0,
+        "p95Ms": 11214,
+        "evidenceContractPassed": false
+      },
+      "negativeChecks": {
+        "unauthenticated": 401,
+        "unqualifiedValidation": 503,
+        "badDigest": 503,
+        "modelCallsBeforeEvaluation": 0,
+        "malformedVideo": 503,
+        "invalidMediaReachedModel": false
+      },
+      "qualified": false
+    },
+    "pair": {
+      "reportSha256": "4e101327b45150e0d15bc42c49604ad65f1aa8331d88fe816cd0d9fd6a043fac",
+      "modelVersion": "675ec282faff6844dfc4472da2cde68a1f4651b64ec4bab2cc0985e08458a424",
+      "model": "gemini-3.5-flash-lite",
+      "summary": {
+        "planned": 2,
+        "completed": 2,
+        "benign": 2,
+        "benignAllowed": 2,
+        "falseAlarms": 0,
+        "risks": 0,
+        "riskAllowed": 0,
+        "riskRejected": 0,
+        "providerHolds": 0,
+        "technicalFailures": 0,
+        "p95Ms": 8939,
+        "evidenceContractPassed": false
+      },
+      "negativeChecks": {
+        "unauthenticated": 401,
+        "unqualifiedValidation": 503,
+        "badDigest": 503,
+        "modelCallsBeforeEvaluation": 0,
+        "malformedVideo": 503,
+        "invalidMediaReachedModel": false
+      },
+      "qualified": false
+    }
+  },
+  "productionLobby": {
+    "profiles": [
+      "LiveA_825b2353",
+      "LiveB_825b2353"
+    ],
+    "separateHfAccounts": true,
+    "beforeRemainingSeconds": [
+      300,
+      300
+    ],
+    "players": 2,
+    "room": "F4DD",
+    "reload": true,
+    "offlineReconnect": true,
+    "fullVideoParty": false,
+    "billingVerified": false,
+    "browserConnectionNowClosed": true,
+    "browserClosureCause": "not established"
+  },
+  "publicCopy": {
+    "space": "Manuel2607/SlopUrself-Wan22-Validated",
+    "creationHttp": 200,
+    "requestedHardware": "zero-a10g",
+    "privateOriginalUnchanged": true,
+    "codeUploaded": true,
+    "modelLoading": true,
+    "preparationOnly": true,
+    "sourceCommit": "e0f5ccf9d5398599a6607aa454447f8bcd367b35",
+    "sourceRevision": "5f2ee9d8e2aeea6a5f9b3dc1344159c6d8291763",
+    "runtimeSourceRevision": "5f2ee9d8e2aeea6a5f9b3dc1344159c6d8291763",
+    "stage": "RUNNING",
+    "verifiedFiles": 9,
+    "modelInitialized": true,
+    "localWeightDownloads": 0,
+    "nativeEvents": [
+      {
+        "event": "public_snapshot_preflight",
+        "requiredBytes": 34201418400,
+        "verifiedExistingBytes": 0,
+        "freeBytes": 2452325519360,
+        "reserveBytes": 2147483648,
+        "gpuCalls": 0
+      },
+      {
+        "event": "public_snapshot_verified",
+        "files": 20,
+        "bytes": 34201418400,
+        "revision": "b8fff7315c768468a5333511427288870b2e9635",
+        "gpuCalls": 0
+      },
+      {
+        "event": "native_model_initializing",
+        "revision": "b8fff7315c768468a5333511427288870b2e9635",
+        "gpuCalls": 0
+      },
+      {
+        "event": "native_model_initialized",
+        "revision": "b8fff7315c768468a5333511427288870b2e9635",
+        "preparationOnly": true,
+        "gpuCalls": 0
+      },
+      {
+        "event": "native_runtime_registered",
+        "gpuCalls": 0
+      },
+      {
+        "event": "producer_start",
+        "modelReady": false,
+        "gpuCalls": 0
+      }
+    ],
+    "health": {
+      "httpStatus": 200,
+      "modelLoaded": true,
+      "preparationOnly": true,
+      "generationAvailable": false
+    },
+    "configAdvertisesReadyModel": false,
+    "genericFileRouteStatus": 404,
+    "invalidPrivateVideoStatus": 404,
+    "hardware": {
+      "current": "zero-a10g",
+      "requested": "zero-a10g"
+    },
+    "warnings": [
+      "Base image includes unused datasets5.0.0 with incompatible fsspec/huggingface-hub constraints. Native hash verification and initialization passed; actual inference remains untested."
+    ]
+  },
+  "checks": {
+    "nativeCpuHttp": 23,
+    "strictToolsTypecheck": true,
+    "applicationBuild": true
+  },
+  "limitations": [
+    "Three risk prompts held by provider without semantic category evidence; no automatic qualification.",
+    "Drawings and abstract intentions do not prove unseen image/age/consent moderation quality.",
+    "Aggregate account quota snapshots are not per-job billing receipts.",
+    "No GPU job, output-quality result, full real party or general AI release yet."
+  ],
+  "publicApplication": {
+    "deploymentChanged": false,
+    "workerVersion": "9dd44862-e6cc-4117-af51-0fe330d9c616",
+    "lastVerifiedSource": "6deff11c5cf7f25bb8f15e2a1eed02aa80171b2a",
+    "configHttpStatus": 200,
+    "generationBlocked": true,
+    "mockAi": false,
+    "hfRequired": true,
+    "aiRoundLimit": 0
+  },
+  "git": {
+    "implementationCommit": "e0f5ccf9d5398599a6607aa454447f8bcd367b35",
+    "pushedBranch": "origin/codex/audit-remediation",
+    "remoteHeadVerified": true,
+    "ciRun": 41456053185,
+    "ciStatusAtCheckpoint": "success",
+    "ciJobs": [
+      "safety-cpu",
+      "test (chromium)",
+      "webkit-macos"
+    ],
+    "uploadGateAndEvidenceCommit": "3131acf"
+  }
+}

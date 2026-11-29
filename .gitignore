@@ -10,9 +10,15 @@ public/assets/slopurself-favicon-v4.ico
 public/assets/slopurself-favicon-v4.png
 public/assets/slopurself-touch-v4.png
 node_modules/
+moderation-service/dist/
+moderation-service/qualification.json
+moderation-service/qualification-report.json
 cloudflare/.wrangler/
 cloudflare/.dev.vars
 cloudflare/public/*
 !cloudflare/public/README.md
 
 public/assets/worlds-account.js
+wan-service/__pycache__/
+wan-service/.venv/
+wan-service/models/

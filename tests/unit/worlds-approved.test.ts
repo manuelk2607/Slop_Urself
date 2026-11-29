@@ -16,8 +16,10 @@ test('reviewed passwordless migration preserves profile and active Worlds sessio
   const raw=token(),key=await hash(raw),subject='verified-subject';
   await config.store.putSession(key,{issuer,sub:subject,csrf:token(),expires:Date.now()+600000,authenticatedAt:Date.now()-600000});
   await config.store.putSession('other-session',{issuer,sub:'other-subject',csrf:token(),expires:Date.now()+600000});
-  const signing={AUTH_COOKIE_SECRET:'fixture-only-secret-long-enough-32-characters'};
-  const oldLogin=await sessionResponse(new Request(origin+'/api/session',{method:'POST',headers:{origin},body:JSON.stringify({mode:'login',username:profile.name})}),signing,profiles);
+  const connection=token();
+  const signing={AUTH_COOKIE_SECRET:'fixture-only-secret-long-enough-32-characters',
+   verifyHfIdentity:async(value:string|undefined,id:string)=>value===connection&&id===profile.id};
+  const oldLogin=await sessionResponse(new Request(origin+'/api/session',{method:'POST',headers:{origin,cookie:'slop_hf='+connection},body:JSON.stringify({mode:'login',username:profile.name})}),signing,profiles);
   const oldCookie=oldLogin.headers.get('set-cookie')!.split(';')[0],oldBody=await oldLogin.json();
   const beforeConfig=profileAuthConfig({...signing,worlds:worldsAccounts(config,query)},profiles);
   const oldAccount=(await requestAccount(new Request(origin+'/api/session',{headers:{cookie:oldCookie}}),beforeConfig))!;
@@ -39,7 +41,7 @@ test('reviewed passwordless migration preserves profile and active Worlds sessio
   const continued=await requestAccount(new Request(origin+'/api/session',{headers:{cookie:oldCookie}}),profileAuthConfig(local,profiles));assert.equal(continued?.id,profile.id);
   const refreshed=await sessionResponse(new Request(origin+'/api/session',{method:'POST',headers:{origin,cookie:oldCookie},body:JSON.stringify({mode:'refresh'})}),local,profiles);
   assert.equal(refreshed.status,200);const refreshBody=await refreshed.json();assert.equal(refreshBody.token,oldBody.token);assert.equal(refreshBody.account.expiresAt,oldBody.account.expiresAt);
-  const laterToken=await new SignJWT({name:profile.name,role:'player',av:'0'}).setSubject(profile.id).setProtectedHeader({alg:'HS256'}).setIssuer('slopurself').setAudience('game').setIssuedAt(Math.floor(Date.now()/1000)+60).setExpirationTime('30d').sign(new TextEncoder().encode(signing.AUTH_COOKIE_SECRET));
+  const laterToken=await new SignJWT({name:profile.name,role:'player',av:'0',proof:'owner'}).setSubject(profile.id).setProtectedHeader({alg:'HS256'}).setIssuer('slopurself').setAudience('game').setIssuedAt(Math.floor(Date.now()/1000)+60).setExpirationTime('30d').sign(new TextEncoder().encode(signing.AUTH_COOKIE_SECRET));
   await assert.rejects(()=>requestAccount(new Request(origin+'/api/session',{headers:{cookie:'slop_auth='+laterToken}}),profileAuthConfig(local,profiles)));
   const denied=await sessionResponse(new Request(origin+'/api/session',{method:'POST',headers:{origin},body:JSON.stringify({mode:'login',username:profile.name})}),local,profiles);
   assert.equal(denied.status,409);assert.equal((await denied.json()).code,'worlds_required');

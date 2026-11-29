@@ -35,10 +35,11 @@ export interface CloudflareWebSocket extends WebSocket {
 export interface Env extends AuthConfig, HfConfig, QuotaConfig, ArchiveConfig, AiConfig, WorldsEnv {
     WORLDS_PILOT_DEPLOYMENT?: string;
     WORLDS_PILOT_VERSION?: { id: string };
+    CF_VERSION_METADATA?: { id?: string };
     ASSETS: Fetcher;
     ROOMS: DurableObjectNamespace<RoomDurableObject>;
     SERVICES?: DurableObjectNamespace<ServiceDurableObject>;
     DATABASE_URL?: string;
 }
-export interface ConnectionMeta { socketId: string; sessionId?: string; playerId?: string; account?: Account }
+export interface ConnectionMeta { socketId: string; acceptedAt?: number; sessionId?: string; playerId?: string; account?: Account }
 export type PendingRoomWrite = Room & { writeAction?: 'continue' };

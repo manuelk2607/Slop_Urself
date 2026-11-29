@@ -1,12 +1,17 @@
 import { initializeAccount, refreshAccount } from './auth';
 import { roomInvitation } from './room-invitation';
 import { messages as worldsMessages } from '../i18n/worlds';
+import { ranked } from '../shared/ranking';
 import { huggingFaceConnection } from './huggingface';
 import { createRealtimeClient, type SocketPayload } from './realtime';
 import { statisticsView } from './statistics';
 import type { HistoryKind } from './history-selection';
 import { historyUndo } from './history-undo';
 import { videoPlayback } from './video';
+import { generationNotice } from './generation-notice';
+import { promptDrafts } from './prompt-drafts';
+import { promptPreview } from './prompt-preview';
+import type { GenerationView } from '../shared/generation';
 import { accountManagement } from './accounts';
 import { prepareImage } from './images';
 import { gameVariants, type VariantSnapshot } from './variants';
@@ -83,10 +88,15 @@ const waitNoticeText = document.getElementById('waitNoticeText') as HTMLParagrap
 const imageInput = document.getElementById('imageInput') as HTMLInputElement;
 const imagePreview = document.getElementById('imagePreview') as HTMLImageElement;
 const promptInput = document.getElementById('promptInput') as HTMLInputElement;
+const updatePromptPreview = promptPreview(promptInput);
+const drafts = promptDrafts(() => sessionStorage);
+let draftScope = '';
+promptInput.addEventListener('input', () => { if (draftScope) drafts.save(draftScope, promptInput.value); });
 const uploadButton = document.getElementById('uploadButton') as HTMLButtonElement;
 const customButton = document.querySelector('.custom-file-btn') as HTMLLabelElement;
 const loadingSection = document.getElementById('loadingSection') as HTMLDivElement;
 const loadingText = document.getElementById('loadingText') as HTMLParagraphElement;
+const generationClock = generationNotice(loadingText, document.getElementById('loadingElapsed')!);
 
 // Voting-Elemente
 const authorNotice = document.getElementById('authorNotice') as HTMLParagraphElement;
@@ -161,6 +171,8 @@ function saveSession(roomId: string, sessionId: string) {
 }
 
 function clearSession(preserveStored = false) {
+    drafts.clear(); draftScope = '';
+    document.body.classList.remove('room-open');
     editingRoundCount = false;
     hfConnection.lock(false);
     party.clear();
@@ -174,13 +186,19 @@ function clearSession(preserveStored = false) {
 
 // --- SCREEN SWITCHER ---
 function showScreen(screenToShow: HTMLElement) {
+    const changed = screenToShow.style.display !== 'block';
     document.getElementById('aboutGame')!.hidden = ![document.getElementById('screenStartup'), document.getElementById('screenAuth'), screenLobby].includes(screenToShow);
     document.body.classList.toggle('statistics-open', screenToShow === screenStats);
     if (screenToShow !== screenStats) accounts.reset();
     if (screenToShow !== screenVoting) votingVideoPlayer.pause();
+    if (screenToShow !== screenCreate) generationClock.stop();
     if (screenToShow !== screenStats) videoStatsList.querySelectorAll('video').forEach(video => video.pause());
     [document.getElementById('screenStartup')!, document.getElementById('screenAuth')!, screenLobby, screenStats, screenRoomLobby, screenCreate, screenVoting, screenResult, screenGameOver].forEach(s => s.style.display = 'none');
     screenToShow.style.display = 'block';
+    if (changed) {
+        const heading = screenToShow.querySelector<HTMLElement>('h1, h2, h3');
+        if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
+    }
 }
 
 function clearImagePreview() {
@@ -193,16 +211,16 @@ function clearImagePreview() {
 function renderScoreList(target: HTMLUListElement, players: { id: string; name: string; score: number }[]) {
     target.innerHTML = '';
 
-    [...players].sort((a, b) => b.score - a.score).forEach((p, index) => {
+    ranked(players, p => p.score).forEach(({ item: p, rank }) => {
         const li = document.createElement('li');
-        li.className = `score-item ${index === 0 ? 'leader' : ''}`;
+        li.className = `score-item ${rank === 1 ? 'leader' : ''}`;
 
         const playerInfo = document.createElement('div');
         playerInfo.className = 'player-info';
 
         const rankBadge = document.createElement('span');
         rankBadge.className = 'rank-badge';
-        rankBadge.innerText = `#${index + 1}`;
+        rankBadge.innerText = `#${rank}`;
 
         const name = document.createElement('span');
         name.className = 'player-name';
@@ -271,6 +289,7 @@ usernameInput.addEventListener('input', () => {
 });
 
 function quotaHint(quota: QuotaCapacity, additional = false) {
+    if (quota.generationBlocked) return 'Neue KI-Videos sind derzeit gesperrt. Archivpartien bleiben verfügbar.';
     const limit = quota.aiRoundLimit;
     if (quota.quotaMode === 'unavailable') return quota.sharedQuota === false ? 'Bitte prüft eure HF-Verbindungen.' : 'Rundenlimit momentan nicht verfügbar.';
     const roundLabel = `${additional ? 'Zusatzrunde' : 'Runde'}${limit === 1 ? '' : 'n'}`;
@@ -333,6 +352,19 @@ joinRoomButton.addEventListener('click', () => { void joinRoom('player'); });
 document.getElementById('watchRoomButton')!.addEventListener('click', () => { void joinRoom('spectator'); });
 
 function enterRoom(roomId: string, sessionId: string, playerId?: string) {
+    if (roomId !== currentRoomId) {
+        // A rematch gets a new roster. Do not expose the previous room's ready
+        // state/host actions while its new WebSocket snapshot is still in flight.
+        playerCount.innerText = '0';
+        document.getElementById('spectatorCount')!.textContent = '0';
+        (document.getElementById('readyInput') as HTMLInputElement).checked = false;
+        document.getElementById('readyControl')!.hidden = true;
+        startGameButton.disabled = true; startGameButton.style.display = 'none';
+        roomRoundCountInput.disabled = true;
+        renderLobbyPlayers([]);
+        hostNotice.textContent = 'Der Raum wird verbunden …';
+    }
+    document.body.classList.add('room-open');
     clearInvitation();
     setLobbyPending(false);
     pendingRoomCreation = null;
@@ -370,38 +402,45 @@ socket.on('disconnect', () => {
     if (currentRoomId) showRoomNotice('Verbindung unterbrochen. Verbinde erneut...');
 });
 
-function showCreateState(data: { activeCreatorId?: string; activeCreatorName?: string; hostId: string; gameState?: string; reset?: boolean }) {
+function showCreateState(data: { activeCreatorId?: string; activeCreatorName?: string; hostId: string; gameState?: string; reset?: boolean; generation?: GenerationView; serverTime?: number }) {
     showScreen(screenCreate);
     currentHostId = data.hostId;
-    if (data.reset) { clearImagePreview(); promptInput.value = ''; }
     uploadButton.disabled = false;
     uploadButton.innerText = 'KI-Video generieren';
 
     const isGenerating = data.gameState === 'GENERATING';
     const isMe = Boolean(data.activeCreatorId) && isCurrentSocket(data.activeCreatorId || '');
+    if (isGenerating || !isMe) { if (draftScope) drafts.remove(draftScope); draftScope = ''; }
+    else draftScope = `${currentRoomId}:${currentPlayerId}:${currentVideoNumber}`;
+    if (data.reset) { clearImagePreview(); promptInput.value = draftScope ? drafts.get(draftScope) : ''; updatePromptPreview(); }
 
     creatorControls.style.display = !isGenerating && isMe ? 'block' : 'none';
     waitControls.style.display = !isGenerating && !isMe ? 'block' : 'none';
     loadingSection.style.display = isGenerating ? 'block' : 'none';
     waitNoticeText.innerText = `${data.activeCreatorName || 'Ein Spieler'} denkt sich gerade ein Meisterwerk aus...`;
-    loadingText.innerText = `⏳ ${data.activeCreatorName || 'Ein Spieler'} generiert gerade ein Video...`;
+    if (isGenerating && data.generation) generationClock.update(data.generation, data.serverTime || Date.now());
+    else {
+        generationClock.stop();
+        loadingText.innerText = `⏳ ${data.activeCreatorName || 'Ein Spieler'} generiert gerade ein Video...`;
+    }
 }
 
-function showVotingState(data: { videoUrl?: string; authorId?: string; authorName?: string; hasVoted?: boolean; voted?: number; total?: number }) {
+function showVotingState(data: { videoUrl?: string; authorId?: string; authorName?: string; hasVoted?: boolean; hasAbstained?: boolean; previewConfirmed?: boolean; previewDeadline?: number; voted?: number; total?: number }) {
     if (!data.videoUrl) return;
     const entering = screenVoting.style.display === 'none';
     showScreen(screenVoting);
     const newVideo = votingVideoPlayer.getAttribute('src') !== data.videoUrl;
     if (entering || newVideo) votingPlayback.load(data.videoUrl, true);
-    finishPreviewButton.hidden = spectator || data.total !== 0;
-
     const isMe = Boolean(data.authorId) && isCurrentSocket(data.authorId || '');
+    finishPreviewButton.hidden = spectator || (!isMe && data.total !== 0) || Boolean(data.previewConfirmed);
+    finishPreviewButton.textContent = data.total === 0 && !data.previewDeadline ? 'Ergebnis ansehen' : 'Vorschau beenden – Ergebnis freigeben';
 
     if (spectator || isMe || data.hasVoted) {
         authorNotice.innerText = isMe ? 'Das ist dein Video!' : `Video von: ${data.authorName || 'Spieler'}`;
         votingActionBox.style.display = 'none';
         votingWaitingBox.style.display = 'block';
-        votingStatusText.innerText = data.total === 0 ? 'Solo-Vorschau ohne Bewertung.' : `${data.hasVoted ? 'Bewertung gespeichert. ' : ''}Stimmen: ${data.voted || 0}/${data.total || 0}`;
+        votingStatusText.innerText = data.total === 0 && !data.previewDeadline ? 'Solo-Vorschau ohne Bewertung.' : `${data.hasAbstained ? 'Enthaltung gespeichert. ' : data.hasVoted ? 'Bewertung gespeichert. ' : ''}Abgaben: ${data.voted || 0}/${data.total || 0}`;
+        if (data.previewDeadline && !data.previewConfirmed) votingStatusText.innerText += isMe ? ' Die Wertung wartet auf deine Vorschau oder Bestätigung, höchstens 45 Sekunden.' : ' Die Vorschau des Erstellers läuft noch (höchstens 45 Sekunden).';
     } else {
         authorNotice.innerText = `🎬 Video erstellt von: ${data.authorName || 'Spieler'}`;
         votingActionBox.style.display = 'block';
@@ -429,8 +468,11 @@ socket.on('roomDataUpdate', (data: {
     activeCreatorName?: string;
     currentVideoUrl?: string;
     roomId?: string;
+    generation?: GenerationView;
+    serverTime?: number;
     votedPlayerIds?: string[];
-    lastResult?: { authorName: string; roundPoints: number };
+    voting?: { voted: number; total: number };
+    lastResult?: { authorName: string; roundPoints: number; abstentions?: number };
 } & VariantSnapshot & PartySnapshot & { archiveAuthor?: string }) => {
     if (!currentRoomId || (data.roomId && data.roomId !== currentRoomId)) return;
     spectator = data.role === 'spectator';
@@ -480,11 +522,12 @@ socket.on('roomDataUpdate', (data: {
             authorId: archiveVote ? undefined : data.activeCreatorId,
             authorName: data.archiveAuthor || data.activeCreatorName,
             hasVoted: data.votedPlayerIds?.includes(currentPlayerId),
-            voted: data.votedPlayerIds?.length || 0,
-            total: data.players.length - Number(!archiveVote)
+            hasAbstained: data.hasAbstained, previewConfirmed: data.previewConfirmed, previewDeadline: data.previewDeadline,
+            voted: data.voting?.voted ?? data.votedPlayerIds?.length ?? 0,
+            total: data.voting?.total ?? data.players.length - Number(!archiveVote)
         });
     } else if (data.gameState === 'RESULTS') {
-        showResultsState({ ...data, authorName: data.lastResult?.authorName || data.activeCreatorName || 'Spieler', roundPoints: data.lastResult?.roundPoints || 0, isFinalRound: false });
+        showResultsState({ ...data, authorName: data.lastResult?.authorName || data.activeCreatorName || 'Spieler', roundPoints: data.lastResult?.roundPoints || 0, abstentions: data.lastResult?.abstentions, isFinalRound: false });
     } else if (data.gameState === 'GAME_OVER') {
         showGameOverState({ ...data, players: [...data.players].sort((a, b) => b.score - a.score) });
     }
@@ -532,7 +575,8 @@ function updateHistoryButtons() {
     }
 }
 async function historyRequest<T>(kind: HistoryKind, cursor: string, creator: string): Promise<HistoryPage<T>> {
-    const params = new URLSearchParams({ cursor });
+    const params = new URLSearchParams();
+    if (cursor) params.set('cursor', cursor);
     if (kind === 'videos' && creator) params.set('player', creator);
     const response = await fetch(`/api/stats/${kind}?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
     const data = await response.json();
@@ -579,6 +623,18 @@ async function loadStatistics(videosOnly = false, retainDepth = false) {
     historyLoading.videos = false; historyLoading.rooms = false; updateHistoryButtons();
 
     try {
+        if (videosOnly) {
+            statsActionNotice.hidden = true;
+            const first = await historyRequest<VideoStats>('videos', '', creator);
+            const videos = await retainHistory('videos', first.items, first.nextCursor, retainDepth ? videoHistory.length : 0, creator, requestId);
+            if (requestId !== statisticsRequest || screenStats.style.display === 'none') return;
+            videoHistory = videos.items; videoCursor = videos.nextCursor;
+            const position = videoPlayerFilter.getBoundingClientRect().top;
+            screenStats.style.minHeight = `${screenStats.offsetHeight}px`;
+            renderVideoStats(videoHistory, videoStorageMode);
+            window.scrollBy(0, videoPlayerFilter.getBoundingClientRect().top - position);
+            return;
+        }
         const response = await fetch(`/api/stats${creator ? `?player=${encodeURIComponent(creator)}` : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
         if (!response.ok) throw new Error('Statistik-Request fehlgeschlagen');
 
@@ -602,19 +658,16 @@ async function loadStatistics(videosOnly = false, retainDepth = false) {
         }
 
         const videos = await retainHistory('videos', data.recentVideos, data.videoCursor || null, retainDepth ? videoHistory.length : 0, creator, requestId);
-        const rooms = videosOnly ? null : await retainHistory('rooms', data.rooms || [], data.roomCursor || null, retainDepth ? roomHistory.length : 0, creator, requestId);
+        const rooms = await retainHistory('rooms', data.rooms || [], data.roomCursor || null, retainDepth ? roomHistory.length : 0, creator, requestId);
         if (requestId !== statisticsRequest || screenStats.style.display === 'none') return;
         videoHistory = videos.items; videoCursor = videos.nextCursor;
-        if (rooms) { roomHistory = rooms.items; roomCursor = rooms.nextCursor; }
+        roomHistory = rooms.items; roomCursor = rooms.nextCursor;
         videoStorageMode = data.videoStorageMode;
 
         // Keep focused controls and the content above the filter in place.
-        if (!videosOnly) { renderStatsOverview(data.overview); renderStats(data.players, data.videoCreators); renderRooms(roomHistory); }
+        renderStatsOverview(data.overview); renderStats(data.players, data.videoCreators); renderRooms(roomHistory);
         if (videoPlayerFilter.value !== creator) { void loadStatistics(true); return; }
-        const position = videoPlayerFilter.getBoundingClientRect().top;
-        if (videosOnly) screenStats.style.minHeight = `${screenStats.offsetHeight}px`;
         renderVideoStats(videoHistory, videoStorageMode);
-        if (videosOnly) window.scrollBy(0, videoPlayerFilter.getBoundingClientRect().top - position);
         document.getElementById('archiveUsage')!.innerText = data.archive ? `${data.archive.videoCount} archivierte Videos · ${(data.archive.usedBytes / 1024 / 1024).toFixed(1)} / ${Math.round(data.archive.maxBytes / 1024 / 1024)} MB` : '';
     } catch {
         if (requestId === statisticsRequest) { statsActionNotice.textContent = 'Statistiken konnten nicht geladen werden.'; statsActionNotice.hidden = false; }
@@ -728,8 +781,9 @@ customButton.addEventListener('keydown', event => {
 });
 
 finishPreviewButton.addEventListener('click', () => {
-    socket.emit('finishPreview', { roomId: currentRoomId, videoNumber: currentVideoNumber });
+    variants.preview();
 });
+votingVideoPlayer.addEventListener('timeupdate', () => variants.previewPlayed(votingVideoPlayer));
 
 imageInput.addEventListener('change', async (event: Event) => {
     const target = event.target as HTMLInputElement;
@@ -794,16 +848,9 @@ uploadButton.addEventListener('click', async () => {
     }
 });
 
-socket.on('generationStarted', (data: { authorName: string; step: string }) => {
-    showScreen(screenCreate);
-    creatorControls.style.display = 'none';
-    waitControls.style.display = 'none';
-    loadingSection.style.display = 'block';
-    loadingText.innerText = `⏳ ${data.authorName} generiert... (${data.step})`;
-});
-
-socket.on('generationProgress', (data: { step: string }) => {
-    loadingText.innerText = data.step;
+socket.on('generationProgress', (data: { roomId: string; generation?: GenerationView; serverTime: number }) => {
+    if (data.roomId !== currentRoomId || !data.generation || generationClock.id !== data.generation.id) return;
+    generationClock.update(data.generation, data.serverTime);
 });
 
 // --- SCREEN 3: VOTING ---
@@ -828,12 +875,12 @@ voteButtons.forEach(btn => {
 });
 
 // SCREEN 4: ERGEBNISSE & HIGHSCORE
-function showResultsState(data: { authorName: string; roundPoints: number; players: { id: string; name: string; score: number }[]; currentRound: number; maxRounds: number; nextRound?: number; isFinalRound: boolean }) {
+function showResultsState(data: { authorName: string; roundPoints: number; abstentions?: number; players: { id: string; name: string; score: number }[]; currentRound: number; maxRounds: number; nextRound?: number; isFinalRound: boolean }) {
     showScreen(screenResult);
     const isHost = isCurrentSocket(currentHostId);
 
     resultAuthorName.innerText = `Video von ${data.authorName}`;
-    resultPointsSummary.innerText = `+${data.roundPoints} Punkte für dieses Video`;
+    resultPointsSummary.innerText = `+${data.roundPoints} Punkte für dieses Video${data.abstentions ? ` · ${data.abstentions} ${data.abstentions === 1 ? 'Enthaltung' : 'Enthaltungen'}` : ''}`;
     nextRoundButton.style.display = !data.isFinalRound && isHost ? 'block' : 'none';
     nextRoundButton.innerText = data.nextRound === data.currentRound ? 'Nächstes Video' : `Runde ${data.nextRound || data.currentRound + 1} starten`;
     if (!data.isFinalRound && !isHost) {

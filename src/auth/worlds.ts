@@ -127,7 +127,7 @@ export function worldsAccounts(config: SlopWorldsConfig | undefined, query: PgQu
               ${fence}
         `, [key, issuer]);
         if (!row || typeof row.id !== 'string' || typeof row.name !== 'string' || typeof row.auth_version !== 'string') return;
-        return { id: row.id, name: row.name, expiresAt: Number(row.expires), authVersion: row.auth_version, worldsSessionKey: key };
+        return { id: row.id, name: row.name, expiresAt: Number(row.expires), authVersion: row.auth_version, worldsSessionKey: key, identityProof: 'owner' };
     }
     return {
         centralRegistration: config.production === true,

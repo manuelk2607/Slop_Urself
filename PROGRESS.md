@@ -1,5 +1,41 @@
 # Slop Urself – Worlds-Integration
 
+## Plattform-Release mit Audit-Schutz – 29. November 2026
+
+- Integrationsbranch: codex/worlds-audit-release, auf origin/main bc1c0b4 und
+  Auditstand b16cd43. Die Worlds-SSO-Routen, zentrale Abmeldung,
+  Raumeinladungsrückkehr und geprüfte Altprofilübernahme bleiben erhalten.
+  Nachgewiesene Worlds-Sitzungen gelten als Eigentumsnachweis. Die bisherige
+  Profilübernahme ist vom primären Worlds-Anmeldebutton getrennt. Alte
+  Anmeldetokens für verknüpfte Profile werden nicht verlängert.
+- Audit-Schutz umfasst private Statistiken/Medien, korrekt gebundene Stimmen,
+  sichere Wiederaufnahme, Moderation und personenbezogene HF-Prüfung.
+  Das Standarddeployment setzt AI_GENERATION_RELEASE=blocked. Selbst ein
+  noch vorhandener, syntaktisch gültiger Testschlüssel öffnet diesen Modus
+  nicht. Die Testkampagne benötigt den getrennten Modus bounded-validation
+  und weiterhin alle Nachweise und die enge Betreiberfreigabe.
+- Produktiver Ausgangsstand per Cloudflare bestätigt: Version
+  67db3ee6-a214-4e87-8de5-ebf77b5b72ff zu 100 Prozent, Deployment
+  944e9bea-3476-4484-b4fd-efcb43e2f77d. /api/release fehlte. Auf Neon
+  per Nur-Lese-Abfrage sieben Worlds- und sechs Spieltabellen sowie die
+  geprüfte Audit-Spalte bestätigt. Keine Produktionsdaten migriert.
+- Build, gezielte Worlds-/Kampagnentests, lokale PostgreSQL-17-Prüfungen
+  und 39 Moderationstests bestanden. Vollständige lokale Browser- und
+  GitHub-Prüfung des Integrationsstands folgen vor Veröffentlichung.
+- HF-Test-Space meldete SLEEPING mit beantragtem zero-a10g. Sein Git-Ref
+  entspricht weiterhin dem geprüften Pin. Supportanfrage
+  [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist offen
+  und ohne Antwort. Die zwei genehmigten Testvideos sind weiterhin
+  ungenutzt. Reguläre Inhaltsfreigabe, tatsächlich persönliche
+  ZeroGPU-Belastung und vollständige veröffentlichte KI-Partie bleiben
+  offen. Keine GPU-Aufträge gestartet.
+- Nächster Schritt: Integrationsmatrix abschließen, sicheren Release auf
+  main übernehmen und am veröffentlichten Worker Release-ID, Worlds,
+  private Routen und die KI-Produktionssperre prüfen. Eine angemeldete
+  Archivpartie bleibt eine separate produktive Abnahme.
+- Vorherige Live-Nachweise und Freigabegrenzen stehen in
+  [Stand vor Worlds-Integration](docs/progress/2026-11-03-before-worlds-merge.md).
+
 ## Rückweg zum Worlds Hub
 
 Der Link im öffentlichen Bereich unterhalb des Spieleinstiegs führt zum

@@ -7,18 +7,31 @@ import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETR
 import { qualityConfig } from '../../ai/providers';
 import { preparedImageSize } from '../../ai/images';
 import { gameOptions } from '../../game/options';
-import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo } from '../../game/archive-play';
+import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo, checkArchiveContent, needsContentCheck } from '../../game/archive-play';
 import { closePhase, syncPhase } from '../../game/phases';
-import { writeSharedImage, readSharedImage, deleteSharedImage, sharedImageResponse } from '../../game/images';
+import { writeSharedImage, readSharedImage, deleteSharedImage, sharedImageResponse, IMAGE_TTL } from '../../game/images';
 import { logAiEvent } from '../../ai/telemetry';
 import { archiveEnabled } from '../../storage/archive';
-import { takeRateLimit, MESSAGE_RATE, RATE_MESSAGE, type RateBuckets } from '../../security/rate-limit';
+import { takeRateLimit, rateKey, MESSAGE_RATE, MESSAGE_BYTES, expensiveMessageRule, RATE_MESSAGE, type RateBuckets } from '../../security/rate-limit';
 import { type QuotaCapacity } from '../../ai/quota';
-import { type Room as RoomState, type Player, activeCreator, roomSnapshot, finalStandings, removePlayer, finishVoting, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, maxRounds, DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses } from '../../game/rules';
+import { roomAccountIds, type Room as RoomState, type Player, activeCreator, roomSnapshot, finalStandings, removePlayer, finishVoting, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, maxRounds, DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, beginViewing, confirmPreview } from '../../game/rules';
 import { service } from './runtime';
 import { deleteStoredHistory, historyVideo, HistoryError, historyJson, type HistoryDeletion } from '../statistics';
 import type { DurableObjectState, CloudflareWebSocket, ConnectionMeta, Env, PendingRoomWrite } from './types';
 import { participants, participantForConnection, isSpectator, resetReady, startProblem, checkJoin, prepareRematch } from '../../game/participants';
+import { normalizeImage } from '../../security/images';
+import { generationReleaseHeld, generationSafetyReady, moderateInput, validatePrompt, ModerationError } from '../../security/moderation';
+import { PendingInputs, type PendingInput } from '../../security/pending-input';
+import { StoredModerationJournal } from '../../security/moderation-journal';
+import { buildVideoPrompt } from '../../ai/generation';
+import { archiveRecovery } from '../../ai/recovery';
+import { ARCHIVE_LEASE_MS } from '../../storage/reservations';
+import { operationFailure } from '../../security/diagnostics';
+import { releaseId } from '../../security/release';
+import type { GenerationStage } from '../../shared/generation';
+import { generationView } from '../../game/rules';
+import { approvedProvider } from '../../ai/provider-trust';
+import { validationConfig, validationScope, validationMember, validationInput, digest } from '../../security/live-validation';
 
 declare class WebSocketPair { 0: CloudflareWebSocket; 1: CloudflareWebSocket }
 
@@ -33,13 +46,24 @@ export class RoomDurableObject {
     private aiJobs: Record<string, { code: string; job: NonNullable<RoomState['generationJob']>; retryAt?: number }> = {};
     private messageBuckets: RateBuckets = {};
     private snapshotChecks = new Set<CloudflareWebSocket>();
+    private archiveLeaseRenewAt = 0;
+    private leasedVideoUrl = '';
+    private contentCheckAt = 0;
+    private input?: PendingInput;
+    private inputRunning = false;
+    private inputs: PendingInputs;
 
     constructor(private state: DurableObjectState, private env: Env) {
+        this.inputs = new PendingInputs(state.storage);
         state.blockConcurrencyWhile(async () => {
             this.room = (await state.storage.get<RoomState>('room')) || null;
             this.pendingRounds = (await state.storage.get<PendingRoomWrite[]>('pendingRounds')) || [];
             this.quotaReleases = (await state.storage.get<typeof this.quotaReleases>('quotaReleases')) || [];
             this.aiJobs = (await state.storage.get<typeof this.aiJobs>('aiJobs')) || {};
+            this.input = await this.inputs.load();
+            if (this.input?.shared && this.room?.sharedImage?.id === this.input.image.id) {
+                await this.inputs.remove(this.input, true); this.input = undefined;
+            }
             for (const socket of state.getWebSockets()) this.sockets.set(socket, socket.deserializeAttachment());
             if (this.room) {
                 this.roomCode = this.room.code;
@@ -52,10 +76,12 @@ export class RoomDurableObject {
                 if (this.room.state === 'GENERATING') {
                     this.room.generationJob ||= this.aiJobs[this.room.generationId || '']?.job;
                     if (this.room.generationJob && this.room.generationId) this.room.generationRetryAt = Date.now() + 100;
-                    else { this.room.state = 'IDLE'; this.room.generationId = undefined; }
+                    else if (this.input && this.input.id === this.room.generationId && this.input.stage !== 'staging') this.input.retryAt = Date.now() + 100;
+                    else { this.room.state = 'IDLE'; this.room.generationId = undefined; if (this.input) this.room.currentPrompt = ''; }
                 }
                 await this.saveRoom();
             }
+            else if (this.input) { await this.inputs.remove(this.input); this.input = undefined; }
             // The constructor also runs before a scheduled alarm wakes this object.
             if (await state.storage.getAlarm() === null) await this.scheduleAlarm();
         });
@@ -64,19 +90,24 @@ export class RoomDurableObject {
     private enqueue<T>(action: () => Promise<T>) {
         const next = this.operations.then(action);
         this.operations = next.catch(error => {
-            console.error('[Room] Operation failed', error instanceof Error ? error.message : 'Unknown error');
+            operationFailure('room-operation', error);
         });
         return next;
     }
 
     async fetch(request: Request): Promise<Response> {
+        if (request.url === 'https://internal/video/access' && request.method === 'POST') {
+            const { accountId, url } = await request.json() as { accountId?: string; url?: string };
+            return new Response(null, { status: this.room && accountId && participants(this.room).some(p => p.accountId === accountId)
+                && this.room.currentVideoUrl === url ? 200 : 403 });
+        }
         if (request.url === 'https://internal/rematch' && request.method === 'POST') return this.enqueue(async () => {
             const { requestId, room } = await request.json() as { requestId: string; room: RoomState };
             if (this.room?.rematchSource === requestId) return historyJson({ ok: true });
             if (this.room || await getDatabase(this.env.DATABASE_URL)?.roomExists(room.code)) return historyJson({ error: 'Raumcode belegt.' }, 409);
             if (!sanitizeRoomId(room.code) || !requestId || room.state !== 'LOBBY') return historyJson({}, 400);
-            room.quota = isArchiveGame(room) ? archiveCapacity(await getDatabase(this.env.DATABASE_URL)?.playableArchive() || [], room.players.length)
-                : await service(this.env, '/quota/capacity', { players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players }) as QuotaCapacity;
+            room.quota = isArchiveGame(room) ? archiveCapacity(await this.playableArchive(room), room.players.length)
+                : await service(this.env, '/quota/capacity', { code: room.code, players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players }) as QuotaCapacity;
             room.maxRounds = room.quota.aiRoundLimit ? maxRounds(room.maxRounds || 1, room.quota.aiRoundLimit) : 0;
             this.room = room; this.roomCode = room.code;
             // The initialization identity and room must survive together, including ambiguous responses.
@@ -122,11 +153,12 @@ export class RoomDurableObject {
         this.roomCode = sanitizeRoomId(new URL(request.url).pathname.replace('/ws/', ''));
         const pair = new WebSocketPair();
         const socketId = crypto.randomUUID();
-        const meta: ConnectionMeta = { socketId, account: await requestAccount(request, cloudflareAuth(this.env)) };
+        const meta: ConnectionMeta = { socketId, acceptedAt: Date.now(), account: await requestAccount(request, cloudflareAuth(this.env)) };
         this.state.acceptWebSocket(pair[1]);
         pair[1].serializeAttachment(meta);
         this.sockets.set(pair[1], meta);
         this.send(pair[1], 'connect', { socketId });
+        await this.scheduleAlarm();
         return new Response(null, { status: 101, webSocket: pair[0] } as ResponseInit & { webSocket: CloudflareWebSocket });
     }
 
@@ -134,12 +166,20 @@ export class RoomDurableObject {
         await this.enqueue(async () => {
             try {
                 if (typeof data !== 'string' || data.length > 12 * 1024 * 1024) throw new Error('Ungültige Nachricht oder Bild zu groß.');
+                const meta = this.sockets.get(socket);
+                if (!meta) return;
+                const bytes = new TextEncoder().encode(data).length;
+                if (bytes > 12 * 1024 * 1024) throw new Error('Die Nachricht ist zu groß.');
+                const actor = meta.account?.id || meta.playerId || meta.socketId;
+                if (takeRateLimit(this.messageBuckets, actor, MESSAGE_RATE) || takeRateLimit(this.messageBuckets, `bytes:${actor}`, MESSAGE_BYTES, Date.now(), bytes)) throw new Error(RATE_MESSAGE);
                 const message = JSON.parse(data) as { type?: string; payload?: Record<string, unknown> };
                 if (!message || typeof message.type !== 'string' || (message.payload && (typeof message.payload !== 'object' || Array.isArray(message.payload)))) throw new Error('Ungültige Nachricht.');
                 const payload = message.payload || {};
-                const meta = this.sockets.get(socket);
-                if (!meta) return;
-                if (takeRateLimit(this.messageBuckets, meta.account?.id || meta.playerId || meta.socketId, MESSAGE_RATE)) throw new Error(RATE_MESSAGE);
+                const rule = expensiveMessageRule(message.type);
+                if (rule) {
+                    const key = await rateKey(actor, `command:${message.type}`, this.env.AUTH_COOKIE_SECRET);
+                    if ((await service(this.env, '/security/rate', { key, rule })).retryAfter) throw new Error(RATE_MESSAGE);
+                }
                 if (message.type === 'refreshAuth') {
                     if (meta.account?.worldsSessionKey) return;
                     const account = await verifyAccountToken(payload.token, cloudflareAuth(this.env));
@@ -169,9 +209,10 @@ export class RoomDurableObject {
                     else if (message.type === 'startGame') await this.startGame(player);
                     else if (message.type === 'sendImage') await this.sendImage(player, payload);
                     else if (message.type === 'submitVote') await this.submitVote(player, payload);
-                    else if (message.type === 'judgeGuesses' && judgeGuesses(this.room!, player, payload)) await this.checkVotingComplete();
-                    else if (message.type === 'finishPreview' && this.room?.players.length === 1 && activeCreator(this.room)?.id === player.id
-                        && Number(payload.videoNumber) === (this.room.videoNumber || this.room.currentRound)) await this.checkVotingComplete(true);
+                    else if (message.type === 'judgeGuesses') {
+                        if (await this.archiveContentReady(this.room!) && judgeGuesses(this.room!, player, payload)) await this.checkVotingComplete();
+                    }
+                    else if (message.type === 'finishPreview' && confirmPreview(this.room!, player, payload)) { await this.checkVotingComplete(true); this.broadcastRoomUpdate(); }
                     else if (message.type === 'startNextRound') await this.startNextRound(player);
                     else if (message.type === 'closePhase' && this.room!.hostId === player.id && payload.phaseKey === this.room!.phaseKey) await this.endPhase();
                     else if (message.type === 'extendGame') await this.extendGame(player, payload);
@@ -206,7 +247,7 @@ export class RoomDurableObject {
         }
         const player: Player = { id: meta.socketId, accountId: meta.account?.id, sessionId: sanitizeSessionId(payload.sessionId) || crypto.randomUUID(), name: username, score: 0, connected: true };
         player.hfConnectionId = meta.account?.hfConnectionId;
-        const capacity = await service(this.env, '/quota/capacity', { players: 1, participants: [player] });
+        const capacity = await service(this.env, '/quota/capacity', { code: this.roomCode, players: 1, participants: [player] });
         this.room = {
             code: this.roomCode, hostId: player.id, players: [player], state: 'LOBBY',
             activeCreatorIndex: 0, currentVotes: {}, currentRound: 1,
@@ -225,12 +266,15 @@ export class RoomDurableObject {
         if (meta.playerId) throw new Error('Du bist bereits in diesem Raum.');
         if (!room) throw new Error('Raum wurde nicht gefunden.');
         const spectator = payload.role === 'spectator';
+        const validation = validationScope(validationConfig(this.env, room.code));
+        if (validation) { validationMember(validation, meta.account?.id); if (spectator) throw new Error('Diese Prüfung hat keine Zuschauerplätze.'); }
         if (room.rematch?.initialized) throw new Error('Bitte verwende den neuen Raumcode.');
         const name = meta.account?.name || sanitizeUsername(payload.username);
         if (!name) throw new Error('Bitte gib einen Spielernamen ein.');
         checkJoin(room, name, meta.account?.id, spectator);
         if (!spectator) await service(this.env, '/hf/require', { account: meta.account });
         const player: Player = { id: meta.socketId, accountId: meta.account?.id, sessionId: sanitizeSessionId(payload.sessionId) || crypto.randomUUID(), name, score: 0, connected: true };
+        if (!spectator) await service(this.env, '/hf/roster', { participants: [...room.players, { ...player, hfConnectionId: meta.account?.hfConnectionId }] });
         if (participants(room).some(p => p.sessionId === player.sessionId)) throw new Error('Diese Sitzung ist bereits im Raum.');
         if (spectator) (room.spectators ??= []).push(player);
         else { room.players.push(player); resetReady(room); }
@@ -289,11 +333,16 @@ export class RoomDurableObject {
     private async startGame(player: Player) {
         const room = this.room!;
         if (room.state !== 'LOBBY' || room.hostId !== player.id) return;
+        if (this.input?.shared) throw new Error('Das gemeinsame Bild wird noch geprüft.');
         if (startProblem(room)) throw new Error(startProblem(room));
+        const validation = validationScope(validationConfig(this.env, room.code)), options = gameOptions(room.options);
+        if (validation && (room.players.length !== 2 || room.players.some(p => !validation.campaign.members.some(m => m.accountId === p.accountId)) || options.mode !== 'classic' || options.sharedImage || options.secretTasks || options.guessPrompt || options.phaseSeconds)) throw new Error('Nur die bestätigte klassische Zwei-Spieler-Prüfrunde ist freigegeben.');
+        await service(this.env, '/hf/roster', { participants: room.players });
+        if (validation) await service(this.env, '/security/validation/ready', { code: room.code, participants: room.players });
         if (gameOptions(room.options).sharedImage) await readSharedImage(this.state.storage, room.sharedImage);
         await this.refreshLobbyQuota();
         if (!room.maxRounds) throw new Error('Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
-        if (isArchiveGame(room)) prepareArchive(room, await getDatabase(this.env.DATABASE_URL)?.playableArchive() || []);
+        if (isArchiveGame(room)) prepareArchive(room, await this.playableArchive(room));
         else await service(this.env, '/quota/reserve', { code: room.code, rounds: room.maxRounds, players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players });
         const disconnected = room.players.some(p => ![...this.sockets].some(([socket, meta]) => meta.playerId === p.id && socket.readyState === 1));
         if (startProblem(room) || disconnected) { await service(this.env, '/quota/release', { code: room.code }); throw new Error(startProblem(room) || 'Warte, bis alle Spieler verbunden sind.'); }
@@ -307,8 +356,8 @@ export class RoomDurableObject {
     private async refreshLobbyQuota() {
         const room = this.room;
         if (!room || (room.state !== 'LOBBY' && room.state !== 'GAME_OVER')) return;
-        const capacity = isArchiveGame(room) ? archiveCapacity(await getDatabase(this.env.DATABASE_URL)?.playableArchive() || [], room.players.length)
-            : await service(this.env, '/quota/capacity', { players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players }) as QuotaCapacity;
+        const capacity = isArchiveGame(room) ? archiveCapacity(await this.playableArchive(room), room.players.length)
+            : await service(this.env, '/quota/capacity', { code: room.code, players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players }) as QuotaCapacity;
         if (room.state === 'GAME_OVER') room.extensionQuota = capacity;
         else {
             room.quota = capacity;
@@ -342,7 +391,16 @@ export class RoomDurableObject {
         const room = this.room!;
         const recovering = room.state === 'IDLE' && gameOptions(room.options).sharedImage && (!room.sharedImage || room.sharedImage.expiresAt <= Date.now());
         if ((!['LOBBY', 'GAME_OVER'].includes(room.state) && !recovering) || room.hostId !== player.id) return;
-        const image = await writeSharedImage(this.state.storage, payload.imageBase64), old = room.sharedImage;
+        if (this.env.AI_PROVIDER !== 'mock') {
+            generationSafetyReady(this.env);
+            if (!player.accountId || !gameOptions(room.options).sharedImage) throw new Error('Bitte bestätige Profil und Spielvariante.');
+            const alarm = await this.state.storage.getAlarm(), cleanupAt = Date.now() + 360_000;
+            if (alarm === null || alarm > cleanupAt) await this.state.storage.setAlarm(cleanupAt);
+            this.input = await this.inputs.create({ id: crypto.randomUUID(), code: room.code, creatorId: player.id,
+                accountId: player.accountId, ballotId: room.ballotId, prompt: '', shared: true, roomPhase: room.state }, payload.imageBase64 as string);
+            resetReady(room); await this.saveRoom(); this.broadcastRoomUpdate(); this.runInput(room, this.input); return;
+        }
+        const image = await writeSharedImage(this.state.storage, payload.imageBase64, this.env), old = room.sharedImage;
         room.sharedImage = image; resetReady(room);
         try { await this.saveRoom(); }
         catch (error) { room.sharedImage = old; await deleteSharedImage(this.state.storage, image); throw error; }
@@ -353,17 +411,37 @@ export class RoomDurableObject {
     private async sendImage(player: Player, payload: Record<string, unknown>) {
         const room = this.room!;
         if (isArchiveGame(room) || room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
-        const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim().slice(0, 150) : '';
-        if (!prompt) throw new Error('Bitte gib einen Prompt ein.');
-        const imageBase64 = gameOptions(room.options).sharedImage ? await readSharedImage(this.state.storage, room.sharedImage) : payload.imageBase64;
+        const prompt = validatePrompt(payload.prompt);
+        const config = validationConfig(this.env, room.code);
+        generationSafetyReady(config);
+        if (this.env.AI_PROVIDER !== 'mock') approvedProvider(config);
+        const imageBase64 = await normalizeImage(gameOptions(room.options).sharedImage ? await readSharedImage(this.state.storage, room.sharedImage) : payload.imageBase64);
+        await validationInput(config, player.accountId, imageBase64, prompt);
+        if (this.env.AI_PROVIDER !== 'mock') {
+            if (!player.accountId) throw new Error('Bitte bestätige dein Benutzerkonto.');
+            if (!archiveEnabled(this.env)) throw new Error('Der Videospeicher ist nicht eingerichtet.');
+            const cleanupAt = Date.now() + 360_000, alarm = await this.state.storage.getAlarm();
+            if (alarm === null || alarm > cleanupAt) await this.state.storage.setAlarm(cleanupAt);
+            this.input = await this.inputs.create({ id: crypto.randomUUID(), code: room.code, creatorId: player.id,
+                accountId: player.accountId, ballotId: room.ballotId, prompt }, imageBase64);
+            room.state = 'GENERATING'; room.generationId = this.input.id;
+            room.generationStartedAt = Date.now(); room.generationStage = 'moderation';
+            room.currentPrompt = prompt; room.currentVideoUrl = ''; room.currentVotes = {}; room.generationJob = undefined;
+            await this.saveRoom(); this.broadcastRoomUpdate(); this.runInput(room, this.input); return;
+        }
+        await moderateInput(imageBase64, buildVideoPrompt(prompt), this.env);
         const image = validateImage(imageBase64);
         if (room.imageProfile === 'bounded') preparedImageSize(image.base64);
         if (this.env.AI_PROVIDER !== 'mock' && !archiveEnabled(this.env)) throw new Error('Der Videospeicher ist nicht eingerichtet. Bitte die Storage-Schlüssel auf dem Server hinterlegen.');
         const generationId = crypto.randomUUID();
-        await service(this.env, '/quota/begin', { code: room.code, generations: remainingVideos(room), jobId: generationId,
-            playerId: player.id, ownRemaining: remainingVideosFor(room, player.id), participant: player });
+        if (this.env.AI_PROVIDER !== 'mock') await service(this.env, '/archive/preflight', { code: room.code, jobId: generationId });
+        try {
+            await service(this.env, '/quota/begin', { code: room.code, generations: remainingVideos(room), jobId: generationId,
+                playerId: player.id, ownRemaining: remainingVideosFor(room, player.id), participant: player });
+        } catch (error) { await service(this.env, '/archive/release', { jobId: generationId }).catch(() => {}); throw error; }
         room.state = 'GENERATING';
         room.generationId = generationId;
+        room.generationStartedAt = Date.now(); room.generationStage = 'preparing';
         room.currentPrompt = prompt;
         room.currentVideoUrl = '';
         room.currentVotes = {};
@@ -373,16 +451,99 @@ export class RoomDurableObject {
         this.runGeneration(room, imageBase64 as string);
     }
 
+    private inputMatches(room: RoomState, input: PendingInput) {
+        if (input.stage === 'staging') return false;
+        if (input.shared) return this.room === room && this.input?.id === input.id && room.code === input.code
+            && room.state === input.roomPhase && room.ballotId === input.ballotId && gameOptions(room.options).sharedImage
+            && room.hostId === input.creatorId && room.players.some(p => p.id === input.creatorId && p.accountId === input.accountId);
+        const creator = activeCreator(room);
+        return this.room === room && room.state === 'GENERATING' && room.generationId === input.id
+            && this.input?.id === input.id && room.ballotId === input.ballotId
+            && creator?.id === input.creatorId && creator.accountId === input.accountId;
+    }
+
+    private runInput(room: RoomState, input: PendingInput) {
+        if (this.inputRunning || this.activeGenerations.has(input.id) || !this.inputMatches(room, input) || (!input.shared && room.generationJob)) return;
+        this.inputRunning = true;
+        const journal = new StoredModerationJournal(this.state.storage);
+        const checked = <T>(work: () => Promise<T>) => this.enqueue(async () => {
+            if (!this.inputMatches(room, input)) throw new Error('Prüfung nicht mehr aktuell.');
+            return work();
+        });
+        const work = (async () => {
+            const config = validationConfig(this.env, room.code, { id: input.id, accountId: input.accountId });
+            generationSafetyReady(config);
+            if (input.expiresAt <= Date.now()) throw new Error('Die Inhaltsprüfung ist abgelaufen. Bitte sende dein Bild erneut.');
+            const image = await readSharedImage(this.state.storage, input.image);
+            await moderateInput(image, input.shared ? '' : buildVideoPrompt(input.prompt), { ...config, moderationJournal: {
+                load: key => checked(() => journal.load(key)), save: (key, value) => checked(() => journal.save(key, value)),
+                clear: key => checked(() => journal.clear(key))
+            } });
+            await checked(async () => {
+                if (input.expiresAt <= Date.now()) throw new Error('Prüfung abgelaufen.');
+                const creator = room.players.find(p => p.id === input.creatorId)!;
+                const socket = [...this.sockets.entries()].find(([socket, meta]) => socket.readyState === 1 && meta.playerId === creator.id);
+                const account = socket?.[1].account;
+                if (!socket && input.expiresAt > Date.now()) throw new ModerationError('moderation_unavailable', 'Warte auf die Wiederverbindung.');
+                if (!account || account.id !== input.accountId || account.expiresAt <= Date.now()
+                    || !await accountIsCurrent(account, cloudflareAuth(this.env))) throw new Error('Bitte melde dich erneut an.');
+                if (input.shared) {
+                    const old = room.sharedImage;
+                    room.sharedImage = { ...input.image, expiresAt: Date.now() + IMAGE_TTL }; resetReady(room);
+                    // Publish only after approval. Persist the reference before
+                    // dropping private intent, so recreation can finish cleanup.
+                    await this.saveRoom(); await this.inputs.remove(input, true); this.input = undefined; await this.saveRoom();
+                    await deleteSharedImage(this.state.storage, old); this.broadcastRoomUpdate(); return;
+                }
+                const scope = validationScope(config);
+                if (scope) {
+                    const member = (await validationInput(config, input.accountId, image, input.prompt))!;
+                    const bytes = Uint8Array.from(atob(image.split(',')[1]), c => c.charCodeAt(0));
+                    await service(this.env, '/security/validation/admit', { code: room.code, participant: creator, admission: {
+                        jobId: input.id, accountId: input.accountId, subject: member.subject, pixelSha256: member.pixelSha256,
+                        imageSha256: await digest(bytes), promptSha256: await digest(buildVideoPrompt(input.prompt)), seed: member.seed
+                    } });
+                }
+                input.stage = 'starting'; await this.inputs.save(input);
+                await service(this.env, '/archive/preflight', { code: room.code, jobId: input.id });
+                await service(this.env, '/quota/begin', { code: room.code, generations: remainingVideos(room), jobId: input.id,
+                    playerId: creator.id, ownRemaining: remainingVideosFor(room, creator.id), participant: creator });
+                room.generationStage = 'preparing'; await this.saveRoom(); this.broadcastRoomUpdate();
+                this.runGeneration(room, image);
+            });
+        })().catch(error => this.enqueue(async () => {
+            if (!this.inputMatches(room, input)) return;
+            if (error instanceof ModerationError && error.code === 'moderation_unavailable' && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code)))) {
+                input.retryAt = Date.now() + 15_000; await this.inputs.save(input); return;
+            }
+            if (input.shared) {
+                await this.inputs.remove(input, room.sharedImage?.id === input.image.id); this.input = undefined;
+                await this.saveRoom();
+                this.broadcastRoomUpdate(); this.broadcast('roomNotice', 'Das gemeinsame Bild konnte nicht freigegeben werden. Bitte versuche es erneut.'); return;
+            }
+            room.state = 'IDLE'; room.generationId = undefined;
+            room.currentPrompt = ''; room.generationStage = undefined; room.generationStartedAt = undefined;
+            await this.saveRoom(); this.broadcastRoomUpdate();
+            await this.releaseGenerationQuota(room.code, input.id);
+            this.broadcast('roomNotice', error instanceof ModerationError ? error.message : 'Die Bildprüfung wurde beendet. Bitte verbinde dich erneut oder sende dein Bild noch einmal.');
+        })).finally(() => this.enqueue(async () => { this.inputRunning = false; await this.scheduleAlarm(); }));
+        this.state.waitUntil(work.catch(error => operationFailure('room-operation', error)));
+    }
+
     private runGeneration(room: RoomState, image?: string) {
         const generationId = room.generationId!;
         if (this.activeGenerations.has(generationId)) return;
         this.activeGenerations.add(generationId);
         room.generationRetryAt = undefined;
-        const progress = (step: string) => {
-            if (this.room === room && room.generationId === generationId) this.broadcast('generationProgress', { step });
+        const progress = (step: string, stage: GenerationStage = 'result') => {
+            this.state.waitUntil(this.enqueue(async () => {
+                if (this.room !== room || room.generationId !== generationId || room.state !== 'GENERATING') return;
+                room.generationStage = stage; await this.saveRoom();
+                this.broadcast('generationProgress', { step, roomId: room.code, generation: generationView(room), serverTime: Date.now() });
+            }).catch(error => operationFailure('room-operation', error)));
         };
         const lifecycle = {
-            context: { generationId, roomCode: room.code, videoNumber: room.videoNumber || room.currentRound },
+            context: { generationId, roomCode: room.code, videoNumber: room.videoNumber || room.currentRound, releaseId: releaseId(this.env.CF_VERSION_METADATA?.id) },
             saveJob: async (job: NonNullable<RoomState['generationJob']>) => this.enqueue(async () => {
                 this.aiJobs[generationId] = { code: room.code, job };
                 await this.state.storage.put('aiJobs', this.aiJobs);
@@ -391,21 +552,24 @@ export class RoomDurableObject {
                 await this.saveRoom();
             })
         };
-        const generation = this.generationConfig(room.code, generationId, room.generationJob).then(config => image
+        const generation = room.generationJob?.status === 'complete' && room.generationJob.videoUrl ? Promise.resolve(room.generationJob.videoUrl)
+            : this.generationConfig(room.code, generationId, room.generationJob).then(config => image
             ? generateAiVideo(image, room.currentPrompt, qualityConfig(config, gameOptions(room.options).quality), progress,
                 seconds => service(this.env, '/quota/attempt', { code: room.code, seconds, jobId: generationId }).then(() => {}), lifecycle)
             : resumeAiVideo(room.generationJob!, config, progress, lifecycle));
         const work = generation
         .then(async videoUrl => {
             if (this.room !== room || room.generationId !== generationId) return videoUrl;
-            if (videoUrl === '/assets/mock-video.mp4') return videoUrl;
-            progress('Video wird gespeichert...');
-            return (await service(this.env, '/archive', { url: videoUrl })).url as string;
+            if (this.env.AI_PROVIDER === 'mock' && videoUrl === '/assets/mock-video.mp4') return videoUrl;
+            progress('Video wird geprüft und gespeichert …', 'archive');
+            try { return (await service(this.env, '/archive', { url: videoUrl, code: room.code, artifact: room.generationJob ? { generationId, submittedAt: room.generationJob.submittedAt, releaseId: releaseId(this.env.CF_VERSION_METADATA?.id) } : undefined })).url as string; }
+            catch (error) { throw archiveRecovery(error, room.generationJob); }
         }).then(videoUrl => this.enqueue(async () => {
             await this.releaseGenerationQuota(room.code, generationId);
             if (this.room !== room || room.generationId !== generationId || room.state !== 'GENERATING') return;
             room.currentVideoUrl = videoUrl;
             room.state = 'VOTING';
+            beginViewing(room);
             await this.saveRoom();
             this.broadcastRoomUpdate();
             await this.scheduleAlarm();
@@ -423,8 +587,9 @@ export class RoomDurableObject {
             if (error instanceof AiPendingError) {
                 room.generationJob = error.job;
                 room.generationRetryAt = Date.now() + AI_RETRY_MS;
+                room.generationStage = error.job.status === 'complete' ? 'archive' : 'retry';
                 await this.saveRoom();
-                this.broadcast('generationProgress', { step: 'Videoerstellung läuft weiter...' });
+                this.broadcastRoomUpdate();
                 return;
             }
             room.state = 'IDLE';
@@ -451,7 +616,14 @@ export class RoomDurableObject {
 
     private async generationConfig(code: string, jobId: string, job?: RoomState['generationJob']) {
         if (job?.status === 'complete' && job.videoUrl) return this.env;
-        try { return { ...this.env, HF_TOKEN: (await service(this.env, '/quota/token', { code, jobId })).token as string | undefined }; }
+        try {
+            let config = validationConfig(this.env, code);
+            if (validationScope(config)) {
+                const context = await service(this.env, '/security/validation/context', { code, jobId });
+                config = validationConfig(this.env, code, { id: jobId, accountId: context.accountId as string });
+            }
+            return { ...config, HF_TOKEN: (await service(this.env, '/quota/token', { code, jobId })).token as string | undefined };
+        }
         catch (error) {
             if (job) {
                 if (Date.now() - job.submittedAt >= AI_JOB_MAX_AGE_MS) throw new AiExpiredError();
@@ -487,7 +659,10 @@ export class RoomDurableObject {
 
     private async flushQuotaReleases() {
         while (this.quotaReleases.length) {
-            try { await service(this.env, '/quota/consume', this.quotaReleases[0]); }
+            try {
+                await service(this.env, '/quota/consume', this.quotaReleases[0]);
+                await service(this.env, '/archive/release', this.quotaReleases[0]);
+            }
             catch { break; }
             this.quotaReleases.shift();
             await this.state.storage.put('quotaReleases', this.quotaReleases);
@@ -533,8 +708,31 @@ export class RoomDurableObject {
     private async checkVotingComplete(confirmedSolo = false) {
         const room = this.room;
         if (!room) return;
+        if (!await this.archiveContentReady(room)) return;
         if (!finishVoting(room, confirmedSolo)) { await this.saveRoom(); return; }
         await this.completeVoting();
+    }
+
+    private async archiveContentReady(room: RoomState) {
+        this.contentCheckAt = Date.now() + 10_000;
+        try {
+            const result = await checkArchiveContent(room, async url => {
+                if (!this.env.SERVICES && this.env.AI_PROVIDER === 'mock') return false;
+                const response = await service(this.env, '/security/content/blocked', { url });
+                if (typeof response.blocked !== 'boolean') throw new Error('Content status unavailable');
+                return response.blocked;
+            });
+            if (result === 'skipped') {
+                await this.saveRoom(); this.broadcastRoomUpdate();
+                this.broadcast('roomNotice', 'Ein gesperrtes Video wurde ohne Wertung übersprungen.');
+                if (!isArchiveGame(room) && room.state === 'GAME_OVER') await this.queueFinal();
+            }
+            return result === 'allowed';
+        } catch (error) {
+            operationFailure('archive-content-status', error);
+            this.broadcast('roomNotice', 'Die Inhaltsprüfung ist gerade nicht erreichbar. Die Wertung wartet.');
+            return false;
+        }
     }
 
     private async completeVoting() {
@@ -566,7 +764,7 @@ export class RoomDurableObject {
             await database?.saveScores(room.code, room.players, room.hostId);
             await database?.markRoomStarted(room.code);
         } catch (error) {
-            console.error('[DB] Members not saved', error instanceof Error ? error.message : 'Database error');
+            operationFailure('members', error);
             this.broadcast('roomNotice', 'Die Statistik-Speicherung ist momentan nicht erreichbar.');
         }
     }
@@ -585,7 +783,7 @@ export class RoomDurableObject {
                 this.pendingRounds.shift();
                 await this.state.storage.put('pendingRounds', this.pendingRounds);
             } catch (error) {
-                console.error('[DB] Round not saved', error instanceof Error ? error.message : 'Database error');
+                operationFailure('round', error);
                 this.broadcast('roomNotice', 'Statistiken werden gespeichert, sobald die Datenbank wieder erreichbar ist.');
                 break;
             }
@@ -642,8 +840,15 @@ export class RoomDurableObject {
 
     async alarm() {
         await this.enqueue(async () => {
+            for (const [socket, meta] of this.sockets) {
+                if (!meta.playerId && meta.acceptedAt && Date.now() >= meta.acceptedAt + 60_000) {
+                    this.sockets.delete(socket); socket.close(4008, 'Join timeout');
+                }
+            }
             const room = this.room;
             if (room) {
+                if (this.contentCheckAt <= Date.now()) await this.archiveContentReady(room);
+                if (room.state === 'VOTING' && room.previewDeadline && room.previewDeadline <= Date.now() && !room.previewConfirmed) await this.checkVotingComplete(true);
                 if (room.phaseDeadline && room.phaseDeadline <= Date.now()) await this.endPhase();
                 if (room.sharedImage && room.sharedImage.expiresAt <= Date.now()) {
                     await deleteSharedImage(this.state.storage, room.sharedImage); room.sharedImage = undefined; resetReady(room);
@@ -664,6 +869,7 @@ export class RoomDurableObject {
                 await this.checkVotingComplete();
                 await this.refreshLobbyQuota();
                 this.broadcastRoomUpdate();
+                if (this.input && this.room && (this.input.shared || !room.generationJob) && this.input.retryAt <= Date.now()) this.runInput(room, this.input);
                 if (this.room?.state === 'GENERATING' && room.generationJob && room.generationId
                     && !this.activeGenerations.has(room.generationId) && (room.generationRetryAt || 0) <= Date.now()) this.runGeneration(room);
             }
@@ -678,8 +884,13 @@ export class RoomDurableObject {
 
     private async scheduleAlarm() {
         const deadlines = this.room ? participants(this.room).filter(p => !p.connected && p.disconnectedAt).map(p => p.disconnectedAt! + DISCONNECT_GRACE_MS) : [];
+        for (const meta of this.sockets.values()) if (!meta.playerId && meta.acceptedAt) deadlines.push(meta.acceptedAt + 60_000);
+        if (this.input && !this.inputRunning && !this.activeGenerations.has(this.input.id)) deadlines.push(Math.min(this.input.expiresAt, this.input.retryAt));
         if (this.room?.sharedImage) deadlines.push(this.room.sharedImage.expiresAt);
         if (this.room?.phaseDeadline) deadlines.push(this.room.phaseDeadline);
+        if (this.room && needsContentCheck(this.room)) deadlines.push(this.contentCheckAt || Date.now() + 100);
+        if (this.room?.state === 'VOTING' && this.room.previewDeadline && !this.room.previewConfirmed) deadlines.push(this.room.previewDeadline);
+        if (this.room?.currentVideoUrl.startsWith('/api/videos/') && this.room.state !== 'GAME_OVER') deadlines.push(this.archiveLeaseRenewAt || Date.now() + 100);
         if (this.pendingRounds.length) deadlines.push(Date.now() + 30_000);
         if (this.quotaReleases.length) deadlines.push(Date.now() + 15_000);
         for (const [jobId, entry] of Object.entries(this.aiJobs)) {
@@ -694,13 +905,29 @@ export class RoomDurableObject {
         }
     }
 
+    private async playableArchive(room: RoomState) {
+        const clips = await getDatabase(this.env.DATABASE_URL)?.playableArchive(authDisabled(this.env) ? undefined : roomAccountIds(room)) || [];
+        const { allowedUrls } = await service(this.env, '/security/content/allowed', { urls: clips.map(clip => clip.videoUrl) });
+        const allowed = new Set<string>(allowedUrls || (this.env.AI_PROVIDER === 'mock' ? clips.map(clip => clip.videoUrl) : []));
+        return clips.filter(clip => allowed.has(clip.videoUrl));
+    }
+
     private async saveRoom() {
+        if (this.input && (!this.room || !this.inputMatches(this.room, this.input) || (!this.input.shared && this.room.generationJob))) {
+            await this.inputs.remove(this.input, this.input.shared && this.room?.sharedImage?.id === this.input.image.id); this.input = undefined;
+        }
+        if (this.room) this.room.sharedImagePending = Boolean(this.input?.shared);
         if (this.room) syncPhase(this.room);
         if (this.room) await this.state.storage.put('room', this.room);
         else {
             const previous = await this.state.storage.get<RoomState>('room');
             await deleteSharedImage(this.state.storage, previous?.sharedImage);
             await this.state.storage.delete('room');
+        }
+        if (this.room?.currentVideoUrl.startsWith('/api/videos/') && this.room.state !== 'GAME_OVER' && (this.archiveLeaseRenewAt <= Date.now() || this.leasedVideoUrl !== this.room.currentVideoUrl)) {
+            await service(this.env, '/archive/protect', { code: this.room.code, url: this.room.currentVideoUrl });
+            this.archiveLeaseRenewAt = Date.now() + ARCHIVE_LEASE_MS / 2;
+            this.leasedVideoUrl = this.room.currentVideoUrl;
         }
     }
 
@@ -727,6 +954,7 @@ export class RoomDurableObject {
     private async endPhase() {
         const room = this.room;
         if (!room) return;
+        if (!await this.archiveContentReady(room)) return;
         const creatorId = activeCreator(room)?.id;
         const result = closePhase(room);
         if (result === 'voted') await this.completeVoting();

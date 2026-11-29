@@ -7,6 +7,10 @@ preview_urls = false
 
 [observability]
 enabled = true
+redact_query_string = true
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
 
 [observability.logs]
 invocation_logs = false
@@ -18,7 +22,7 @@ crons = ["42 3 * * *"]
 directory = "public"
 binding = "ASSETS"
 not_found_handling = "none"
-run_worker_first = ["/robots.txt", "/sitemap.xml", "/api/*", "/auth/*", "/ws/*", "/socket.io/*", "/.well-known/oauth-cimd"]
+run_worker_first = ["/", "/index.html", "/robots.txt", "/sitemap.xml", "/api/*", "/auth/*", "/ws/*", "/socket.io/*", "/.well-known/oauth-cimd"]
 
 [[durable_objects.bindings]]
 name = "ROOMS"
@@ -37,6 +41,7 @@ tag = "v2"
 new_sqlite_classes = ["ServiceDurableObject"]
 
 [vars]
+AI_GENERATION_RELEASE = "blocked"
 AI_PROVIDER = "wan22"
 AI_PROVIDER_CHAIN = "wan22,wan22-fast"
 AI_IMAGE_PROFILE = "bounded"

@@ -1,6 +1,7 @@
 import { GpuQuotaError, QuotaBudget, type BudgetStorage, type QuotaConfig, type QuotaCapacity } from './quota';
 import type { GenerationQuality } from './providers';
 import { HfRequiredError, type HfConnections } from '../auth/huggingface';
+import { boundedJson } from '../server/body';
 
 export interface BudgetPlayer { id: string; accountId?: string; hfConnectionId?: string }
 interface Owner extends BudgetPlayer { subject: string; central: boolean }
@@ -9,7 +10,8 @@ interface Plan { owners: Owner[]; jobs: Record<string, string>; members: string[
 // Calls are serialized by the service object (or Node's withBudget), across all rooms.
 export class PlayerQuotaBudget {
     private legacy: QuotaBudget;
-    constructor(private storage: BudgetStorage, private config: QuotaConfig, private connections: HfConnections) {
+    constructor(private storage: BudgetStorage, private config: QuotaConfig, private connections: HfConnections,
+        private checkOwner?: (player: BudgetPlayer, subject: string) => void) {
         this.legacy = new QuotaBudget(storage, config);
     }
     private key(code: string, owner: Owner) { return `${code}:${owner.id}`; }
@@ -21,6 +23,7 @@ export class PlayerQuotaBudget {
         const owners: Owner[] = [];
         for (const player of players) {
             const credential = await this.connections.credential(player.hfConnectionId, player.accountId);
+            this.checkOwner?.(player, credential.subject);
             owners.push({ ...player, subject: credential.subject, central: credential.subject === cached?.subject });
         }
         return owners;
@@ -33,8 +36,11 @@ export class PlayerQuotaBudget {
     private async capacityFor(owners: Owner[], quality: GenerationQuality): Promise<QuotaCapacity> {
         const groups = new Map<string, Owner[]>();
         for (const owner of owners) groups.set(owner.subject, [...groups.get(owner.subject) || [], owner]);
-        const capacities: QuotaCapacity[] = [];
-        for (const members of groups.values()) capacities.push(await (await this.budget(members[0])).capacity(members.length, quality));
+        // Each group has a different HF subject and reservation namespace.
+        // Read-only status calls need not wait for other players' network RTTs;
+        // mutations still use the service's serialized fresh-capacity checks.
+        const capacities = await Promise.all([...groups.values()].map(async members =>
+            (await this.budget(members[0])).capacity(members.length, quality)));
         const unavailable = capacities.find(c => c.quotaMode === 'unavailable');
         if (unavailable) return { aiRoundLimit: 0, playerCount: owners.length, quotaMode: 'unavailable', sharedQuota: false, error: 'Mindestens eine HF-Verbindung ist nicht erreichbar. Bitte erneut verbinden.' };
         return { ...(capacities.length === 1 ? capacities[0] : {}), aiRoundLimit: Math.min(...capacities.map(c => c.aiRoundLimit)), playerCount: owners.length, quotaMode: 'live', sharedQuota: false };
@@ -128,6 +134,15 @@ export class PlayerQuotaBudget {
         if (!owner.hfConnectionId || !owner.accountId) throw new HfRequiredError();
         const credential = await this.connections.jobCredential(jobId);
         if (credential.accountId !== owner.accountId || credential.subject !== owner.subject) throw new HfRequiredError();
+        // Verify the token itself, not only the metadata sealed alongside it.
+        // A swapped/stale credential must never charge another HF identity.
+        const identity = await fetch('https://huggingface.co/api/whoami-v2', { headers: { authorization: `Bearer ${credential.token}` }, redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+        if ([401, 403].includes(identity.status)) throw new HfRequiredError();
+        if (!identity.ok) throw new Error('Die persönliche HF-Identität ist vorübergehend nicht prüfbar. Es wurde kein Videoauftrag gestartet.');
+        let user: { id?: unknown };
+        try { user = await boundedJson(identity, 32_768) as typeof user; }
+        catch { throw new Error('Die persönliche HF-Identität konnte nicht sicher geprüft werden.'); }
+        if (!user || user.id !== owner.subject) throw new HfRequiredError();
         return credential.token;
     }
     async allowAttempt(code: string, seconds: number, jobId?: string) {
@@ -149,9 +164,11 @@ export class PlayerQuotaBudget {
         const owner = plan.owners.find(p => p.id === plan.jobs[jobId || '']);
         if (!owner || !jobId) return;
         await (await this.budget(owner, false)).consume(this.key(code, owner), jobId);
+        // Keep the durable owner mapping until the pinned credential is gone.
+        // If cleanup fails, the room's release queue can retry both idempotently.
+        await this.connections.forgetJob(jobId);
         delete plan.jobs[jobId];
         await this.storage.put(`quota-plan:${code}`, plan);
-        await this.connections.forgetJob(jobId);
     }
     async release(code: string) {
         const plan = await this.storage.get<Plan>(`quota-plan:${code}`);

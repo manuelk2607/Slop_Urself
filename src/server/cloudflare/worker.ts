@@ -6,17 +6,25 @@ import { cleanupWorldsSessions } from '../../database/worlds-schema';
 import { emptyStats } from '../../database/types';
 import { playerCount } from '../../ai/quota';
 import { DEFAULT_PROVIDER_CHAIN } from '../../ai/generation';
-import { serveVideo, archiveEnabled } from '../../storage/archive';
+import { serveVideo, archiveEnabled, archiveRoomHint } from '../../storage/archive';
 import { httpRateRule, httpRateScope, rateKey, RATE_MESSAGE } from '../../security/rate-limit';
 import { sanitizeRoomId } from '../../game/rules';
 import { service, json } from './runtime';
-import { historyResponse, historyListing, restoreHistoryResponse, HistoryError } from '../statistics';
+import { historyResponse, historyListing, restoreHistoryResponse, HistoryError, historyViewer, authorizeHistory, authorizeRestore } from '../statistics';
 import { accountsResponse } from '../accounts';
 import { cloudflareAuth, cloudflareWorldsQuery, serviceProfiles } from './profiles';
 import { huggingFaceResponse } from '../huggingface';
 import { indexingResponse, pilotVersionResponse } from '../indexing';
+import { contentReportResponse } from '../content-reports';
+import type { Account } from '../../auth/session';
+import { operationFailure } from '../../security/diagnostics';
+import { releaseId, releaseResponse } from '../../security/release';
 import { publicSeoResponse } from '../seo';
 import type { Env } from './types';
+import { blockedGenerationCapacity } from '../../security/moderation';
+import { producerClaimResponse } from '../../security/producer-claims';
+import { configuredValidationCampaign } from '../../security/live-validation';
+import { personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
 export { RoomDurableObject } from './room';
 export { ServiceDurableObject } from './services';
 export type { Env } from './types';
@@ -24,7 +32,10 @@ export type { Env } from './types';
 export default {
     async fetch(request: Request, env: Env): Promise<Response> {
         const pilot = env.WORLDS_PILOT_DEPLOYMENT === 'true';
-        return pilotVersionResponse(indexingResponse(request, await handleRequest(request, env, pilot), pilot), pilot, env.WORLDS_PILOT_VERSION?.id);
+        const response = indexingResponse(request, await handleRequest(request, env, pilot), pilot);
+        const version = releaseId(env.CF_VERSION_METADATA?.id);
+        if (version && response.status !== 101) response.headers.set('X-Slop-Release', version);
+        return pilotVersionResponse(response, pilot, env.WORLDS_PILOT_VERSION?.id);
     },
     async scheduled(_event: unknown, env: Env): Promise<void> {
         if (env.WORLDS_PILOT_DEPLOYMENT === 'true' && env.AI_PROVIDER === 'mock' && worldsPilotTarget(env)) {
@@ -59,7 +70,17 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
         const worldsTransition = !pilot && worldsProductionEnabled(env) && !authDisabled(env);
         if (url.pathname.startsWith('/auth/') && (!WORLDS_PATHS.includes(url.pathname) || (!worldsPilotTarget(env) && !worldsTransition)))
             return new Response(null, { status: 404 });
+        if (url.pathname === '/api/release') return releaseResponse(request.method, env.CF_VERSION_METADATA?.id);
+        if (!pilot && url.pathname === '/api/producer/claim')
+            return producerClaimResponse(request, env, async permit => { await service(env, '/security/producer/claim', { permit }); }, true);
         const auth = cloudflareAuth(env);
+        const canReadVideo = async (path: string, account: Account) => {
+            if (account.id === env.ADMIN_ACCOUNT_ID) return true;
+            const code = archiveRoomHint(path);
+            const live = code && (await env.ROOMS.get(env.ROOMS.idFromName(code)).fetch(new Request('https://internal/video/access', {
+                method: 'POST', body: JSON.stringify({ accountId: account.id, url: path }) }))).ok;
+            return Boolean(live || await getDatabase(env.DATABASE_URL)?.canReadVideo(path, account.id));
+        };
         const rule = httpRateRule(url.pathname, request.method);
         if (rule) {
             try {
@@ -69,6 +90,20 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
             } catch { return json({ error: 'Das Spiel ist gerade nicht erreichbar.' }, { status: 503 }); }
         }
 
+        if (url.pathname === '/api/hf/validation') {
+            if (request.method !== 'GET') return json({}, { status: 405 });
+            let account;
+            try { account = await requestAccount(request, auth); }
+            catch (error) { return json({}, { status: authFailureStatus(error) }); }
+            try {
+                const campaign = configuredValidationCampaign(env);
+                if (!account || !campaign?.members.some(m => m.accountId === account.id)) return json({}, { status: 403 });
+                let transport;
+                try { transport = proxyTransport(url.searchParams.get('transport')); } catch { return json({}, { status: 400 }); }
+                const probe = await service(env, '/security/validation/identity', { code: campaign.room, accountId: account.id, connection: account.hfConnectionId, transport });
+                return json(probe, { status: probe.probeFailed === true ? 503 : 200 });
+            } catch (error) { return json({ error: 'Persönliche Proxy-Prüfung nicht verfügbar. Kein GPU-Auftrag gestartet.', code: personalProxyFailure(error) }, { status: 503 }); }
+        }
         if (url.pathname === '/.well-known/oauth-cimd' || url.pathname === '/api/hf' || url.pathname.startsWith('/api/hf/')) return huggingFaceResponse(request, auth, (path, data) => service(env, path, data));
         if (WORLDS_PATHS.includes(url.pathname)) {
             const query = cloudflareWorldsQuery(env);
@@ -76,6 +111,11 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
         }
         if (url.pathname.startsWith('/api/auth/')) return new Response(null, { status: 404 });
         if (url.pathname === '/api/session') return sessionResponse(request, auth, serviceProfiles(env));
+        if (url.pathname === '/api/moderation/reports' || url.pathname.startsWith('/api/admin/moderation')) return contentReportResponse(request, auth, {
+            list: async () => (await service(env, '/security/content/list')).reports,
+            report: async (path, accountId, reason) => { await service(env, '/security/content/report', { url: path, accountId, reason }); },
+            block: async (path, accountId) => { await service(env, '/security/content/block', { url: path, accountId }); }
+        }, canReadVideo);
         if (url.pathname.startsWith('/api/admin/')) return accountsResponse(request, auth, serviceProfiles(env));
         const imageRoom = /^\/api\/rooms\/([A-Z0-9]{4})\/image$/.exec(url.pathname);
         if (imageRoom) return env.ROOMS.get(env.ROOMS.idFromName(imageRoom[1])).fetch(request);
@@ -86,7 +126,7 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
             const account = await requestAccount(request, auth).catch(() => undefined);
             const signedIn = authDisabled(env) || Boolean(account);
             return json({
-                ...(signedIn ? await service(env, '/quota/display', { players, participants: account?.hfConnectionId && players === 1 ? [{ id: account.id, accountId: account.id, hfConnectionId: account.hfConnectionId }] : undefined }) : { aiRoundLimit: 0, quotaMode: 'unavailable' }),
+                ...(blockedGenerationCapacity(env, players) || (signedIn ? await service(env, '/quota/display', { players, participants: account?.hfConnectionId && players === 1 ? [{ id: account.id, accountId: account.id, hfConnectionId: account.hfConnectionId }] : undefined }) : { aiRoundLimit: 0, quotaMode: 'unavailable' })),
                 authEnabled: !authDisabled(env),
                 worldsEnabled: Boolean(auth.worlds),
                 worldsTransition,
@@ -98,10 +138,11 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
         }
 
         if (url.pathname === '/api/stats') {
-            try { await requestAccount(request, auth); } catch (error) { return json({ error: authFailureStatus(error) === 503 ? 'Deine Browsersitzung ist gerade nicht erreichbar.' : 'Bitte melde dich an.' }, { status: authFailureStatus(error) }); }
+            let account;
+            try { account = await requestAccount(request, auth); } catch (error) { return json({ error: authFailureStatus(error) === 503 ? 'Deine Browsersitzung ist gerade nicht erreichbar.' : 'Bitte melde dich an.' }, { status: authFailureStatus(error) }); }
             try {
                 const archive = await service(env, '/archive/status').catch(() => null);
-                const stats = await getDatabase(env.DATABASE_URL)?.getStats(url.searchParams.get('player')?.slice(0, 100)) ?? emptyStats();
+                const stats = await getDatabase(env.DATABASE_URL)?.getStats(url.searchParams.get('player')?.slice(0, 100), historyViewer(account, auth)) ?? emptyStats();
                 return json({
                     databaseEnabled: Boolean(env.DATABASE_URL),
                     ...stats,
@@ -109,14 +150,15 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
                     archive
                 });
             } catch (error) {
-                console.error('[DB] Statistics unavailable', error instanceof Error ? error.message : 'Database error');
+                operationFailure('statistics', error);
                 return json({ error: 'Statistiken konnten nicht geladen werden.' }, { status: 503 });
             }
         }
 
         if (url.pathname === '/api/stats/videos' || url.pathname === '/api/stats/rooms') return historyListing(request, auth, getDatabase(env.DATABASE_URL));
 
-        if (url.pathname === '/api/stats/videos/restore') return restoreHistoryResponse(request, auth, async ids => (await service(env, '/video-trash/restore', { ids })).results);
+        if (url.pathname === '/api/stats/videos/restore') return restoreHistoryResponse(request, auth, async ids => (await service(env, '/video-trash/restore', { ids })).results,
+            (ids, account) => authorizeRestore(getDatabase(env.DATABASE_URL), ids, account, auth));
 
         if (url.pathname.startsWith('/api/stats/rooms/') || url.pathname.startsWith('/api/stats/videos/')) return historyResponse(request, auth, async command => {
             const room = env.ROOMS.get(env.ROOMS.idFromName(command.code));
@@ -127,10 +169,16 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
             const database = getDatabase(env.DATABASE_URL);
             if (!database) throw new HistoryError('Die Statistik-Datenbank ist nicht eingerichtet.');
             return database.savedVideo(id);
-        });
+        }, (command, account) => authorizeHistory(getDatabase(env.DATABASE_URL), command, account, auth));
 
         if (url.pathname.startsWith('/api/videos/')) {
-            try { await requestAccount(request, auth); } catch (error) { return new Response(null, { status: authFailureStatus(error) }); }
+            let account;
+            try { account = await requestAccount(request, auth); } catch (error) { return new Response(null, { status: authFailureStatus(error) }); }
+            if (!authDisabled(env) && account?.id !== env.ADMIN_ACCOUNT_ID) {
+                if (!account || !await canReadVideo(url.pathname, account)) return new Response(null, { status: 403 });
+            }
+            try { if ((await service(env, '/security/content/blocked', { url: url.pathname })).blocked) return new Response(null, { status: 410 }); }
+            catch { return new Response(null, { status: 503 }); }
             return serveVideo(request, url.pathname.slice('/api/videos/'.length), env);
         }
 

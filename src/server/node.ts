@@ -3,39 +3,58 @@ import express from 'express';
 import http from 'http';
 import path from 'path';
 import { randomUUID } from 'crypto';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { emptyStats } from '../database/types';
 import { AuthConfig, requestAccount, sessionResponse, verifyAccountToken, authDisabled, profileAuthConfig, accountIsCurrent, authFailureStatus } from '../auth/session';
 import { WORLDS_PATHS, worldsAccounts, worldsConfig, worldsResponse } from '../auth/worlds';
 import { reportWorldsLinks } from '../auth/worlds-receipts';
 import { cleanupWorldsSessions } from '../database/worlds-schema';
 import { accountsResponse } from './accounts';
+import { contentReportResponse } from './content-reports';
+import { ContentReports } from '../security/reports';
+import { ArchiveReservations } from '../storage/reservations';
+import type { Account } from '../auth/session';
 import { QuotaConfig, playerCount } from '../ai/quota';
 import { PlayerQuotaBudget } from '../ai/player-quota';
 import { HfConnections, HfRequiredError, requirePlayerHf, type HfConfig } from '../auth/huggingface';
+import { verifyHfRoster } from '../auth/hf-roster';
+import type { GenerationStage } from '../shared/generation';
+import { generationView } from '../game/rules';
 import { nodeHfStorage } from '../auth/node-hf-storage';
 import { huggingFaceResponse } from './huggingface';
 import { privatePath } from './indexing';
+import { securityHeaders } from '../security/headers';
+import { operationFailure } from '../security/diagnostics';
+import { releaseId, releaseResponse } from '../security/release';
 import { ROBOTS_TEXT, SITEMAP_XML } from './seo';
 import { qualityConfig } from '../ai/providers';
 import { preparedImageSize } from '../ai/images';
+import { normalizeImage } from '../security/images';
+import { generationSafetyReady, moderateInput, validatePrompt, blockedGenerationCapacity } from '../security/moderation';
+import { archiveRecovery } from '../ai/recovery';
+import { approvedProvider } from '../ai/provider-trust';
 import { gameOptions } from '../game/options';
-import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo } from '../game/archive-play';
+import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo, checkArchiveContent, needsContentCheck } from '../game/archive-play';
 import { closePhase, syncPhase } from '../game/phases';
 import { writeSharedImage, readSharedImage, deleteSharedImage, sharedImageResponse, type ImageStorage } from '../game/images';
-import { ArchiveConfig, archiveVideo, serveVideo, archiveEnabled, deleteArchivedVideo } from '../storage/archive';
-import { archiveStatus } from './archive';
-import { historyResponse, historyListing, restoreHistoryResponse, deleteStoredHistory, historyVideo, purgeDeletedVideos, HistoryError } from './statistics';
+import { ArchiveConfig, archiveVideo, serveVideo, archiveEnabled, deleteArchivedVideo, type ArchiveArtifact } from '../storage/archive';
+import { ArchiveStatusCache } from './archive';
+import { historyResponse, historyListing, restoreHistoryResponse, deleteStoredHistory, historyVideo, purgeDeletedVideos, HistoryError, historyViewer, authorizeHistory, authorizeRestore } from './statistics';
 import { Server, Socket } from 'socket.io';
-import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, AI_JOB_MAX_AGE_MS, validateImage, DEFAULT_PROVIDER_CHAIN } from '../ai/generation';
-import { takeRateLimit, rateKey, httpRateRule, httpRateScope, MESSAGE_RATE, RATE_MESSAGE, type RateBuckets } from '../security/rate-limit';
+import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, AI_JOB_MAX_AGE_MS, validateImage, buildVideoPrompt, DEFAULT_PROVIDER_CHAIN } from '../ai/generation';
+import { takeRateLimit, rateKey, httpRateRule, httpRateScope, MESSAGE_RATE, MESSAGE_BYTES, expensiveMessageRule, payloadBytes, RATE_MESSAGE, type RateBuckets } from '../security/rate-limit';
 import { logAiEvent } from '../ai/telemetry';
 import {
     Room, Player, activeCreator, roomSnapshot, finishVoting, finalStandings,
     removePlayer, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, roundLimit, maxRounds,
-    DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses
+    DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, roomAccountIds, beginViewing, confirmPreview
 } from '../game/rules';
 import { ensureDatabaseSchema, getProfiles, getDatabase, getStats, isDatabaseEnabled, markRoomStarted, markRoomFinished, saveRoom, saveScores, saveRound, roomExists, reopenRoom, queryWorlds } from '../database/node';
 import { roundInput } from '../game/persistence';
 import { participants, participantForConnection, isSpectator, resetReady, startProblem, checkJoin, prepareRematch } from '../game/participants';
+import { NodeInputs } from './node-inputs';
+import { ProducerClaims, producerClaimResponse } from '../security/producer-claims';
 
 dotenv.config({ path: '.env.local' });
 dotenv.config();
@@ -62,6 +81,33 @@ const config: AuthConfig & HfConfig & QuotaConfig & ArchiveConfig = profileAuthC
     worlds: worldsAccounts(worlds, queryWorlds)
 }, getProfiles());
 const hf = new HfConnections(nodeHfStorage(process.env.HF_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/hf')), config);
+const reports = new ContentReports(nodeHfStorage(process.env.MODERATION_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/moderation')));
+const archiveReservations = new ArchiveReservations(nodeHfStorage(process.env.ARCHIVE_RESERVATIONS_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/archive-reservations')));
+const producerClaims = new ProducerClaims(nodeHfStorage(process.env.PRODUCER_CLAIMS_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/producer-claims')), config.WAN_PRODUCER_SECRET);
+let producerClaimOperations: Promise<unknown> = Promise.resolve();
+const archiveInventory = new ArchiveStatusCache(config);
+const nodeInputs = new NodeInputs(nodeHfStorage(process.env.NODE_INPUT_STORAGE_DIR || path.join(process.env.HF_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local', `node-${PORT}`), 'input-moderation')), config);
+let startupReady = false;
+app.use((_request, response, next) => {
+    if (!startupReady) { response.setHeader('Retry-After', '1'); response.status(503).send('Das Spiel startet gerade.'); return; }
+    next();
+});
+io.use((_socket, next) => startupReady ? next() : next(new Error('Das Spiel startet gerade.')));
+async function requireInputOwner(room: Room, player: Player) {
+    const socket = io.sockets.sockets.get(player.connectionId || player.id), account = socket?.data.account as Account | undefined;
+    if (!account || account.id !== player.accountId || account.expiresAt <= Date.now() || !await accountIsCurrent(account, config)) throw new Error('Bitte bestätige dein Benutzerkonto erneut.');
+    if (rooms.get(room.code) !== room || !room.players.includes(player)) throw new Error('Der Raum wurde verlassen.');
+}
+async function canReadVideo(url: string, account: Account) {
+    return account.id === config.ADMIN_ACCOUNT_ID || [...rooms.values()].some(room => room.currentVideoUrl === url && participants(room).some(p => p.accountId === account.id))
+        || Boolean(await getDatabase()?.canReadVideo(url, account.id));
+}
+async function playableArchive(room: Room) {
+    const clips = await getDatabase()?.playableArchive(authDisabled(config) ? undefined : roomAccountIds(room)) || [];
+    const allowed = new Set(await reports.allowed(clips.map(clip => clip.videoUrl)));
+    return clips.filter(clip => allowed.has(clip.videoUrl));
+}
+config.verifyHfIdentity = (connection, accountId) => hf.identityMatches(connection, accountId);
 const imageData = new Map<string, unknown>();
 const imageStorage: ImageStorage = { get: async <T>(key: string) => imageData.get(key) as T | undefined,
     put: async (key, value) => { imageData.set(key, value); }, delete: async key => { imageData.delete(key); } };
@@ -77,7 +123,7 @@ function scheduleVideoCleanup(time: number) {
         videoCleanupAt = Infinity;
         const cleanup = archiveWork.then(async () => {
             const database = getDatabase();
-            await purgeDeletedVideos(database, url => deleteArchivedVideo(url, config));
+            await purgeDeletedVideos(database, url => { archiveInventory.invalidate(); return deleteArchivedVideo(url, config); });
             const next = await database?.nextVideoDeletion();
             if (next !== undefined) scheduleVideoCleanup(Math.max(Date.now() + 100, next));
         });
@@ -93,15 +139,30 @@ if (worlds) setInterval(() => {
     void cleanupWorldsSessions(queryWorlds).catch(() => console.error('Worlds-Sitzungsbereinigung fehlgeschlagen.'));
     void reportWorldsLinks(process.env, queryWorlds).catch(() => console.error('Worlds-Nachweis konnte nicht gesendet werden.'));
 }, 3_600_000).unref();
-function archive(url: string) {
+function archive(url: string, code?: string, artifact?: ArchiveArtifact) {
     const result = archiveWork.then(async () => {
         const database = getDatabase();
-        return archiveVideo(url, config, await database?.protectedVideoUrls() || [], database ? urls => database.reconcileArchive(urls) : undefined);
+        const active = [...rooms.values()].map(r => r.currentVideoUrl).filter(Boolean);
+        archiveInventory.invalidate();
+        const stored = await archiveVideo(url, config, [...await database?.protectedVideoUrls() || [], ...active, ...await archiveReservations.activeUrls()], database ? urls => database.reconcileArchive(urls) : undefined, code, artifact, await archiveReservations.pendingBytes(artifact?.generationId));
+        if (code && stored.startsWith('/api/videos/')) await archiveReservations.protect(code, stored);
+        return stored;
     });
     archiveWork = result.catch(() => {}); return result;
 }
+function reserveArchive(jobId: string, code: string) {
+    if (AI_PROVIDER === 'mock') return Promise.resolve();
+    const result = archiveWork.then(async () => archiveReservations.reserve(jobId, code, config,
+        [...await getDatabase()?.protectedVideoUrls() || [], ...[...rooms.values()].map(room => room.currentVideoUrl).filter(Boolean)]));
+    archiveWork = result.catch(() => {}); return result;
+}
+function releaseArchive(jobId: string) {
+    const result = archiveWork.then(() => archiveReservations.release(jobId));
+    archiveWork = result.catch(() => {}); return result;
+}
 app.use(async (req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
+    for (const [name, value] of Object.entries(securityHeaders(`${req.protocol}://${req.get('host')}`))) res.setHeader(name, value);
+    const version = releaseId(process.env.APP_RELEASE_ID); if (version) res.setHeader('X-Slop-Release', version);
     if (privatePath(req.path)) { res.setHeader('X-Robots-Tag', 'noindex, nofollow, nosnippet'); res.setHeader('Cache-Control', 'no-store'); }
     if (req.path.startsWith('/auth/') && (!WORLDS_PATHS.includes(req.path) || !worlds)) {
         res.sendStatus(404); return;
@@ -119,11 +180,19 @@ function webRequest(req: express.Request) {
     for (const [key, value] of Object.entries(req.headers)) if (value) headers.set(key, Array.isArray(value) ? value.join(', ') : value);
     return new Request(`${req.protocol}://${req.get('host')}${req.originalUrl}`, { method: req.method, headers, body: typeof req.body === 'string' && req.method !== 'GET' && req.method !== 'HEAD' ? req.body : undefined });
 }
+app.all('/api/release', (req, res) => { void webResponse(releaseResponse(req.method, process.env.APP_RELEASE_ID), res); });
+app.all('/api/producer/claim', express.text({ type: '*/*', limit: '8kb' }), async (req, res) => {
+    await webResponse(await producerClaimResponse(webRequest(req), config, permit => {
+        const work = producerClaimOperations.then(() => producerClaims.claim(permit));
+        producerClaimOperations = work.catch(() => {}); return work;
+    }), res);
+});
 async function webResponse(response: Response, res: express.Response) {
     res.status(response.status);
     for (const [key, value] of response.headers) if (key !== 'set-cookie') res.setHeader(key, value);
     const cookies = response.headers.getSetCookie(); if (cookies.length) res.setHeader('set-cookie', cookies);
-    res.send(Buffer.from(await response.arrayBuffer()));
+    if (response.body) await pipeline(Readable.fromWeb(response.body as import('node:stream/web').ReadableStream<Uint8Array>), res);
+    else res.end();
 }
 app.all(['/.well-known/oauth-cimd', '/api/hf', '/api/hf/:action'], async (req, res) => webResponse(await huggingFaceResponse(webRequest(req), config, async (endpoint, data) => {
     if (endpoint === '/hf/start') return hf.start(data.account as any, data.origin as string);
@@ -140,10 +209,18 @@ app.use('/api/auth', (_req, res) => res.sendStatus(404));
 app.all(WORLDS_PATHS, express.text({ type: '*/*', limit: '16kb' }), async (req, res) =>
     webResponse(await worldsResponse(webRequest(req), worlds, config, getProfiles(), queryWorlds), res));
 app.all('/api/session', express.text({ type: '*/*', limit: '2kb' }), async (req, res) => webResponse(await sessionResponse(webRequest(req), config, getProfiles()), res));
+app.use(['/api/moderation', '/api/admin/moderation'], express.text({ type: '*/*', limit: '1kb' }), async (req, res) => webResponse(await contentReportResponse(webRequest(req), config, reports, canReadVideo), res));
 app.use('/api/admin', express.text({ type: '*/*', limit: '2kb' }), async (req, res) => webResponse(await accountsResponse(webRequest(req), config, getProfiles()), res));
 app.use('/api/videos', async (req, res) => {
-    try { await requestAccount(webRequest(req), config); } catch (error) { res.sendStatus(authFailureStatus(error)); return; }
+    let account;
+    try { account = await requestAccount(webRequest(req), config); } catch (error) { res.sendStatus(authFailureStatus(error)); return; }
     const request = webRequest(req);
+    if (!authDisabled(config) && account?.id !== config.ADMIN_ACCOUNT_ID) {
+        const url = new URL(request.url).pathname;
+        if (!account || !await canReadVideo(url, account)) { res.sendStatus(403); return; }
+    }
+    try { if (await reports.blocked(new URL(request.url).pathname)) { res.sendStatus(410); return; } }
+    catch { res.sendStatus(503); return; }
     await webResponse(await serveVideo(request, new URL(request.url).pathname.slice('/api/videos/'.length), config), res);
 });
 app.get('/api/rooms/:code/image', async (req, res) => {
@@ -173,7 +250,7 @@ app.get('/api/config', async (req, res) => {
     const signedIn = authDisabled(config) || Boolean(account);
     res.setHeader('Cache-Control', 'no-store');
     res.json({
-        ...(signedIn ? await budget.displayCapacity(players, 'auto', account?.hfConnectionId && players === 1 ? [{ id: account.id, accountId: account.id, hfConnectionId: account.hfConnectionId }] : undefined) : { aiRoundLimit: 0, quotaMode: 'unavailable' }), authEnabled: !authDisabled(config),
+        ...(blockedGenerationCapacity(config, players) || (signedIn ? await budget.displayCapacity(players, 'auto', account?.hfConnectionId && players === 1 ? [{ id: account.id, accountId: account.id, hfConnectionId: account.hfConnectionId }] : undefined) : { aiRoundLimit: 0, quotaMode: 'unavailable' })), authEnabled: !authDisabled(config),
         aiProvider: AI_PROVIDER === 'mock' ? 'mock' : AI_PROVIDER_CHAIN,
         worldsEnabled: Boolean(config.worlds),
         worldsTransition: worlds?.production === true,
@@ -181,16 +258,17 @@ app.get('/api/config', async (req, res) => {
     });
 });
 app.get('/api/stats', async (req, res) => {
-    try { await requestAccount(webRequest(req), config); } catch (error) { res.sendStatus(authFailureStatus(error)); return; }
+    let account;
+    try { account = await requestAccount(webRequest(req), config); } catch (error) { res.sendStatus(authFailureStatus(error)); return; }
     try {
-        const status = archiveWork.then(() => archiveStatus(config, getDatabase()));
+        const status = archiveWork.then(() => archiveInventory.read(getDatabase()));
         archiveWork = status.catch(() => {});
         const archive = await status.catch(() => null);
-        res.json({ databaseEnabled: isDatabaseEnabled(), ...await getStats(typeof req.query.player === 'string' ? req.query.player.slice(0, 100) : undefined),
+        res.json({ databaseEnabled: isDatabaseEnabled(), ...(await getDatabase()?.getStats(typeof req.query.player === 'string' ? req.query.player.slice(0, 100) : undefined, historyViewer(account, config)) ?? emptyStats()),
             videoStorageMode: archiveEnabled(config) ? 'archive' : 'url', archive });
     }
     catch (error) {
-        console.error('[DB] Statistics unavailable', error instanceof Error ? error.message : 'Database error');
+        operationFailure('statistics', error);
         res.status(503).json({ error: 'Statistiken konnten nicht geladen werden.' });
     }
 });
@@ -204,7 +282,7 @@ app.all('/api/stats/videos/restore', express.text({ type: '*/*', limit: '8kb' })
         return database.restoreVideos(ids);
     });
     archiveWork = result.catch(() => {}); return result;
-}), res));
+}, (ids, account) => authorizeRestore(getDatabase(), ids, account, config)), res));
 
 app.all(['/api/stats/rooms/*path', '/api/stats/videos/*path'], async (req, res) => webResponse(await historyResponse(webRequest(req), config, async command => {
     const database = getDatabase();
@@ -235,7 +313,7 @@ app.all(['/api/stats/rooms/*path', '/api/stats/videos/*path'], async (req, res) 
     const database = getDatabase();
     if (!database) throw new HistoryError('Die Statistik-Datenbank ist nicht eingerichtet.');
     return database.savedVideo(id);
-}), res));
+}, (command, account) => authorizeHistory(getDatabase(), command, account, config)), res));
 
 function broadcast(room: Room) {
     syncPhase(room);
@@ -259,16 +337,20 @@ function broadcast(room: Room) {
 
 function runGeneration(room: Room, generationId: string, image?: string) {
     let pending = false, uncertain = false;
-    const progress = (step: string) => {
-        if (rooms.get(room.code) === room && room.generationId === generationId) io.to(room.code).emit('generationProgress', { step });
+    const progress = (step: string, stage: GenerationStage = 'result') => {
+        if (rooms.get(room.code) === room && room.generationId === generationId && room.state === 'GENERATING') {
+            room.generationStage = stage;
+            io.to(room.code).emit('generationProgress', { step, roomId: room.code, generation: generationView(room), serverTime: Date.now() });
+        }
     };
     const lifecycle = {
-        context: { generationId, roomCode: room.code, videoNumber: room.videoNumber || room.currentRound },
+        context: { generationId, roomCode: room.code, videoNumber: room.videoNumber || room.currentRound, releaseId: releaseId(process.env.APP_RELEASE_ID) },
         saveJob: async (job: NonNullable<Room['generationJob']>) => {
             if (rooms.get(room.code) === room && room.generationId === generationId) room.generationJob = job;
         }
     };
-    const generation = budget.tokenForJob(room.code, generationId).catch(error => {
+    const generation = room.generationJob?.status === 'complete' && room.generationJob.videoUrl ? Promise.resolve(room.generationJob.videoUrl)
+        : budget.tokenForJob(room.code, generationId).catch(error => {
         if (room.generationJob) {
             if (Date.now() - room.generationJob.submittedAt >= AI_JOB_MAX_AGE_MS) throw new AiExpiredError();
             throw new AiPendingError(room.generationJob);
@@ -280,13 +362,15 @@ function runGeneration(room: Room, generationId: string, image?: string) {
             seconds => withBudget(() => budget.allowAttempt(room.code, seconds, generationId)), lifecycle)
             : resumeAiVideo(room.generationJob!, generationConfig, progress, lifecycle);
     });
-    void generation.then(videoUrl => {
+    void generation.then(async videoUrl => {
         if (rooms.get(room.code) !== room || room.generationId !== generationId) return videoUrl;
-        progress('Video wird gespeichert...');
-        return archive(videoUrl);
+        progress('Video wird geprüft und gespeichert …', 'archive');
+        try { return await archive(videoUrl, room.code, room.generationJob ? { generationId, submittedAt: room.generationJob.submittedAt, releaseId: releaseId(process.env.APP_RELEASE_ID) } : undefined); }
+        catch (error) { throw archiveRecovery(error, room.generationJob); }
     }).then(videoUrl => {
         if (rooms.get(room.code) !== room || room.generationId !== generationId || room.state !== 'GENERATING') return;
         room.state = 'VOTING'; room.currentVideoUrl = videoUrl;
+        beginViewing(room);
         broadcast(room);
     }).catch(error => {
         pending = error instanceof AiPendingError;
@@ -294,7 +378,7 @@ function runGeneration(room: Room, generationId: string, image?: string) {
         if (rooms.get(room.code) !== room || room.generationId !== generationId || room.state !== 'GENERATING') return;
         if (pending) {
             room.generationJob = (error as AiPendingError).job;
-            progress('Videoerstellung läuft weiter...');
+            progress(room.generationJob.status === 'complete' ? 'Video ist fertig. Inhaltsprüfung und Speicherung werden erneut versucht …' : 'Videoerstellung läuft weiter...', room.generationJob.status === 'complete' ? 'archive' : 'retry');
             setTimeout(() => {
                 if (rooms.get(room.code) === room && room.generationId === generationId && room.state === 'GENERATING') runGeneration(room, generationId);
             }, AI_RETRY_MS);
@@ -304,7 +388,7 @@ function runGeneration(room: Room, generationId: string, image?: string) {
         broadcast(room);
         io.to(room.code).emit('errorMsg', error instanceof Error ? error.message : 'Generierung fehlgeschlagen.');
     }).finally(async () => {
-        if (!pending && !uncertain) await withBudget(() => budget.consume(room.code, generationId));
+        if (!pending && !uncertain) await Promise.all([withBudget(() => budget.consume(room.code, generationId)), releaseArchive(generationId)]);
         await refreshLobbyQuota(room);
     }).catch(() => logAiEvent('callback_failed', { ...lifecycle.context, errorCode: 'service' }));
 }
@@ -316,7 +400,7 @@ async function refreshLobbyQuota(room: Room) {
     const players = room.players.length;
     const quality = gameOptions(room.options).quality;
     const mode = gameOptions(room.options).mode;
-    const capacity = isArchiveGame(room) ? archiveCapacity(await getDatabase()?.playableArchive() || [], players) : await budget.capacity(players, quality, room.players);
+    const capacity = isArchiveGame(room) ? archiveCapacity(await playableArchive(room), players) : blockedGenerationCapacity(config, players) || await budget.capacity(players, quality, room.players);
     if (rooms.get(room.code) !== room || room.state !== state || video !== room.videoNumber || players !== room.players.length || quality !== gameOptions(room.options).quality || mode !== gameOptions(room.options).mode) return;
     if (state === 'GAME_OVER') room.extensionQuota = capacity;
     else {
@@ -338,7 +422,7 @@ async function flushWrites(room: { code: string }) {
 function persist(room: Room, action: () => Promise<void>) {
     const writes = pendingWrites.get(room.code) || []; writes.push(action); pendingWrites.set(room.code, writes);
     const next = (persistence.get(room.code) || Promise.resolve()).then(() => flushWrites(room)).catch(error => {
-        console.error('[DB] Persistence failed', error instanceof Error ? error.message : 'Database error');
+        operationFailure('persistence', error);
         io.to(room.code).emit('roomNotice', 'Die Statistik-Speicherung ist momentan nicht erreichbar.');
     });
     persistence.set(room.code, next);
@@ -355,7 +439,33 @@ function persistMembers(room: Room) {
     });
 }
 
-function checkVotingComplete(room: Room, confirmedSolo = false) {
+const contentChecks = new WeakMap<Room, Promise<boolean>>();
+const contentCheckAt = new WeakMap<Room, number>();
+function archiveContentReady(room: Room): Promise<boolean> {
+    if (!needsContentCheck(room)) return Promise.resolve(true);
+    const pending = contentChecks.get(room); if (pending) return pending;
+    contentCheckAt.set(room, Date.now() + 10_000);
+    const check = checkArchiveContent(room, url => reports.blocked(url)).then(result => {
+        if (rooms.get(room.code) !== room) return false;
+        if (result === 'skipped') {
+            broadcast(room);
+            io.to(room.code).emit('roomNotice', 'Ein gesperrtes Video wurde ohne Wertung übersprungen.');
+            if (!isArchiveGame(room) && room.state === 'GAME_OVER') {
+                void withBudget(() => budget.release(room.code));
+                persist(room, () => markRoomFinished(room.code, finalStandings(room)));
+                void refreshLobbyQuota(room);
+            }
+        }
+        return result === 'allowed';
+    }).catch(error => {
+        operationFailure('archive-content-status', error);
+        io.to(room.code).emit('roomNotice', 'Die Inhaltsprüfung ist gerade nicht erreichbar. Die Wertung wartet.');
+        return false;
+    }).finally(() => { contentChecks.delete(room); });
+    contentChecks.set(room, check); return check;
+}
+async function checkVotingComplete(room: Room, confirmedSolo = false) {
+    if (!await archiveContentReady(room)) return;
     if (!finishVoting(room, confirmedSolo)) return;
     completeVoting(room);
 }
@@ -367,7 +477,9 @@ function completeVoting(room: Room) {
     if (room.state === 'GAME_OVER') void refreshLobbyQuota(room);
 }
 
-function endPhase(room: Room) {
+async function endPhase(room: Room) {
+    const key = room.phaseKey;
+    if (!await archiveContentReady(room) || room.phaseKey !== key) return;
     const creatorId = activeCreator(room)?.id;
     const result = closePhase(room);
     if (result === 'voted') completeVoting(room);
@@ -382,7 +494,16 @@ function endPhase(room: Room) {
     }
 }
 const phaseClock = setInterval(() => {
-    for (const room of rooms.values()) if (room.phaseDeadline && room.phaseDeadline <= Date.now()) endPhase(room);
+    nodeInputs.sweep();
+    for (const room of rooms.values()) {
+        if (room.sharedImage && room.sharedImage.expiresAt <= Date.now()) {
+            const old = room.sharedImage; room.sharedImage = undefined; resetReady(room);
+            void deleteSharedImage(imageStorage, old); broadcast(room);
+        }
+        if (needsContentCheck(room) && (contentCheckAt.get(room) || 0) <= Date.now()) void archiveContentReady(room);
+        if (room.phaseDeadline && room.phaseDeadline <= Date.now()) void endPhase(room);
+        else if (room.state === 'VOTING' && room.previewDeadline && room.previewDeadline <= Date.now() && !room.previewConfirmed) { void checkVotingComplete(room, true).then(() => broadcast(room)); }
+    }
 }, 500);
 phaseClock.unref();
 
@@ -408,7 +529,7 @@ function leave(room: Room, player: Player) {
         const standings = finalStandings(room);
         if (!isArchiveGame(room)) persist(room, () => markRoomFinished(room.code, standings));
     }
-    checkVotingComplete(room);
+    void checkVotingComplete(room).then(() => broadcast(room));
     broadcast(room);
     if (room.state === 'LOBBY') room.quota = undefined;
     if (room.state === 'GAME_OVER') room.extensionQuota = undefined;
@@ -434,9 +555,20 @@ function enter(socket: Socket, room: Room, player: Player, event: string) {
 }
 
 io.on('connection', (socket: Socket) => {
+    const unjoinedTimer = setTimeout(() => { if (!socket.data.roomId) socket.disconnect(true); }, 60_000);
+    unjoinedTimer.unref(); socket.once('disconnect', () => clearTimeout(unjoinedTimer));
+    function charge(event: string, payload: unknown) {
+        try {
+            const actor = socket.data.account?.id || socket.id;
+            if (takeRateLimit(messageBuckets, actor, MESSAGE_RATE) || takeRateLimit(messageBuckets, `bytes:${actor}`, MESSAGE_BYTES, Date.now(), payloadBytes(payload))) throw new Error(RATE_MESSAGE);
+            const rule = expensiveMessageRule(event);
+            if (rule && takeRateLimit(messageBuckets, `${event}:${actor}`, rule)) throw new Error(RATE_MESSAGE);
+            return true;
+        } catch (error) { socket.emit('errorMsg', error instanceof Error ? error.message : RATE_MESSAGE); return false; }
+    }
     function on(event: string, handler: (payload: Record<string, unknown>) => void | Promise<void>) {
         socket.on(event, (payload: unknown) => {
-            if (takeRateLimit(messageBuckets, socket.data.account?.id || socket.id, MESSAGE_RATE)) { socket.emit('errorMsg', RATE_MESSAGE); return; }
+            if (!charge(event, payload)) return;
             const data = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload as Record<string, unknown> : {};
             void Promise.resolve().then(async () => {
                 if (!authDisabled(config) && (!socket.data.account || socket.data.account.expiresAt < Date.now())) { socket.emit('authExpired'); return; }
@@ -452,7 +584,7 @@ io.on('connection', (socket: Socket) => {
     }
     socket.on('refreshAuth', (payload: { token: unknown }) => {
         if (socket.data.account?.worldsSessionKey) return;
-        if (takeRateLimit(messageBuckets, socket.data.account?.id || socket.id, MESSAGE_RATE)) { socket.emit('errorMsg', RATE_MESSAGE); return; }
+        if (!charge('refreshAuth', payload)) return;
         void verifyAccountToken(payload?.token, config).then(account => { if (account.id === socket.data.account?.id) socket.data.account = { ...account, hfConnectionId: socket.data.account?.hfConnectionId }; }).catch(() => socket.emit('authExpired'));
     });
 
@@ -487,7 +619,10 @@ io.on('connection', (socket: Socket) => {
         if (!name) throw new Error('Bitte gib einen Spielernamen ein.');
         checkJoin(room, name, socket.data.account?.id, spectator);
         if (!spectator) await requirePlayerHf(config, socket.data.account, hf);
+        const roster = room.players.map(player => player.id).join(',');
+        if (!spectator) await verifyHfRoster(config, [...room.players, { id: socket.id, accountId: socket.data.account?.id, hfConnectionId: socket.data.account?.hfConnectionId }], hf);
         if (rooms.get(room.code) !== room || socket.data.roomId) throw new Error('Der Raum hat sich geändert. Bitte erneut beitreten.');
+        if (!socket.connected || (!spectator && roster !== room.players.map(player => player.id).join(','))) throw new Error('Die Spielerliste hat sich geändert. Bitte erneut beitreten.');
         checkJoin(room, name, socket.data.account?.id, spectator);
         const player: Player = { id: socket.id, accountId: socket.data.account?.id, sessionId: sanitizeSessionId(payload.sessionId) || randomUUID(), name, score: 0, connected: true };
         if (participants(room).some(p => p.sessionId === player.sessionId)) throw new Error('Diese Sitzung ist bereits im Raum.');
@@ -541,10 +676,33 @@ io.on('connection', (socket: Socket) => {
         const { room, player } = member(socket, payload);
         const recovering = room.state === 'IDLE' && gameOptions(room.options).sharedImage && (!room.sharedImage || room.sharedImage.expiresAt <= Date.now());
         if ((!['LOBBY', 'GAME_OVER'].includes(room.state) && !recovering) || room.hostId !== player.id || pendingStarts.has(room.code)) return;
+        if (AI_PROVIDER !== 'mock') {
+            generationSafetyReady(config);
+            if (!player.accountId || nodeInputs.has(room.code) || !gameOptions(room.options).sharedImage) throw new Error('Ein Bild wird bereits geprüft oder das Profil ist nicht bestätigt.');
+            const phase = room.state, ballot = room.ballotId;
+            const current = () => rooms.get(room.code) === room && room.hostId === player.id && room.players.includes(player)
+                && room.state === phase && room.ballotId === ballot && gameOptions(room.options).sharedImage;
+            room.sharedImagePending = true; resetReady(room); broadcast(room);
+            try { await nodeInputs.submit({ id: randomUUID(), code: room.code, creatorId: player.id, accountId: player.accountId,
+                prompt: '', ballotId: ballot, shared: true, roomPhase: phase }, payload.imageBase64 as string, {
+                current,
+                cancelled: () => { room.sharedImagePending = false; if (rooms.get(room.code) === room) broadcast(room); },
+                approved: async image => {
+                    await requireInputOwner(room, player); if (!current()) return;
+                    const prepared = await writeSharedImage(imageStorage, image), old = room.sharedImage;
+                    if (!current()) { await deleteSharedImage(imageStorage, prepared); return; }
+                    room.sharedImage = prepared; room.sharedImagePending = false; resetReady(room);
+                    await deleteSharedImage(imageStorage, old); broadcast(room);
+                },
+                rejected: async () => { room.sharedImagePending = false; broadcast(room); io.to(room.code).emit('roomNotice', 'Das gemeinsame Bild konnte nicht freigegeben werden.'); }
+            }); }
+            catch (error) { room.sharedImagePending = false; broadcast(room); throw error; }
+            return;
+        }
         const state = room.state;
         pendingStarts.add(room.code);
         try {
-            const image = await writeSharedImage(imageStorage, payload.imageBase64), old = room.sharedImage;
+            const image = await writeSharedImage(imageStorage, payload.imageBase64, config), old = room.sharedImage;
             if (rooms.get(room.code) !== room || room.hostId !== player.id || room.state !== state) { await deleteSharedImage(imageStorage, image); return; }
             room.sharedImage = image; resetReady(room); await deleteSharedImage(imageStorage, old); broadcast(room);
             setTimeout(() => {
@@ -569,15 +727,17 @@ io.on('connection', (socket: Socket) => {
     on('startGame', async payload => {
         const { room, player } = member(socket, payload);
         if (room.hostId !== player.id || room.state !== 'LOBBY') return;
+        if (room.sharedImagePending) throw new Error('Das gemeinsame Bild wird noch geprüft.');
         if (startProblem(room)) throw new Error(startProblem(room));
         if (pendingStarts.has(room.code)) return;
         pendingStarts.add(room.code);
         const roster = room.players.map(p => p.id).join(',');
         try {
+            await verifyHfRoster(config, room.players, hf);
             if (gameOptions(room.options).sharedImage) await readSharedImage(imageStorage, room.sharedImage);
             await refreshLobbyQuota(room);
             if (!room.maxRounds || roster !== room.players.map(p => p.id).join(',')) throw new Error('Das Kontingent oder die Spielerzahl hat sich geändert. Bitte prüfe die Rundenauswahl.');
-            if (isArchiveGame(room)) prepareArchive(room, await getDatabase()?.playableArchive() || []);
+            if (isArchiveGame(room)) prepareArchive(room, await playableArchive(room));
             else await withBudget(() => budget.reserve(room.code, room.maxRounds, room.players.length, gameOptions(room.options).quality, room.players));
             if (rooms.get(room.code) !== room || room.hostId !== player.id || room.state !== 'LOBBY' || roster !== room.players.map(p => p.id).join(',') || startProblem(room)) { await withBudget(() => budget.release(room.code)); throw new Error(startProblem(room) || 'Die Spielerzahl hat sich geändert.'); }
             startRounds(room);
@@ -591,19 +751,51 @@ io.on('connection', (socket: Socket) => {
     on('sendImage', async payload => {
         const { room, player } = member(socket, payload);
         if (isArchiveGame(room) || room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
-        const prompt = typeof payload.prompt === 'string' ? payload.prompt.trim().slice(0, 150) : '';
-        if (!prompt) throw new Error('Bitte gib einen Prompt ein.');
-        const imageBase64 = gameOptions(room.options).sharedImage ? await readSharedImage(imageStorage, room.sharedImage) : payload.imageBase64;
+        const prompt = validatePrompt(payload.prompt);
+        generationSafetyReady(config);
+        if (AI_PROVIDER !== 'mock') approvedProvider(config);
+        const imageBase64 = await normalizeImage(gameOptions(room.options).sharedImage ? await readSharedImage(imageStorage, room.sharedImage) : payload.imageBase64);
+        if (AI_PROVIDER !== 'mock') {
+            if (!player.accountId || nodeInputs.has(room.code)) throw new Error('Ein Bild wird bereits geprüft oder das Profil ist nicht bestätigt.');
+            if (!archiveEnabled(config)) throw new Error('Der Videospeicher ist nicht eingerichtet.');
+            const id = randomUUID(), ballot = room.ballotId;
+            const current = () => rooms.get(room.code) === room && room.state === 'GENERATING' && room.generationId === id
+                && activeCreator(room)?.id === player.id && room.ballotId === ballot;
+            room.state = 'GENERATING'; room.generationId = id; room.generationStartedAt = Date.now(); room.generationStage = 'moderation';
+            room.currentPrompt = prompt; room.currentVideoUrl = ''; room.currentVotes = {}; room.generationJob = undefined; broadcast(room);
+            try { await nodeInputs.submit({ id, code: room.code, creatorId: player.id, accountId: player.accountId, prompt, ballotId: ballot }, imageBase64, {
+                current,
+                approved: async image => {
+                    await requireInputOwner(room, player); if (!current()) return;
+                    await reserveArchive(id, room.code);
+                    await withBudget(() => budget.begin(room.code, remainingVideos(room), id, player.id, remainingVideosFor(room, player.id), player));
+                    if (!current()) { await Promise.all([withBudget(() => budget.consume(room.code, id)), releaseArchive(id)]); return; }
+                    room.generationStage = 'preparing'; broadcast(room); runGeneration(room, id, image);
+                },
+                rejected: async () => {
+                    if (!current()) return;
+                    room.state = 'IDLE'; room.generationId = undefined; room.currentPrompt = ''; broadcast(room);
+                    await Promise.all([withBudget(() => budget.consume(room.code, id)), releaseArchive(id)]);
+                    io.to(room.code).emit('roomNotice', 'Die Bildprüfung konnte nicht abgeschlossen werden. Bitte wähle ein anderes Bild oder versuche es erneut.');
+                }
+            }); } catch (error) { if (current()) { room.state = 'IDLE'; room.generationId = undefined; room.currentPrompt = ''; broadcast(room); } throw error; }
+            return;
+        }
+        await moderateInput(imageBase64, buildVideoPrompt(prompt), config);
         const image = validateImage(imageBase64);
         if (room.imageProfile === 'bounded') preparedImageSize(image.base64);
-        if (room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
+        if (rooms.get(room.code) !== room || room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
         if (AI_PROVIDER !== 'mock' && !archiveEnabled(config)) throw new Error('Der Videospeicher ist nicht eingerichtet. Bitte die Storage-Schlüssel auf dem Server hinterlegen.');
         const generationId = randomUUID();
         room.generationId = generationId;
+        room.generationStartedAt = Date.now(); room.generationStage = 'preparing';
         // Lock the turn before the quota request yields to another image submission.
         room.state = 'GENERATING';
-        try { await withBudget(() => budget.begin(room.code, remainingVideos(room), generationId, player.id, remainingVideosFor(room, player.id), player)); } catch (error) { if (room.generationId === generationId) room.state = 'IDLE'; throw error; }
-        if (rooms.get(room.code) !== room || room.generationId !== generationId || activeCreator(room)?.id !== player.id) { await withBudget(() => budget.consume(room.code, generationId)); return; }
+        try {
+            await reserveArchive(generationId, room.code);
+            await withBudget(() => budget.begin(room.code, remainingVideos(room), generationId, player.id, remainingVideosFor(room, player.id), player));
+        } catch (error) { if (room.generationId === generationId) room.state = 'IDLE'; await releaseArchive(generationId).catch(() => {}); throw error; }
+        if (rooms.get(room.code) !== room || room.generationId !== generationId || activeCreator(room)?.id !== player.id) { await Promise.all([withBudget(() => budget.consume(room.code, generationId)), releaseArchive(generationId)]); return; }
         room.state = 'GENERATING'; room.generationId = generationId;
         room.currentPrompt = prompt; room.currentVideoUrl = ''; room.currentVotes = {};
         broadcast(room);
@@ -611,23 +803,22 @@ io.on('connection', (socket: Socket) => {
         runGeneration(room, generationId, imageBase64 as string);
     });
 
-    on('submitVote', payload => {
+    on('submitVote', async payload => {
         const { room, player } = member(socket, payload);
         if (room.state !== 'VOTING' || room.currentVotes[player.id] !== undefined) return;
         recordVote(room, player, payload);
-        checkVotingComplete(room);
+        await checkVotingComplete(room);
         broadcast(room);
     });
-    on('judgeGuesses', payload => {
+    on('judgeGuesses', async payload => {
         const { room, player } = member(socket, payload);
-        if (judgeGuesses(room, player, payload)) { checkVotingComplete(room); broadcast(room); }
+        if (!await archiveContentReady(room)) return;
+        if (judgeGuesses(room, player, payload)) { await checkVotingComplete(room); broadcast(room); }
     });
 
-    on('finishPreview', payload => {
+    on('finishPreview', async payload => {
         const { room, player } = member(socket, payload);
-        if (room.players.length !== 1 || activeCreator(room)?.id !== player.id
-            || Number(payload.videoNumber) !== (room.videoNumber || room.currentRound)) return;
-        checkVotingComplete(room, true);
+        if (confirmPreview(room, player, payload)) { await checkVotingComplete(room, true); broadcast(room); }
     });
 
     on('startNextRound', payload => {
@@ -638,10 +829,10 @@ io.on('connection', (socket: Socket) => {
         broadcast(room);
     });
 
-    on('closePhase', payload => {
+    on('closePhase', async payload => {
         const { room, player } = member(socket, payload);
         if (room.hostId !== player.id || payload.phaseKey !== room.phaseKey) return;
-        endPhase(room);
+        await endPhase(room);
     });
 
     on('extendGame', async payload => {
@@ -681,8 +872,8 @@ io.on('connection', (socket: Socket) => {
             let code: string;
             do { code = randomUUID().replace(/-/g, '').slice(0, 4).toUpperCase(); } while (await roomExists(code) || rooms.has(code));
             const plan = prepareRematch(room, code), next = plan.room;
-            next.quota = isArchiveGame(next) ? archiveCapacity(await getDatabase()?.playableArchive() || [], next.players.length)
-                : await budget.capacity(next.players.length, gameOptions(next.options).quality, next.players);
+            next.quota = isArchiveGame(next) ? archiveCapacity(await playableArchive(next), next.players.length)
+                : blockedGenerationCapacity(config, next.players.length) || await budget.capacity(next.players.length, gameOptions(next.options).quality, next.players);
             next.maxRounds = next.quota.aiRoundLimit ? maxRounds(next.maxRounds || 1, next.quota.aiRoundLimit) : 0;
             if (room.state !== 'GAME_OVER' || room.hostId !== player.id || roster !== participants(room).filter(p => p.connected).map(p => p.id).join(',') || room.players.some(p => !p.connected)) throw new Error('Die Gruppe hat sich geändert. Bitte versuche es erneut.');
             // No await between the final collision check and registering the new room.
@@ -726,5 +917,10 @@ server.on('error', error => {
     console.error(code === 'EADDRINUSE' ? `Port ${PORT} ist belegt. Starte mit PORT=${PORT + 1} npm run dev.` : error.message);
     process.exitCode = 1;
 });
-ensureDatabaseSchema().then(() => server.listen(PORT, () => console.log(`Server läuft auf http://127.0.0.1:${PORT}`)))
-    .catch(error => { console.error('Datenbank konnte nicht initialisiert werden:', error instanceof Error ? error.message : 'Database error'); process.exitCode = 1; });
+// Bind first: another process owning this port may also own these jobs. A failed
+// second start must never run orphan cleanup against the live process's files.
+server.listen(PORT, () => {
+    void Promise.all([ensureDatabaseSchema(), nodeInputs.cleanupOnStart()]).then(() => {
+        startupReady = true; console.log(`Server läuft auf http://127.0.0.1:${PORT}`);
+    }).catch(error => { operationFailure('startup', error); process.exitCode = 1; io.close(); server.close(); });
+});

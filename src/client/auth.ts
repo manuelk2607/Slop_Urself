@@ -1,6 +1,6 @@
 import {messages,normalizeLocale,localeKey,type Locale} from '../i18n/worlds';
 import {rememberWorldsInvitation,takeWorldsInvitation} from './room-invitation';
-interface Account { id: string; name: string }
+interface Account { id: string; name: string; identityProof?: 'owner' | 'pending' }
 interface AuthUI {
     signedIn(name: string, hfRequired: boolean, locale: Locale): Promise<void>;
     signedOut(): Promise<void>;
@@ -20,9 +20,10 @@ export async function initializeAccount(ui: AuthUI) {
     const submit = document.getElementById('authSubmit') as HTMLButtonElement;
     const existing = document.getElementById('existingNameButton') as HTMLButtonElement;
     const submitLabel = submit.innerText;
-    const existingLabel = existing.innerText;
+    let existingLabel = existing.innerText;
     const error = document.getElementById('authError')!;
     const bar = document.getElementById('accountBar')!;
+    const identityNotice = document.getElementById('identityNotice')!;
     let ready = false;
     let worldsEnabled=false;
     let worldsLocale=normalizeLocale(navigator.language)??'de';
@@ -41,6 +42,7 @@ export async function initializeAccount(ui: AuthUI) {
         ready = true; bar.hidden = false;
         document.getElementById('accountName')!.innerText = account.name;
         username.value = account.name;
+        identityNotice.hidden = account.identityProof !== 'pending';
         if (worldsEnabled) {
             try {
                 const code = takeWorldsInvitation(sessionStorage);
@@ -74,7 +76,7 @@ export async function initializeAccount(ui: AuthUI) {
     existing.addEventListener('click', () => { void enter('login'); });
     refresh = async () => {
         if (!ready) return;
-        if (!pending) pending = session('refresh').then(() => {}).catch(async reason => {
+        if (!pending) pending = session('refresh').then(account => { identityNotice.hidden = account.identityProof !== 'pending'; }).catch(async reason => {
             if (reason instanceof SessionError && reason.status === 401) {
                 ready = false; await ui.signedOut(); bar.hidden = true; ui.showAuth(); error.innerText = worldsEnabled?messages[worldsLocale].sessionExpired:reason.message;
             }
@@ -89,6 +91,7 @@ export async function initializeAccount(ui: AuthUI) {
             const response = await fetch('/api/session', { method: 'DELETE', signal: AbortSignal.timeout(10_000) });
             if (!response.ok) throw new Error('Abmelden ist gerade nicht erreichbar.');
             bar.hidden = true; ui.showAuth();
+            identityNotice.hidden = true;
         } catch (reason) { error.innerText = reason instanceof Error ? reason.message : 'Abmelden ist gerade nicht erreichbar.'; ui.showAuth(); }
     });
     window.setInterval(() => { void refreshAccount(); }, 5 * 60_000);
@@ -107,7 +110,14 @@ export async function initializeAccount(ui: AuthUI) {
             form.hidden=!config.worldsTransition;
             submit.hidden=!!config.worldsTransition;
             document.getElementById('authHint')!.textContent=messages[locale][config.worldsTransition?'centralTransition':'centralOnly'];
-            if(config.worldsTransition)document.getElementById('authPasswordHint')!.textContent=messages[locale].legacyPasswordHint;
+            if (config.worldsTransition) {
+                const legacy = document.getElementById('legacyAuthDisclosure')!;
+                legacy.append(form);
+                legacy.hidden = false;
+                document.getElementById('legacyAuthSummary')!.textContent = messages[locale].legacyAuthSummary;
+                document.getElementById('authPasswordHint')!.textContent = messages[locale].legacyPasswordHint;
+                existing.textContent = existingLabel = messages[locale].legacyAuthButton;
+            }
             const link=document.querySelector<HTMLAnchorElement>('#worldsSignIn a')!;link.href='/auth/start?ui_locales='+locale;link.textContent=messages[locale].signIn;
             const rememberInvitation = () => {
                 try { rememberWorldsInvitation(sessionStorage, location.search); } catch { /* The tab may block storage. */ }
@@ -120,7 +130,7 @@ export async function initializeAccount(ui: AuthUI) {
         const saved = await fetch('/api/session', { signal: AbortSignal.timeout(10_000) });
         if (saved.ok) {
             const { account } = await saved.json() as { account?: Account };
-            if (account) { await signedIn(account); return; }
+            if (account) { await signedIn(await session('refresh')); return; }
         } else if (saved.status !== 401) throw new Error('Deine Browsersitzung ist gerade nicht erreichbar.');
         ui.showAuth();
     } catch (reason) { ui.showAuth(); error.innerText = reason instanceof Error ? reason.message : 'Der Einstieg ist gerade nicht erreichbar.'; }
