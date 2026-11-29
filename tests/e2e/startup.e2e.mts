@@ -64,7 +64,7 @@ try {
     await hfUnavailable.route('**/api/config', route => route.fulfill({json: {
         authEnabled: true, worldsEnabled: true, worldsTransition: true, hfRequired: true
     }}));
-    await hfUnavailable.route('**/api/session', route => route.fulfill({json: {
+    await hfUnavailable.route(/\/api\/session(?:\?|$)/, route => route.fulfill({json: {
         account: {id: 'worlds-fixture', name: 'Worlds fixture'}, source: 'worlds'
     }}));
     await hfUnavailable.route('**/api/hf', async route => {
@@ -72,12 +72,12 @@ try {
         await route.fulfill({status: 503, json: {}});
     });
     try {
-        const requested = hfUnavailable.waitForRequest(response => new URL(response.url()).pathname === '/api/hf');
+        const requested = hfUnavailable.waitForRequest(response => new URL(response.url()).pathname === '/api/hf', {timeout: 10_000});
         await hfUnavailable.goto(base);
         await requested;
         await hfUnavailable.getByRole('button', {name: 'Statistiken ansehen'}).waitFor({timeout: 3000});
         assert.equal(await hfUnavailable.locator('#hfRequirement').isVisible(), true);
-        const answered = hfUnavailable.waitForResponse(response => new URL(response.url()).pathname === '/api/hf');
+        const answered = hfUnavailable.waitForResponse(response => new URL(response.url()).pathname === '/api/hf', {timeout: 10_000});
         unblockHf();
         assert.equal((await answered).status(), 503);
     } finally {
@@ -88,9 +88,13 @@ try {
         const expiry=await browser.newPage({locale,viewport:{width:320,height:740}});
         await expiry.clock.install();
         await expiry.route('**/api/config',route=>route.fulfill({json:{authEnabled:true,worldsEnabled:true,mockAi:true,hfRequired:false}}));
-        await expiry.route('**/api/session',route=>route.fulfill(route.request().method()==='GET'
-            ?{json:{account:{id:'synthetic-expiry-only',name:'Existing profile'}}}
-            :{status:401,json:{error:'Bitte gib deinen Benutzernamen erneut ein.'}}));
+        let refreshes = 0;
+        const savedAccount = {id: 'synthetic-expiry-only', name: 'Existing profile'};
+        expiry.setDefaultTimeout(10_000);
+        await expiry.route(/\/api\/session(?:\?|$)/, route =>
+            route.fulfill(route.request().method() === 'GET' || ++refreshes === 1
+                ? {json: {account: savedAccount, source: 'worlds'}}
+                : {status: 401, json: {error: 'Bitte gib deinen Benutzernamen erneut ein.'}}));
         await expiry.goto(base);await expiry.locator('#screenLobby').waitFor({state:'visible'});
         assert.equal(await expiry.locator('#worldsAccount').isVisible(),true);
         assert.equal(await expiry.locator('#worldsAccount').evaluate(element=>getComputedStyle(element).textDecorationLine),'none');

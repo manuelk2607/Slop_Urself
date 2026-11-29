@@ -20,7 +20,15 @@ try {
     const base = String(await runtime.ready).replace(/\/$/, '');
     const request = async (path: string, method = 'GET', cookie = '', body?: unknown) => {
         // Object eviction may close local keep-alive sockets; use a fresh HTTP connection.
-        try { return await fetch(base + path, { method, redirect: 'manual', headers: { origin: base, cookie, connection: 'close', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); }
+        try {
+            const response = await fetch(base + path, { method, redirect: 'manual',
+                headers: { origin: base, cookie, connection: 'close', 'content-type': 'application/json' },
+                body: body ? JSON.stringify(body) : undefined });
+            // Drain every response, including header-only assertions, before
+            // eviction so Workers need not retain a live response stream.
+            const content = response.body ? await response.arrayBuffer() : null;
+            return new globalThis.Response(content, { status: response.status, headers: response.headers });
+        }
         catch (error) { throw new Error(`HF runtime request failed: ${method} ${path.split('?')[0]}`, { cause: error }); }
     };
     const command = async (cookie: string, type: string, payload: object, expected: string) => {
