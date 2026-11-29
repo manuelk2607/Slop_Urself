@@ -62,12 +62,14 @@ export function huggingFaceConnection() {
     }
     async function load() {
         resetDevice();
+        const version = epoch;
         connect.disabled = disconnect.disabled = true; error.textContent = '';
         status.textContent = 'HF-Verbindung wird geprüft …';
         try {
             const response = await fetch('/api/hf', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
             if (!response.ok) throw new Error('HF-Verbindung ist gerade nicht erreichbar.');
             const data = await response.json() as Connection;
+            if (version !== epoch) return;
             status.textContent = data.connected ? data.quotaUnavailable ? `${data.username} · Kontingent vorübergehend nicht erreichbar` : `${data.username} · ${data.remainingSeconds} / ${data.totalSeconds} GPU-Sekunden`
                 : data.configured ? 'Verbinde dein persönliches HF-Konto, um mitzuspielen.' : 'Die HF-Anmeldung ist auf diesem Server noch nicht eingerichtet.';
             requirement.hidden = !required || Boolean(data.connected);
@@ -75,10 +77,17 @@ export function huggingFaceConnection() {
             connect.textContent = data.connected ? 'HF-Verbindung erneuern' : 'Hugging Face verbinden';
             disconnect.hidden = !data.connected; disconnect.disabled = locked;
             if (data.error) error.textContent = data.error;
-            const active = await requestDevice('GET');
-            if (active.pending && dialog.open && !locked) showDevice(active);
-            else connect.disabled = locked || !data.configured;
-        } catch (reason) { error.textContent = (reason as Error).message; }
+            if (dialog.open && !locked) {
+                const active = await requestDevice('GET');
+                if (version !== epoch) return;
+                if (active.pending && dialog.open && !locked) { showDevice(active); return; }
+            }
+            connect.disabled = locked || !data.configured;
+        } catch (reason) {
+            if (version !== epoch) return;
+            status.textContent = 'HF-Verbindung konnte nicht geprüft werden.';
+            error.textContent = (reason as Error).message;
+        }
     }
     open.addEventListener('click', () => { dialog.showModal(); void load(); });
     close.addEventListener('click', () => dialog.close());
@@ -128,16 +137,16 @@ export function huggingFaceConnection() {
             if (!dialog.open) dialog.showModal();
             void load();
         },
-        async signedIn(hfRequired: boolean) {
+        signedIn(hfRequired: boolean) {
             recovering = false;
             required = hfRequired;
             requirement.hidden = !required;
             const url = new URL(location.href), result = url.searchParams.get('hf');
-            if (!result) { if (required) await load(); return; }
+            if (!result) { if (required) void load(); return; }
             url.searchParams.delete('hf'); history.replaceState(null, '', url);
             dialog.showModal();
             void load().then(() => { if (result !== 'connected') error.textContent = 'HF-Anmeldung wurde abgebrochen oder konnte nicht bestätigt werden. Bitte erneut verbinden.'; });
         },
-        async signedOut() { required = true; recovering = false; requirement.hidden = true; dialog.close(); try { await remove(); } catch { /* Logout also clears both HF cookies. */ } }
+        async signedOut() { stop(); required = true; recovering = false; requirement.hidden = true; dialog.close(); try { await remove(); } catch { /* Logout also clears both HF cookies. */ } }
     };
 }

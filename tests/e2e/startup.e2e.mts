@@ -58,6 +58,32 @@ try {
     assert.equal(await transition.getByRole('button', {name: 'Bisheriges Profil bestätigen'}).isVisible(), true);
     assert.equal(await transition.locator('#authSubmit').isVisible(), false);
     await transition.close();
+    const hfUnavailable = await browser.newPage();
+    let unblockHf!: () => void;
+    const finishHf = new Promise<void>(resolve => { unblockHf = resolve; });
+    await hfUnavailable.route('**/api/config', route => route.fulfill({json: {
+        authEnabled: true, worldsEnabled: true, worldsTransition: true, hfRequired: true
+    }}));
+    await hfUnavailable.route('**/api/session', route => route.fulfill({json: {
+        account: {id: 'worlds-fixture', name: 'Worlds fixture'}, source: 'worlds'
+    }}));
+    await hfUnavailable.route('**/api/hf', async route => {
+        await finishHf;
+        await route.fulfill({status: 503, json: {}});
+    });
+    try {
+        const requested = hfUnavailable.waitForRequest(response => new URL(response.url()).pathname === '/api/hf');
+        await hfUnavailable.goto(base);
+        await requested;
+        await hfUnavailable.getByRole('button', {name: 'Statistiken ansehen'}).waitFor({timeout: 3000});
+        assert.equal(await hfUnavailable.locator('#hfRequirement').isVisible(), true);
+        const answered = hfUnavailable.waitForResponse(response => new URL(response.url()).pathname === '/api/hf');
+        unblockHf();
+        assert.equal((await answered).status(), 503);
+    } finally {
+        unblockHf();
+        await hfUnavailable.close();
+    }
     for(const locale of ['de-DE','en-GB']){
         const expiry=await browser.newPage({locale,viewport:{width:320,height:740}});
         await expiry.clock.install();

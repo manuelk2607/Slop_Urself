@@ -934,7 +934,7 @@ socket.on('authExpired', () => { void refreshAccount(); showRoomNotice('Anmeldun
 void initializeAccount({
     signedIn: async (name, hfRequired, locale) => {
         hfConnection.lock(false);
-        await hfConnection.signedIn(hfRequired);
+        hfConnection.signedIn(hfRequired);
         if (name) usernameInput.value = name.slice(0, 15);
         usernameInput.type = name ? 'hidden' : 'text';
         showScreen(screenLobby);
