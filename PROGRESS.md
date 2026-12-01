@@ -78,6 +78,12 @@
   Spielermedien braucht es daher einen anderen, fachlich qualifizierten
   Weg im erlaubten Budget. Build und alle 42 Moderationstests bestanden.
   Der KI-Produktionsschalter bleibt gesperrt. Kein Moderationsdeploy.
+- Betreiberentscheidung: Solange kein geeigneter Gratisdienst bestätigt
+  ist, entfällt eine zusätzliche externe Moderationsanbindung. Workers AI
+  wurde nur anhand der Herstellerdokumentation eingeordnet. Für
+  Spielermedien existiert daraus kein qualifizierter Dienst und im Worker
+  kein neuer Anbieterzugang. Die produktive Konfiguration meldet weiterhin
+  `generationBlocked=true`, `hfRequired=true` und `aiRoundLimit=0`.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
