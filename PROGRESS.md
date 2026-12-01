@@ -30,7 +30,11 @@
   Die anschließende Startseitenkorrektur zeigt die KI-Sperre vor der
   Anmeldung. Build sowie gezielte Chromium-/WebKit-Startseiten- und
   SEO-Prüfungen bestanden.
-  [GitHub-Lauf für df4c5e9](https://github.com/manuelk2607/Slop_Urself/actions/runs/46603966224).
+  Der [GitHub-Lauf für df4c5e9](https://github.com/manuelk2607/Slop_Urself/actions/runs/46603966224)
+  ist vollständig grün: Chromium mit PostgreSQL 17, WebKit/macOS und
+  CPU-Sicherheit. Der erneute Live-Abruf von `/api/release` bestätigt
+  denselben Worker. Die angemeldete Abnahme wartet auf die Rückgabe des
+  Worlds-Anmeldefensters durch den Kontoinhaber.
 - Der gepinnte Wan-Test-Space läuft auf beantragtem und aktivem zero-a10g,
   Modell geladen, preparationOnly=true, generationAvailable=false.
   Die allgemeine Moderationsfreigabe und tatsächliche persönliche
