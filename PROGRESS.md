@@ -7,9 +7,11 @@
   eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
   sind aktiv. Der alte Testschlüssel kann die Produktionssperre nicht öffnen.
   Die Startseite und die Statistiken warten beim Einstieg nicht auf HF.
-- Cloudflare-Worker fad5b121-2a7a-498e-935f-4b069d26d8d5 zu 100 Prozent im
-  Deployment 882eb5fb-df2c-4f91-8ba8-0a8f42e2a5c6. Rücknahmeversion
-  67db3ee6-a214-4e87-8de5-ebf77b5b72ff. Management-API und /api/release
+- Aktuell: Startseitenkorrektur df4c5e9 auf main, Cloudflare-Worker
+  a8266c4b-3734-4148-a142-7c1f67be3a25 zu 100 Prozent im Deployment
+  86a5280c-2135-4405-9d27-6f77c766a048. Rücknahmeversion
+  fad5b121-2a7a-498e-935f-4b069d26d8d5 (22e3bae, ebenfalls mit
+  aktiver KI-Sperre). Management-API, /api/release und 17 Live-Prüfabfragen
   bestätigen die Version. Startseite, Script, CSS und Worlds-Account-Asset
   entsprechen dem geprüften Build.
 - Live: Primärer Anmeldelink führte zum produktiven Worlds Hub mit sicherem
@@ -28,16 +30,17 @@
   Die anschließende Startseitenkorrektur zeigt die KI-Sperre vor der
   Anmeldung. Build sowie gezielte Chromium-/WebKit-Startseiten- und
   SEO-Prüfungen bestanden.
+  [GitHub-Lauf für df4c5e9](https://github.com/manuelk2607/Slop_Urself/actions/runs/46603966224).
 - Der gepinnte Wan-Test-Space läuft auf beantragtem und aktivem zero-a10g,
   Modell geladen, preparationOnly=true, generationAvailable=false.
   Die allgemeine Moderationsfreigabe und tatsächliche persönliche
   ZeroGPU-Zuordnung bleiben offen. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
   ist offen und ohne Antwort. Null echte GPU-Aufträge. Die zwei eng
   genehmigten Testvideos bleiben ungenutzt.
-- Nächste Schritte: öffentlichen Startseitenhinweis veröffentlichen und
-  live prüfen, dann mit bestehender Worlds-Testsitzung Lobby und Archiv
-  abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter Moderationsfreigabe
-  die zwei genehmigten kostenlosen Testvideos starten. Historische Nachweise
+- Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
+  Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
+  Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
+  Historische Nachweise
   und Freigabegrenzen stehen im
   [Stand vor der Worlds-Integration](docs/progress/2026-11-03-before-worlds-merge.md).
 
