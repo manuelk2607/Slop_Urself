@@ -1,40 +1,45 @@
 # Slop Urself – Worlds-Integration
 
-## Plattform-Release mit Audit-Schutz – 29. November 2026
+## Produktiver Plattform-Release – 1. Dezember 2026
 
-- Integrationsbranch: codex/worlds-audit-release, auf origin/main bc1c0b4 und
-  Auditstand b16cd43. Die Worlds-SSO-Routen, zentrale Abmeldung,
-  Raumeinladungsrückkehr und geprüfte Altprofilübernahme bleiben erhalten.
-  Nachgewiesene Worlds-Sitzungen gelten als Eigentumsnachweis. Die bisherige
-  Profilübernahme ist vom primären Worlds-Anmeldebutton getrennt. Alte
-  Anmeldetokens für verknüpfte Profile werden nicht verlängert.
-- Audit-Schutz umfasst private Statistiken/Medien, korrekt gebundene Stimmen,
-  sichere Wiederaufnahme, Moderation und personenbezogene HF-Prüfung.
-  Das Standarddeployment setzt AI_GENERATION_RELEASE=blocked. Selbst ein
-  noch vorhandener, syntaktisch gültiger Testschlüssel öffnet diesen Modus
-  nicht. Die Testkampagne benötigt den getrennten Modus bounded-validation
-  und weiterhin alle Nachweise und die enge Betreiberfreigabe.
-- Produktiver Ausgangsstand per Cloudflare bestätigt: Version
-  67db3ee6-a214-4e87-8de5-ebf77b5b72ff zu 100 Prozent, Deployment
-  944e9bea-3476-4484-b4fd-efcb43e2f77d. /api/release fehlte. Auf Neon
-  per Nur-Lese-Abfrage sieben Worlds- und sechs Spieltabellen sowie die
-  geprüfte Audit-Spalte bestätigt. Keine Produktionsdaten migriert.
-- Build, gezielte Worlds-/Kampagnentests, lokale PostgreSQL-17-Prüfungen
-  und 39 Moderationstests bestanden. Vollständige lokale Browser- und
-  GitHub-Prüfung des Integrationsstands folgen vor Veröffentlichung.
-- HF-Test-Space meldete SLEEPING mit beantragtem zero-a10g. Sein Git-Ref
-  entspricht weiterhin dem geprüften Pin. Supportanfrage
-  [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist offen
-  und ohne Antwort. Die zwei genehmigten Testvideos sind weiterhin
-  ungenutzt. Reguläre Inhaltsfreigabe, tatsächlich persönliche
-  ZeroGPU-Belastung und vollständige veröffentlichte KI-Partie bleiben
-  offen. Keine GPU-Aufträge gestartet.
-- Nächster Schritt: Integrationsmatrix abschließen, sicheren Release auf
-  main übernehmen und am veröffentlichten Worker Release-ID, Worlds,
-  private Routen und die KI-Produktionssperre prüfen. Eine angemeldete
-  Archivpartie bleibt eine separate produktive Abnahme.
-- Vorherige Live-Nachweise und Freigabegrenzen stehen in
-  [Stand vor Worlds-Integration](docs/progress/2026-11-03-before-worlds-merge.md).
+- Integrationsstand 22e3bae auf main. Audit-Schutz und produktive
+  Worlds-Anmeldung sind zusammengeführt. Private Medien und Statistiken,
+  eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
+  sind aktiv. Der alte Testschlüssel kann die Produktionssperre nicht öffnen.
+  Die Startseite und die Statistiken warten beim Einstieg nicht auf HF.
+- Cloudflare-Worker fad5b121-2a7a-498e-935f-4b069d26d8d5 zu 100 Prozent im
+  Deployment 882eb5fb-df2c-4f91-8ba8-0a8f42e2a5c6. Rücknahmeversion
+  67db3ee6-a214-4e87-8de5-ebf77b5b72ff. Management-API und /api/release
+  bestätigen die Version. Startseite, Script, CSS und Worlds-Account-Asset
+  entsprechen dem geprüften Build.
+- Live: Primärer Anmeldelink führte zum produktiven Worlds Hub mit sicherem
+  Slop-Callback. Kontoseite in DE/EN erreichbar. Startseite, robots.txt und
+  Sitemap lieferten 200, die privaten APIs lehnten anonyme Zugriffe ab.
+  Worker meldete persönliche HF-Pflicht, null KI-Runden und aktive Sperre.
+  Producer-Claim 503. Für den Release wurden keine Profildaten migriert.
+  Sieben Worlds- und sechs Spieltabellen plus Audit-Spalte zuvor lesend
+  verifiziert. Produktive Anmeldung bis in die Lobby, Archivspiel und
+  berechtigte Statistiken brauchen noch eine aktive Worlds-Testsitzung.
+- [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/46309927920)
+  für 22e3bae grün mit Chromium, WebKit/macOS, PostgreSQL 17 und CPU-Sicherheit.
+  292 App-Tests (ein optionaler Skip), 39 Moderations- und 32 Wan-Tests.
+  Lokale Browserläufe mit Beispieldaten bestätigten Mehrspieler,
+  Archivmodi, Wiedergabe, Abstimmung und Ergebnisspeicherung.
+  Die anschließende Startseitenkorrektur zeigt die KI-Sperre vor der
+  Anmeldung. Build sowie gezielte Chromium-/WebKit-Startseiten- und
+  SEO-Prüfungen bestanden.
+- Der gepinnte Wan-Test-Space läuft auf beantragtem und aktivem zero-a10g,
+  Modell geladen, preparationOnly=true, generationAvailable=false.
+  Die allgemeine Moderationsfreigabe und tatsächliche persönliche
+  ZeroGPU-Zuordnung bleiben offen. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
+  ist offen und ohne Antwort. Null echte GPU-Aufträge. Die zwei eng
+  genehmigten Testvideos bleiben ungenutzt.
+- Nächste Schritte: öffentlichen Startseitenhinweis veröffentlichen und
+  live prüfen, dann mit bestehender Worlds-Testsitzung Lobby und Archiv
+  abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter Moderationsfreigabe
+  die zwei genehmigten kostenlosen Testvideos starten. Historische Nachweise
+  und Freigabegrenzen stehen im
+  [Stand vor der Worlds-Integration](docs/progress/2026-11-03-before-worlds-merge.md).
 
 ## Rückweg zum Worlds Hub
 

@@ -7,6 +7,7 @@ export const en:Record<keyof typeof de,string>={
  centralTransition:'Sign in through Worlds Hub. To transfer an existing Slop profile, confirm it separately.',
  legacyAuthSummary:'Transfer an existing Slop profile',
  legacyAuthButton:'Confirm existing profile',
+ generationHeld:'New AI videos are currently disabled. You can play archive matches with clips you can access.',
  centralRegistrationRequired:'Sign in through Worlds Hub to create a new game profile.',
  legacyProfileMissing:'No existing game profile was found with that username. Create a new profile through Worlds Hub.',
  legacyPasswordHint:'If your profile is password protected, enter its existing password.',

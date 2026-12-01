@@ -6,6 +6,7 @@ export const de={
  centralTransition:'Melde dich über Worlds Hub an. Ein vorhandenes Slop-Profil kannst du zur Übernahme separat bestätigen.',
  legacyAuthSummary:'Vorhandenes Slop-Profil übernehmen',
  legacyAuthButton:'Bisheriges Profil bestätigen',
+ generationHeld:'Neue KI-Videos sind derzeit gesperrt. Mit zugänglichen Clips könnt ihr Archivpartien spielen.',
  centralRegistrationRequired:'Melde dich über Worlds Hub an, um ein neues Spielprofil zu erstellen.',
  legacyProfileMissing:'Kein bisheriges Spielprofil unter diesem Namen gefunden. Erstelle ein neues Profil über Worlds Hub.',
  legacyPasswordHint:'Gib bei einem geschützten Profil dein bisheriges Passwort ein.',

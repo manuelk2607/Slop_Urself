@@ -99,7 +99,7 @@ export async function initializeAccount(ui: AuthUI) {
         if (location.protocol === 'file:') throw new Error('Bitte öffne das Spiel über den Server oder den Cloudflare-Link.');
         const response = await fetch('/api/config', { signal: AbortSignal.timeout(10_000) });
         if (!response.ok) throw new Error('Spielkonfiguration nicht erreichbar.');
-        const config = await response.json() as { authEnabled: boolean; hfRequired?: boolean; mockAi?: boolean; worldsEnabled?: boolean; worldsTransition?: boolean };
+        const config = await response.json() as { authEnabled: boolean; hfRequired?: boolean; mockAi?: boolean; worldsEnabled?: boolean; worldsTransition?: boolean; generationBlocked?: boolean };
         document.getElementById('worldsSignIn')!.hidden = !config.worldsEnabled;
         document.getElementById('worldsAccount')!.hidden = !config.worldsEnabled;
         if(config.worldsEnabled){
@@ -124,6 +124,11 @@ export async function initializeAccount(ui: AuthUI) {
             };
             link.addEventListener('click', rememberInvitation);
             document.getElementById('worldsAccount')!.addEventListener('click', rememberInvitation);
+        }
+        if (config.generationBlocked === true) {
+            const status = document.getElementById('publicGenerationStatus')!;
+            status.textContent = messages[worldsEnabled ? worldsLocale : 'de'].generationHeld;
+            status.hidden = false;
         }
         hfRequired = config.hfRequired ?? config.mockAi !== true;
         if (!config.authEnabled) { await ui.signedIn('', hfRequired, 'de'); return; }

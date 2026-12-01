@@ -48,12 +48,15 @@ try {
     assert.ok(await central.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     const transition = await browser.newPage({locale: 'de-DE', viewport: {width: 320, height: 740}});
     await transition.route('**/api/config', route => route.fulfill({json: {
-        authEnabled: true, worldsEnabled: true, worldsTransition: true, hfRequired: true
+        authEnabled: true, worldsEnabled: true, worldsTransition: true, hfRequired: true, generationBlocked: true
     }}));
     await transition.route('**/api/session', route => route.fulfill({status: 401, json: {}}));
     await transition.goto(base);
     await transition.getByRole('link', { name: 'Mit Worlds anmelden', exact: true }).waitFor();
     assert.equal(await transition.locator('#authForm').isVisible(), false);
+    assert.match(await transition.locator('#publicGenerationStatus').innerText(), /Neue KI-Videos.*gesperrt.*Archivpartien/);
+    assert.equal(await transition.locator('#publicGenerationStatus').isVisible(), true);
+    assert.equal(await central.locator('#publicGenerationStatus').isVisible(), false);
     await transition.getByText('Vorhandenes Slop-Profil übernehmen', {exact: true}).click();
     assert.equal(await transition.getByRole('button', {name: 'Bisheriges Profil bestätigen'}).isVisible(), true);
     assert.equal(await transition.locator('#authSubmit').isVisible(), false);
