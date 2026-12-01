@@ -124,7 +124,7 @@ export function huggingFaceConnection() {
         async ensurePlayer() {
             if (!required) return true;
             try {
-                const response = await fetch('/api/hf', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+                const response = await fetch('/api/hf?quota=0', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
                 if (response.ok && (await response.json() as Connection).connected) return true;
             } catch { /* The connection dialog offers recovery. */ }
             recovering = true; locked = false; open.disabled = false;

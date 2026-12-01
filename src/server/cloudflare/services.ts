@@ -53,7 +53,7 @@ export class ServiceDurableObject {
         const action = async () => {
             const data = await request.json() as { code: string; rounds: number; players?: number; quality?: unknown; generations: number; seconds: number; jobId?: string; url: string; name: string; id: string; key: string; rule: RateRule; time: number; command: HistoryDeletion;
                 participants?: BudgetPlayer[]; participant?: BudgetPlayer; playerId?: string; ownRemaining?: number; permit?: string; admission?: Omit<ValidationAdmission, 'claimed'>;
-                account: Account; accountId: string; connection?: string; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
+                account: Account; accountId: string; connection?: string; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
             if (path === '/security/validation/identity') {
                 let phase = 'scope';
                 try {
@@ -138,7 +138,7 @@ export class ServiceDurableObject {
             }
             if (path === '/hf/device/cancel') { await this.hf.cancelDevice(data.nonce, data.accountId, data.origin); return json({ ok: true }); }
             if (path === '/hf/finish') { const result = await this.hf.finish(data.state, data.code, data.nonce, data.origin); await this.scheduleCleanup(result.expiresAt); return json(result); }
-            if (path === '/hf/status') return json(await this.hf.status(data.connection, data.accountId));
+            if (path === '/hf/status') return json(await this.hf.status(data.connection, data.accountId, data.includeQuota !== false));
             if (path === '/hf/identity') return json({ verified: await this.hf.identityMatches(data.connection, data.accountId) });
             if (path === '/hf/require') { await requirePlayerHf(this.env, data.account, this.hf); return json({ ok: true }); }
             if (path === '/hf/roster') { await verifyHfRoster(this.env, data.participants || [], this.hf); return json({ ok: true }); }

@@ -84,6 +84,20 @@
   Spielermedien existiert daraus kein qualifizierter Dienst und im Worker
   kein neuer Anbieterzugang. Die produktive Konfiguration meldet weiterhin
   `generationBlocked=true`, `hfRequired=true` und `aiRoundLimit=0`.
+- Lobby ohne Kontingentabruf: Der Klick auf Erstellen oder Beitreten prüft
+  nur die noch gültige, dem jeweiligen Spielprofil zugeordnete HF-Verbindung.
+  Ein blockierter HF-Kontingentabruf hält diese Aktion nicht auf. Die
+  Kontoübersicht und die tatsächliche Abrechnung behalten ihre eigenen
+  Prüfungen. Build, 292 Anwendungstests (ein optionaler Skip), Chromium,
+  WebKit und tatsächliches workerd mit simuliertem HF-Ausfall bestanden.
+  workerd bestätigt auch die Ablehnung fremder und anonymer Anfragen.
+- Betreiber meldet ein erfolgreich erzeugtes Video im Spiel vor ein bis zwei
+  Wochen und gesunkenes eigenes ZeroGPU-Budget. Dies ist ein historischer
+  Einzelkontobefund. Die damalige produktive Architektur unterscheidet sich
+  vom heute gepinnten Producer. Der Betreiber hat die Moderation freigegeben.
+  Fachliche Qualifikation für Spielermedien, Producer-Betrieb und
+  Kontingentzuordnung beider Konten im aktuellen Ablauf bleiben separat
+  nachzuweisen. Kein neuer GPU-Auftrag.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.

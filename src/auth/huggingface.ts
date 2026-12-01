@@ -324,12 +324,13 @@ export class HfConnections {
             || (await this.storage.get<Record<string, string>>('hf-profile-bindings'))?.[accountId] !== value.subject) throw new HfRequiredError();
         return value;
     }
-    async status(connection: string | undefined, accountId: string) {
+    async status(connection: string | undefined, accountId: string, includeQuota = true) {
         if (!connection) return { connected: false };
         let credential: HfCredential;
         try { credential = await this.credential(connection, accountId); }
         catch { return { connected: false, error: 'HF-Verbindung ist abgelaufen. Bitte erneut verbinden.' }; }
         const { username, expiresAt, token } = credential;
+        if (!includeQuota) return { connected: true, username, expiresAt };
         try {
             const quota = await fetchGpuQuota({ HF_TOKEN: token });
             return { connected: true, username, expiresAt, remainingSeconds: Math.floor(quota.current), totalSeconds: quota.base };

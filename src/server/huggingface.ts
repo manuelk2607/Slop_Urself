@@ -59,7 +59,8 @@ export async function huggingFaceResponse(request: Request, config: HfConfig, se
         if (url.pathname === '/api/hf' && request.method === 'GET') {
             let configured = true;
             try { hfClient(hfOrigin(url.origin, config), config); } catch { configured = false; }
-            return json({ configured, ...await service('/hf/status', { connection, accountId }) });
+            const includeQuota = url.searchParams.get('quota') !== '0';
+            return json({ configured, ...await service('/hf/status', { connection, accountId, includeQuota }) });
         }
         if (url.pathname === '/api/hf/connect' && request.method === 'POST') {
             const result = await service('/hf/start', { account, origin: url.origin });

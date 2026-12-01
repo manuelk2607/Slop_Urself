@@ -3,7 +3,7 @@ import { Response } from 'miniflare';
 import { cloudflareRuntime } from '../support/cloudflare';
 
 let generations = 0;
-let quotaStatus = 200, tokenExchanges = 0;
+let quotaStatus = 200, tokenExchanges = 0, quotaRequests = 0;
 const runtime = await cloudflareRuntime({ bindings: { AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast', AUTH_MODE: '', HF_TOKEN: 'central', HF_OAUTH_CLIENT_ID: 'test-public-client' },
     outboundService: async request => {
         const url = new URL(request.url), token = request.headers.get('authorization')?.replace('Bearer ', '');
@@ -13,7 +13,10 @@ const runtime = await cloudflareRuntime({ bindings: { AI_PROVIDER: 'wan22', AI_P
         assert.equal(token, 'personal', 'The server token must never be sent to HF.');
         if (url.pathname === '/oauth/userinfo') return Response.json({ sub: 'personal', preferred_username: 'HF_Test' });
         if (url.pathname === '/api/whoami-v2') return Response.json({ id: token, name: token === 'personal' ? 'HF_Test' : 'Central' });
-        if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({ base: 300, current: token === 'personal' ? 300 : 75, resetsAt: null, runs: { remaining: 8, resetsAt: null } }, { status: quotaStatus });
+        if (url.pathname === '/api/spaces/zero-gpu/quota') {
+            quotaRequests++;
+            return Response.json({ base: 300, current: token === 'personal' ? 300 : 75, resetsAt: null, runs: { remaining: 8, resetsAt: null } }, { status: quotaStatus });
+        }
         generations++; throw new Error('No GPU endpoints permitted in OAuth runtime test');
     } });
 try {
@@ -80,6 +83,20 @@ try {
     assert.equal('token' in status, false);
     assert.equal((await (await request('/api/config', 'GET', cookie)).json()).aiRoundLimit, 3);
     assert.equal((await (await request('/api/hf', 'GET', auth)).json()).connected, false, 'The username alone cannot retrieve its HF connection.');
+    quotaStatus = 503;
+    const quotaReads = quotaRequests;
+    const connectionStatus = await request('/api/hf?quota=0', 'GET', cookie);
+    assert.equal(connectionStatus.headers.get('cache-control'), 'no-store');
+    const linked = await connectionStatus.json();
+    assert.equal(linked.connected, true);
+    assert.equal('remainingSeconds' in linked, false);
+    assert.equal('token' in linked, false);
+    assert.equal((await (await request('/api/hf?quota=0', 'GET', `${otherAuth}; ${connection}`)).json()).connected, false);
+    assert.equal((await request('/api/hf?quota=0')).status, 401);
+    assert.equal(quotaRequests, quotaReads, 'Room admission must not read the upstream quota.');
+    assert.equal((await (await request('/api/hf', 'GET', cookie)).json()).quotaUnavailable, true);
+    assert.equal(quotaRequests, quotaReads + 1);
+    quotaStatus = 200;
     assert.equal((await request('/api/hf', 'DELETE', cookie)).status, 200);
     assert.equal((await (await request('/api/hf', 'GET', cookie)).json()).connected, false);
     assert.equal((await request('/api/hf/device', 'POST', '')).status, 401);

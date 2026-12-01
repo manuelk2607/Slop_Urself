@@ -74,12 +74,15 @@ try {
         await finishHf;
         await route.fulfill({status: 503, json: {}});
     });
+    await hfUnavailable.route('**/api/hf?quota=0', route => route.fulfill({ json: { configured: true, connected: true } }));
     try {
         const requested = hfUnavailable.waitForRequest(response => new URL(response.url()).pathname === '/api/hf', {timeout: 10_000});
         await hfUnavailable.goto(base);
         await requested;
         await hfUnavailable.getByRole('button', {name: 'Statistiken ansehen'}).waitFor({timeout: 3000});
         assert.equal(await hfUnavailable.locator('#hfRequirement').isVisible(), true);
+        await hfUnavailable.locator('#createRoomButton').click();
+        await hfUnavailable.locator('#screenRoomLobby').waitFor({ state: 'visible', timeout: 5000 });
         const answered = hfUnavailable.waitForResponse(response => new URL(response.url()).pathname === '/api/hf', {timeout: 10_000});
         unblockHf();
         assert.equal((await answered).status(), 503);
