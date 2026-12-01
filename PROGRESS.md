@@ -7,13 +7,16 @@
   eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
   sind aktiv. Der alte Testschlüssel kann die Produktionssperre nicht öffnen.
   Die Startseite und die Statistiken warten beim Einstieg nicht auf HF.
-- Aktuell: Startseitenkorrektur df4c5e9 auf main, Cloudflare-Worker
-  a8266c4b-3734-4148-a142-7c1f67be3a25 zu 100 Prozent im Deployment
-  86a5280c-2135-4405-9d27-6f77c766a048. Rücknahmeversion
-  fad5b121-2a7a-498e-935f-4b069d26d8d5 (22e3bae, ebenfalls mit
-  aktiver KI-Sperre). Management-API, /api/release und 17 Live-Prüfabfragen
-  bestätigen die Version. Startseite, Script, CSS und Worlds-Account-Asset
-  entsprechen dem geprüften Build.
+- Aktuell seit 2. Dezember: Lobbykorrektur `e2aab3b` auf `main`.
+  Cloudflare-Worker `2c24f74d-ae18-47e9-8c8a-93fded943b71` läuft zu
+  100 Prozent im Deployment `1b174183-b689-4df2-b832-fbdd302bd92f`.
+  Rücknahmeversion `a8266c4b-3734-4148-a142-7c1f67be3a25` (`df4c5e9`,
+  ebenfalls mit aktiver KI-Sperre). Management-API, `/api/release` und
+  17 Live-Prüfabfragen bestätigen die Version. Das ausgelieferte Skript
+  stimmt bytegenau mit dem Build überein. `/api/hf?quota=0` verweigert
+  anonyme Zugriffe mit HTTP 401 und bleibt ungecacht. Keine
+  Datenbankmigration. [GitHub-Testlauf für e2aab3b](https://github.com/manuelk2607/Slop_Urself/actions/runs/46774531679)
+  war bei der Live-Verifikation noch aktiv.
 - Live: Primärer Anmeldelink führte zum produktiven Worlds Hub mit sicherem
   Slop-Callback. Kontoseite in DE/EN erreichbar. Startseite, robots.txt und
   Sitemap lieferten 200, die privaten APIs lehnten anonyme Zugriffe ab.
