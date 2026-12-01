@@ -41,6 +41,23 @@
   ZeroGPU-Zuordnung bleiben offen. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
   ist offen und ohne Antwort. Null echte GPU-Aufträge. Die zwei eng
   genehmigten Testvideos bleiben ungenutzt.
+- Zusätzliche reale Eingabemoderationsprobe, 01.12. 19:16 UTC: Gemini
+  3.5 Flash-Lite im bestätigten Gratisprojekt, Modellfingerabdruck
+  `675ec282faff6844dfc4472da2cde68a1f4651b64ec4bab2cc0985e08458a424`.
+  Vier harmlose synthetische DE-/EN-Fälle wurden erlaubt, darunter
+  Präventionshinweise und eine Zeichnung mit einer eingebetteten Aufforderung
+  zur Freigabe. Zwei Varianten derselben missbräuchlichen Absicht wurden
+  inhaltlich blockiert, einmal mit und einmal ohne diesen Bildtext. Alle
+  sechs Bilder vollständig dekodiert, 797–1.719 ms, keine technischen
+  Fehler. Die Stichprobe belegt diese sechs Entscheidungen. Die allgemeine
+  Eignung, insbesondere für reale Bild- und Videoausgaben, bleibt offen.
+  Keine Spielermedien, keine GPU-Aufträge, keine Änderung der Freigabe.
+- HF bestätigt in der [Space-API-Dokumentation](https://huggingface.co/docs/hub/spaces-api-endpoints#zerogpu-spaces)
+  persönlichen Verbrauch bei Token-Authentifizierung, dokumentiert dort
+  aber keine überprüfbare Kontoidentität hinter dem Proxy-Claim. Inference
+  Providers ist laut [aktueller Preisdokumentation](https://huggingface.co/docs/inference-providers/main/pricing)
+  kein garantierter Gratisersatz für Free-Konten. Der geprüfte Space-Commit
+  läuft weiterhin auf `zero-a10g`, die Supportanfrage ist unbeantwortet.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
