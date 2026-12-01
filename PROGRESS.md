@@ -58,6 +58,17 @@
   Providers ist laut [aktueller Preisdokumentation](https://huggingface.co/docs/inference-providers/main/pricing)
   kein garantierter Gratisersatz für Free-Konten. Der geprüfte Space-Commit
   läuft weiterhin auf `zero-a10g`, die Supportanfrage ist unbeantwortet.
+- Gemini-Ausgabemoderation verlangt jetzt eine nummerierte Entscheidung je
+  übermitteltem Videobild. Fehlende, doppelte oder vertauschte Entscheidungen
+  und unvollständige Antworten verhindern eine Freigabe. Build und alle 41
+  Moderationstests bestanden, einschließlich FFmpeg-End-to-End-Regression.
+  Reale Gratisprobe mit einem synthetischen H.264-Clip (5,0625 s):
+  81/81 unterschiedliche Frames in zwei HTTP-200-Batches (64 und 17),
+  12.908 ms insgesamt, Ergebnis `allow`. Laufzeitfingerabdruck
+  `636fab5e1b354b2a0601e12794ae41c46644290cc8bdc56beff01d915fdabc34`.
+  Der neue Fingerabdruck erfordert eine eigene fachliche Qualifikation.
+  Die Stichprobe belegt das Antwortprotokoll, keine Missbrauchserkennungsquote.
+  Kein Spielermedium, GPU-Auftrag oder neuer Produktionsdeploy.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.

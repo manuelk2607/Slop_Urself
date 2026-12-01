@@ -7,6 +7,8 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
 import {inspectVideo} from '../src/media.js';
+import {createManagedEngine} from '../src/managed.js';
+import {GEMINI_MODEL} from '../src/gemini.js';
 test('bounded concurrent batches inspect every unique native frame, propagate risk and never approve partial work',async()=>{
     const root=await mkdtemp(join(tmpdir(),'moderation-batch-'));
     try{
@@ -24,4 +26,37 @@ test('bounded concurrent batches inspect every unique native frame, propagate ri
         assert.ok(calls<=2);
         const abort=new AbortController();await assert.rejects(inspectVideo(video,async()=> 'allow',abort.signal,async()=>{abort.abort();return 'allow';}));
     }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test('managed video rejects a Gemini batch missing a native frame verdict', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'moderation-frame-verdicts-'));
+    try {
+        const path = join(directory, 'safe.mp4');
+        await promisify(execFile)('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=16:d=5.0625',
+            '-frames:v', '81', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path]);
+        const video = (await readFile(path)).toString('base64');
+        let omitLast = false;
+        const engine = createManagedEngine({
+            screening: 'gemini-only', geminiKey: 'fixture-not-a-real-key', geminiFreeProjectConfirmed: true,
+            contextAuthorized: false, maxRequests: 4,
+            fetcher: async (_url, init) => {
+                const payload = JSON.parse(String(init?.body));
+                const parts = payload.contents[0].parts as { inlineData?: unknown }[];
+                const frames = parts.filter(part => part.inlineData).length;
+                assert.equal(payload.generationConfig.responseJsonSchema.minItems, frames);
+                assert.equal(payload.generationConfig.responseJsonSchema.maxItems, frames);
+                const verdicts = Array.from({ length: omitLast ? frames - 1 : frames }, (_, index) => [index + 1, 'allow']);
+                return Response.json({ modelVersion: GEMINI_MODEL, candidates: [
+                    { finishReason: 'STOP', content: { role: 'model', parts: [{ text: JSON.stringify(verdicts) }] } }
+                ] });
+            }
+        });
+        const complete = await engine.output(video);
+        assert.equal(complete.decision, 'allow');
+        assert.equal(complete.uniqueFramesChecked, 81);
+        omitLast = true;
+        await assert.rejects(engine.output(video), /gemini_frame_coverage/);
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
 });

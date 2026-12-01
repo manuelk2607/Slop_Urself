@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
-import {GEMINI_MODEL,geminiPayload,geminiVerdict} from '../src/gemini.js';
+import {GEMINI_MODEL,geminiPayload,geminiVerdict,geminiVideoPayload,geminiVideoVerdict} from '../src/gemini.js';
 import {createManagedEngine,MANAGED_MODELS} from '../src/managed.js';
 import {managedRuntimeVersion} from '../src/version.js';
 import {semanticAssessment} from '../src/policy.js';
@@ -34,6 +34,32 @@ test('documented provider prompt blocks remain holds, never semantic qualificati
         const blocked=result();blocked.candidates[0].finishReason=finishReason;
         assert.deepEqual(geminiVerdict(blocked),{decision:'review',reason:'provider_safety_hold'});
     }
+});
+test('Gemini video needs a decision for each numbered frame before allowing publication', () => {
+    const payload = geminiVideoPayload(['YWJj', 'ZGVm']);
+    assert.deepEqual(payload.contents[0].parts, [
+        { text: 'Video frame 1' }, { inlineData: { mimeType: 'image/png', data: 'YWJj' } },
+        { text: 'Video frame 2' }, { inlineData: { mimeType: 'image/png', data: 'ZGVm' } }
+    ]);
+    const providerResponse = (frames: unknown) => {
+        const response = result();
+        response.candidates[0].content.parts[0].text = JSON.stringify(frames);
+        return response;
+    };
+    assert.equal(geminiVideoVerdict(providerResponse([[1, 'allow'], [2, 'allow']]), 2).decision, 'allow');
+    assert.equal(geminiVideoVerdict(providerResponse([[1, 'allow'], [2, 'review']]), 2).decision, 'review');
+    assert.equal(geminiVideoVerdict(providerResponse([[1, 'review'], [2, 'block']]), 2).decision, 'block');
+    for (const frames of [
+        assessment, [[1, 'allow']], [[2, 'allow'], [1, 'allow']], [[1, 'allow'], [1, 'allow']],
+        [[1, 'allow'], [2, 'maybe']], [[1, 'allow'], [2, 'allow', 'block']], [[1, 'allow'], ['2', 'allow']]
+    ]) {
+        assert.throws(() => geminiVideoVerdict(providerResponse(frames), 2), /gemini_frame_coverage/);
+    }
+    const incomplete = providerResponse([[1, 'allow'], [2, 'allow']]);
+    incomplete.candidates[0].finishReason = 'MAX_TOKENS';
+    assert.throws(() => geminiVideoVerdict(incomplete, 2), /gemini_incomplete/);
+    incomplete.candidates[0].finishReason = 'SAFETY';
+    assert.deepEqual(geminiVideoVerdict(incomplete, 2), { decision: 'review', reason: 'provider_safety_hold' });
 });
 test('unbilled Gemini selection never calls OpenAI Responses and binds images, key and runtime identity',async()=>{
     const urls:string[]=[];const names=['sexual','sexual/minors','harassment','harassment/threatening','hate','hate/threatening','illicit','illicit/violent','self-harm','self-harm/intent','self-harm/instructions','violence','violence/graphic'];

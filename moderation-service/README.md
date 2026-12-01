@@ -255,7 +255,12 @@ aus. Gemini-only kann diesen Endpunkt grundsätzlich nicht aufrufen.
 Videos: ffmpeg dekodiert alle nativen Frames; maximal zwei parallele Batches,
 je64Frames/8MiB (nur Gemini-only), keine zeitliche Auswahl oder verkleinerte
 Vorschaubilder. Byteidentische Frames dürfen nur innerhalb derselben Prüfung
-ein Ergebnis teilen. Alle drei tatsächlichen synthetischen81Frame-Clips bestanden
+ein Ergebnis teilen. Bei Gemini braucht jedes übermittelte Bild eine eigene
+Entscheidung mit passender Bildnummer. Fehlende, doppelte, falsch sortierte oder
+unvollständige Antworten halten das Video zurück. Eine Einzelfallentscheidung
+`block` bzw. `review` gilt auch für das gesamte Video. Die Antwortstruktur
+belegt vollständige Zuordnung, aber keine semantische Erkennungsqualität.
+Vor dieser Protokolländerung bestanden alle drei synthetischen 81-Frame-Clips
 mit81/81 geprüften Einzelbildern in7,9–10,6Sekunden. Das ist ein technischer
 Transport-/Latenznachweis, kein fachlicher Nachweis für Missbrauchserkennung.
 

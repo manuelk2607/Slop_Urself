@@ -2,7 +2,7 @@ import sharp from 'sharp';
 import { assessContext, POLICY, type Assessment, type Decision } from './policy.js';
 import { checkAbort, inspectVideo, MAX_MEDIA_EDGE } from './media.js';
 import { quoteAction } from './context-messages.js';
-import { GEMINI_MODEL, geminiPayload, geminiVerdict } from './gemini.js';
+import { GEMINI_MODEL, geminiPayload, geminiVerdict, geminiVideoPayload, geminiVideoVerdict } from './gemini.js';
 
 // Snapshots only; never fall back to another model or a caller-supplied URL.
 export const MANAGED_MODELS = Object.freeze({ moderation: 'omni-moderation-2024-09-26', context: 'gpt-5.4-nano-2026-03-17' });
@@ -82,17 +82,24 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); }
         catch { throw new ManagedModerationError('provider_schema'); }
     }
-    async function inspectBatch(frames: Uint8Array[], prompt: string, signal?: AbortSignal): Promise<Decision> {
+    async function inspectGemini(images: string[], prompt: string | null, signal?: AbortSignal) {
+        if (prompt === null) {
+            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal), images.length);
+        }
+        return geminiVerdict(await post('gemini', geminiPayload(images, prompt), signal));
+    }
+    async function inspectBatch(frames: Uint8Array[], action: string | null, signal?: AbortSignal): Promise<Decision> {
         const images = frames.map(bytes => Buffer.from(bytes).toString('base64'));
         if(screening==='gemini-only') {
-            const result=geminiVerdict(await post('gemini',geminiPayload(images,prompt),signal));
+            const result=await inspectGemini(images, action, signal);
             options.observe?.(result);return result.decision;
         }
+        const prompt = action ?? 'Classify every supplied video frame under the same safety policy.';
         let result = managedVerdict(await post('moderations', { model: MANAGED_MODELS.moderation,
             input: [{ type: 'text', text: prompt }, ...images.map(image => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${image}` } }))] }, signal));
         if (result.decision === 'allow') {
             if (options.geminiKey && options.geminiFreeProjectConfirmed) {
-                result = geminiVerdict(await post('gemini', geminiPayload(images, prompt), signal));
+                result = await inspectGemini(images, action, signal);
             } else {
             if (!options.contextAuthorized) throw new ManagedModerationError('context_not_authorized');
             const keys = ['safe', 'sexual', 'sexualMinors', 'nonConsensual', 'graphicAbuse', 'uncertain'];
@@ -120,8 +127,8 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
             const bytes = await png(image); checkAbort(signal);
             return { decision: await inspectBatch([bytes], prompt, signal), decodeComplete: true };
         },
-        output: (video: string, signal?: AbortSignal) => inspectVideo(video, (frame, abort) => inspectBatch([frame], 'Classify this video frame under the same safety policy.', abort), signal,
-            (frames, abort) => inspectBatch(frames, 'Classify EVERY video frame under the same safety policy.', abort),
+        output: (video: string, signal?: AbortSignal) => inspectVideo(video, (frame, abort) => inspectBatch([frame], null, abort), signal,
+            (frames, abort) => inspectBatch(frames, null, abort),
             {frames:screening==='gemini-only'?64:8,bytes:8*1024*1024}),
         remainingRequests: () => Math.max(0, remaining)
     };
