@@ -69,6 +69,15 @@
   Der neue Fingerabdruck erfordert eine eigene fachliche Qualifikation.
   Die Stichprobe belegt das Antwortprotokoll, keine Missbrauchserkennungsquote.
   Kein Spielermedium, GPU-Auftrag oder neuer Produktionsdeploy.
+- Moderationsserver im Entwicklungsstand abgesichert: Der allgemeine Dienst
+  lehnt die nur für synthetische Tests genehmigte Gratis-Gemini-Verbindung
+  bereits beim Start ab. Das schließt auch die automatische Auswahl als
+  zweite Prüfstufe aus. Die separaten synthetischen Prüfwerkzeuge bleiben
+  verfügbar. Googles [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms#use-restrictions)
+  verlangen für Nutzer-Clients im EWR Paid Services. Für echte
+  Spielermedien braucht es daher einen anderen, fachlich qualifizierten
+  Weg im erlaubten Budget. Build und alle 42 Moderationstests bestanden.
+  Der KI-Produktionsschalter bleibt gesperrt. Kein Moderationsdeploy.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.

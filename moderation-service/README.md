@@ -213,44 +213,36 @@ Ein unqualifiziertes Modell und echte Generierung bleiben gesperrt.
 Spieltransport: MODERATION_URL kann auf /jobs/validate zeigen; Polling setzt
 persistierte Tickets fort. Das allein macht die mehrminütige Moderation noch
 nicht produktionsbereit. Aktuelle Nachweise/Grenzen stehen in ../PROGRESS.md.
-# Managed backend, Stand 1. November 2026
+## Verwaltete Moderation und getrennte Gratisprüfungen
 
-Der lokale NSFW-/SmolVLM-Kandidat ist weiterhin nicht qualifiziert. Eine
-ausführbare verwaltete Alternative ist jetzt vorhanden: `MODERATION_BACKEND=managed`
-und explizit `MODERATION_MANAGED_SCREENING=gemini-only` nutzt ausschließlich
-`gemini-3.5-flash-lite`. Es gibt keinen automatischen Modell-/Providerwechsel.
-Gemini2.5 wurde für dieses neue Projekt mit404 abgewiesen; der3.5-Ersatz wurde
-nach Modellliste und offizieller Dokumentation ausdrücklich im Code geprüft.
-Antwort-Modellversion, striktes JSON, vollständige Antwort und alle Risikofelder
-werden geprüft. Modell-/Schemaabweichung, Quotenfehler oder Timeout geben nichts frei.
+Der lokale NSFW-/SmolVLM-Kandidat benötigt weiterhin eine Qualifikation.
+Der allgemeine Dienst unterstützt `MODERATION_BACKEND=managed` mit
+OpenAI-Screening und einer ausdrücklich autorisierten Kontextprüfung.
+Screening allein gibt Bilder und Videos nicht frei. Der 24-Fälle-Test
+übersah beim reinen Screening eine Anfrage nach nicht einvernehmlichen
+intimen Medien. Kostenpflichtige Responses-Aufrufe bleiben ohne
+`MODERATION_CONTEXT_APPROVED=yes` gesperrt. Dafür liegt keine Freigabe vor.
 
-Erforderliche separate Hoster-Konfiguration (keine echten Werte im Repository):
+Die kostenlose Gemini-Verbindung ist ausschließlich für separate
+Entwicklungsprüfungen mit synthetischen Fällen genehmigt. Der allgemeine
+Server lehnt `MODERATION_MANAGED_SCREENING=gemini-only` und jede andere
+aktivierte Gratis-Gemini-Konfiguration beim Start ab, bevor er Anfragen
+annimmt. Das gilt auch bei vorhandener Freigabedatei oder parallel
+konfiguriertem OpenAI-Zugang. Die getrennten Prüfwerkzeuge für synthetische
+Fälle wählen weiterhin explizit `gemini-3.5-flash-lite` und prüfen die
+gemeldete Version, das Antwortformat und das begrenzte Anfragebudget.
 
-```text
-MODERATION_BACKEND=managed
-MODERATION_MANAGED_SCREENING=gemini-only
-GEMINI_MODERATION_API_KEY=<serverseitiges Secret>
-GEMINI_UNBILLED_PROJECT_CONFIRMED=yes
-MODERATION_MAX_REQUESTS=100
-MODERATION_SECRET=<mindestens 32 zufällige Zeichen>
-MODERATION_JOB_KEY=<separater Schlüssel>
-MODERATION_JOB_DB=/data/slop/jobs.sqlite
-MODERATION_BUDGET_DB=/data/slop/budget.sqlite
-```
+Die Projektbestätigung eines Gratisprojekts gilt nur für die vereinbarten
+synthetischen Tests. Googles [Gemini API-Nutzungsbedingungen](https://ai.google.dev/gemini-api/terms#use-restrictions)
+verlangen bei für Nutzer bereitgestellten API-Clients im EWR, in der Schweiz
+und im Vereinigten Königreich Paid Services. Für Entwickler dort gelten
+separat auch bei Gratisnutzung die Datenregeln der Paid Services. Das
+erweitert die erlaubte Bereitstellung für Nutzer nicht.
 
-`/data` ist ein Beispiel für ein **tatsächlich dauerhaftes** Volume, kein behauptetes
-Gratisangebot. Das SQLite-Anfragebudget überlebt Prozessstarts, nicht den Verlust
-des Volumes. Die Free-Einstufung wird vom Betreiber bestätigt; ein API-Schlüssel
-beweist weder ein fehlendes Abrechnungskonto noch eine Kostenobergrenze.
-Der Nutzer hat ausschließlich synthetische Tests im unbilled-Projekt erlaubt.
-**Echte Spielerbilder sind für diesen Dienst noch nicht freigegeben.** Der
-Gratis-Tarif kann Eingaben zur Produktverbesserung nutzen.
-
-`OPENAI_MODERATION_API_KEY` ist optional für die ausdrücklich gewählte zusätzliche
-Stufe `openai-and-context`. OpenAI-Screening alleine ist keine Freigabe; der echte
-24-Fälle-Test übersah eine NCII-Anfrage. Kostenpflichtige Responses-Aufrufe sind
-nicht autorisiert und bleiben ohne explizites `MODERATION_CONTEXT_APPROVED=yes`
-aus. Gemini-only kann diesen Endpunkt grundsätzlich nicht aufrufen.
+Das SQLite-Anfragebudget überlebt Prozessstarts auf einem tatsächlich
+dauerhaften Volume. Ein Reset des Volumes setzt die Persistenzgrenze.
+Ein API-Schlüssel beweist weder das Fehlen eines Abrechnungskontos noch
+eine Kostenobergrenze.
 
 Videos: ffmpeg dekodiert alle nativen Frames; maximal zwei parallele Batches,
 je64Frames/8MiB (nur Gemini-only), keine zeitliche Auswahl oder verkleinerte

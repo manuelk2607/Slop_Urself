@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
 import {GEMINI_MODEL,geminiPayload,geminiVerdict,geminiVideoPayload,geminiVideoVerdict} from '../src/gemini.js';
@@ -72,4 +73,23 @@ test('unbilled Gemini selection never calls OpenAI Responses and binds images, k
     assert.deepEqual(urls,['https://api.openai.com/v1/moderations',`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`]);
     assert.notEqual(await managedRuntimeVersion('gemini-free'),await managedRuntimeVersion('openai'));
     assert.notEqual(await managedRuntimeVersion('disabled'),await managedRuntimeVersion('gemini-free'));
+});
+
+test('the general moderation service rejects free Gemini rather than using a test key for player media', () => {
+    for (const settings of [
+        { MODERATION_MANAGED_SCREENING: 'gemini-only' },
+        { GEMINI_MODERATION_API_KEY: 'test-only-key', GEMINI_UNBILLED_PROJECT_CONFIRMED: 'yes' }
+    ]) {
+        const child = spawnSync(process.execPath, ['--import', 'tsx', 'src/server.ts'], {
+            cwd: new URL('../', import.meta.url),
+            env: { ...process.env, MODERATION_BACKEND: 'managed', MODERATION_CONTEXT_APPROVED: 'yes', ...settings },
+            encoding: 'utf8',
+            timeout: 5000
+        });
+        assert.ifError(child.error);
+        assert.equal(child.status, 1);
+        assert.match(child.stderr, /Free Gemini is restricted to separate synthetic moderation tests/);
+        assert.doesNotMatch(child.stderr, /test-only-key/);
+        assert.doesNotMatch(child.stdout, /moderation_start/);
+    }
 });
