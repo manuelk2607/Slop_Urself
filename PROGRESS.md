@@ -22,6 +22,9 @@
   korrekt. Der Test bestätigt jetzt die Erstellervorschau über die UI und
   prüft Punkte, Ratespiel und Wiederverbindung unabhängig von Autoplay.
   Der korrigierte Test bestand in WebKit und Chromium gegen Node und workerd.
+  [GitHub-Testmatrix für ebebd05](https://github.com/manuelk2607/Slop_Urself/actions/runs/46838259597)
+  vollständig grün. WebKit/macOS bestätigt sowohl die Vorschauprüfung als
+  auch die kombinierte Spielvariante auf beiden Testservern.
   Keine Änderung am ausgelieferten Spielcode.
 - Live: Primärer Anmeldelink führte zum produktiven Worlds Hub mit sicherem
   Slop-Callback. Kontoseite in DE/EN erreichbar. Startseite, robots.txt und
