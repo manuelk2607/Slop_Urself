@@ -32,12 +32,15 @@
   Schritt abgebrochen. Der Workflow verwendet nun `macos-15-intel`, einen
   [kostenlosen Standard-Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
   für öffentliche Repositories. WebKit, native Medienwiedergabe und die
-  vollständige Testsuite bleiben Bestandteil desselben Jobs. Der vollständige
-  lokale WebKit-Integrations- und Browserlauf gegen Node und workerd endete
-  erfolgreich (56 PASS-Meldungen), einschließlich Archivpartien,
-  Wiederverbindung, Medienwiedergabe und Bewertungen mit Testdaten. Kein
-  neues Worker-Deployment. Die Live-Version und KI-Sperre wurden am
-  2. Dezember erneut bestätigt.
+  vollständige Testsuite bleiben Bestandteil desselben Jobs. Die
+  [GitHub-Testmatrix für `0c0329a`](https://github.com/manuelk2607/Slop_Urself/actions/runs/46953830653)
+  ist in allen drei Jobs grün: WebKit auf Intel-macOS, Chromium mit
+  PostgreSQL 17 und CPU-Sicherheitsprüfungen. Das WebKit-Log bestätigt
+  292 Anwendungstests, Worlds-Wiederanmeldung, beide Archivmodi und
+  WebSocket-Wiederverbindung. Der vollständige lokale WebKit-Lauf gegen
+  Node und workerd endete ebenfalls erfolgreich (56 PASS-Meldungen).
+  Kein neues Worker-Deployment. Die Live-Version und KI-Sperre wurden
+  am 2. Dezember erneut bestätigt.
 - Vorherige Lobbykorrektur `e2aab3b` auf `main`, Worker
   `2c24f74d-ae18-47e9-8c8a-93fded943b71`, Deployment
   `1b174183-b689-4df2-b832-fbdd302bd92f`.
