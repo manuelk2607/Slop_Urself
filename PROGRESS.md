@@ -19,7 +19,14 @@
   Produktionsschema vor dem Deployment lesend verifiziert. KI-Sperre aktiv,
   kein GPU-Auftrag. Unmittelbare Rücknahmeversion `2c24f74d-ae18-47e9-8c8a-93fded943b71`.
   [GitHub-Testlauf für 03f4e80](https://github.com/manuelk2607/Slop_Urself/actions/runs/46889582705)
-  war beim Live-Test noch nicht abgeschlossen.
+  bestand für Chromium mit PostgreSQL und CPU-Sicherheit. GitHub hat
+  WebKit/macOS wegen fehlender Runner-Kapazität ohne ausgeführten Schritt
+  abgebrochen. Der gezielte Worlds-Browsertest bestand anschließend lokal
+  in WebKit und Chromium: ein geöffnetes Profilformular überlebt den Ablauf
+  der Anmeldung mit HTTP 401 und führt über einen englischen Anmeldelink
+  zurück in den regulären Worlds-Ablauf. Der Test prüft auch, dass die
+  Antwort keine Cookies verändert. Kein neues Worker-Deployment für den
+  Test. Die Live-Version und KI-Sperre wurden am 2. Dezember erneut bestätigt.
 - Vorherige Lobbykorrektur `e2aab3b` auf `main`, Worker
   `2c24f74d-ae18-47e9-8c8a-93fded943b71`, Deployment
   `1b174183-b689-4df2-b832-fbdd302bd92f`.

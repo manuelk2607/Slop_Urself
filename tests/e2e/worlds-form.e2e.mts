@@ -8,6 +8,7 @@ import {worldsResponse} from '../../src/auth/worlds';
 import {sameOrigin,type AuthConfig,SESSION_COOKIE} from '../../src/auth/worlds-shared/oidc.ts';
 
 let origin='';
+let linkedSessionExpired=false;
 const secret='synthetic-local-account-signing-secret-only';
 const profile={id:'fixture-profile',name:'Test profile',passwordHash:'fixture-only',authVersion:'0'};
 const legacy=await new SignJWT({name:profile.name,role:'player',av:'0',proof:'owner'}).setSubject(profile.id).setProtectedHeader({alg:'HS256'}).setIssuer('slopurself').setAudience('game').setExpirationTime('5m').sign(new TextEncoder().encode(secret));
@@ -18,19 +19,26 @@ const server=createServer(async(incoming,outgoing)=>{
    outgoing.writeHead(200,{'content-type':url.pathname.endsWith('.css')?'text/css':'text/javascript'});outgoing.end(await readFile(join('public',url.pathname)));return;
   }
   const fixture=url.searchParams.get('fixture'),headers={...incoming.headers} as Record<string,string>;
-  if(fixture)headers.cookie=SESSION_COOKIE+'='+'A'.repeat(43)+(['profile','production-link'].includes(fixture)?'; slop_auth='+legacy:'');
+  const playRequest=url.pathname==='/auth/worlds/play';
+  if(fixture||playRequest)headers.cookie=SESSION_COOKIE+'='+'A'.repeat(43)+(['profile','production-link'].includes(fixture??'')?'; slop_auth='+legacy:'');
   const request=new Request(url,{method:incoming.method,headers});
   if(url.pathname==='/auth/start'){
    const ok=incoming.method==='GET'&&incoming.headers['sec-fetch-mode']==='navigate'&&incoming.headers['sec-fetch-dest']==='document';
    outgoing.writeHead(ok?200:403,{'content-type':'application/json'});outgoing.end(JSON.stringify({mode:incoming.headers['sec-fetch-mode'],destination:incoming.headers['sec-fetch-dest']}));return;
   }
-  if(incoming.method==='POST'){
+  if(incoming.method==='POST'&&!playRequest){
    outgoing.writeHead(sameOrigin(request,origin)?200:403,{'content-type':'application/json'});outgoing.end(JSON.stringify({origin:incoming.headers.origin,site:incoming.headers['sec-fetch-site']}));return;
   }
+  const activeSession=(fixture||playRequest)&&!(playRequest&&linkedSessionExpired);
   const config={origin,issuer:'https://identity.test/auth',clientId:'fixture',algorithm:'EdDSA',reauthEnabled:true,
    production:fixture==='new'||fixture==='production-link',legacyPasswordLink:fixture==='production-link',
-   store:{getSession:async()=>fixture?{issuer:'https://identity.test/auth',sub:'synthetic',csrf:'B'.repeat(43),expires:Date.now()+60000,authenticatedAt:Date.now()}:null}} as AuthConfig;
-  const response=await worldsResponse(request,config,{AUTH_COOKIE_SECRET:secret},{find:async()=>profile} as never,async()=>[]);
+   store:{getSession:async()=>activeSession?{issuer:'https://identity.test/auth',sub:'synthetic',csrf:'B'.repeat(43),expires:Date.now()+60000,authenticatedAt:Date.now()}:null}} as AuthConfig;
+  const response=await worldsResponse(request,config,{AUTH_COOKIE_SECRET:secret},{find:async()=>profile} as never,async sql=>{
+   if(fixture!=='linked')return [];
+   if(sql.startsWith('SELECT 1 FROM worlds_identity_links'))return [{linked:true}];
+   if(sql.includes('JOIN worlds_identity_links'))return [{id:profile.id,name:profile.name,auth_version:profile.authVersion,expires:Date.now()+60000}];
+   throw new Error('Unexpected linked-profile lookup');
+  });
   outgoing.writeHead(response.status,Object.fromEntries(response.headers));outgoing.end(await response.text());
  }catch{outgoing.writeHead(500);outgoing.end();}
 });
@@ -82,5 +90,21 @@ try{
  await page.getByRole('button',{name:'Deutsch',exact:true}).click();assert.equal(await page.locator('html').getAttribute('lang'),'de');
  await page.reload();await page.getByRole('button',{name:'English',exact:true}).click();await page.reload();assert.equal(await page.locator('html').getAttribute('lang'),'en');
  await page.setViewportSize({width:1440,height:1000});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);
- console.log('PASS styled Worlds account DE/EN mobile/desktop, profile prerequisites, locale/form state, persistence and native same-origin form; foreign origins denied');
+ await page.goto(origin+'/auth/worlds?fixture=linked&ui_locales=en');
+ const play=page.getByRole('button',{name:'Play with this profile',exact:true});
+ await play.waitFor();
+ linkedSessionExpired=true;
+ const failedPlay=page.waitForResponse(response=>new URL(response.url()).pathname==='/auth/worlds/play');
+ await play.click();
+ const expiredResponse=await failedPlay;
+ assert.equal(expiredResponse.status(),401);
+ assert.equal(await expiredResponse.headerValue('set-cookie'),null);
+ await page.getByRole('alert').getByText('Your Slop Urself session has expired',{exact:false}).waitFor();
+ const recover=page.waitForResponse(response=>new URL(response.url()).pathname==='/auth/start');
+ await page.getByRole('link',{name:'Sign in with Worlds',exact:true}).click();
+ const recovered=await recover;
+ assert.equal(recovered.status(),200);
+ assert.equal(new URL(recovered.url()).searchParams.get('ui_locales'),'en');
+ assert.deepEqual(errors,[]);
+ console.log('PASS Worlds account layout, locale, same-origin forms and expired linked-profile recovery');
 }finally{await browser?.close();await new Promise<void>((resolve,reject)=>server.close(error=>error?reject(error):resolve()));}
