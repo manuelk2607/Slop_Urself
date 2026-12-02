@@ -32,8 +32,17 @@
   Worker meldete persönliche HF-Pflicht, null KI-Runden und aktive Sperre.
   Producer-Claim 503. Für den Release wurden keine Profildaten migriert.
   Sieben Worlds- und sechs Spieltabellen plus Audit-Spalte zuvor lesend
-  verifiziert. Produktive Anmeldung bis in die Lobby, Archivspiel und
-  berechtigte Statistiken brauchen noch eine aktive Worlds-Testsitzung.
+  verifiziert.
+- Live-Abnahme am 2. Dezember: Das vorhandene verknüpfte Profil wurde nach
+  einer frischen Worlds-Weiterleitung erfolgreich in der Spielstartansicht
+  geöffnet. Die ältere Kontoansicht endete zuvor mit einer irreführenden
+  Verknüpfungsmeldung. Beim erneuten Abruf war sie abgemeldet, ein frischer
+  Worlds-Durchlauf verwendete die bestehende zentrale Anmeldung und gelang.
+  Die Statistikansicht öffnete sich mit Spieler-, Video- und Raumansicht.
+  Beim Erstellen eines Raums griff die vorgesehene HF-Kontopflicht. Der
+  offizielle Gerätecode-Dialog wurde zur Bestätigung übergeben. Erstellen,
+  Wiedergabe und Abschluss einer Archivpartie stehen noch aus. Keine
+  Änderungen an Profilen oder Archivdaten und kein GPU-Auftrag.
 - [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/46309927920)
   für 22e3bae grün mit Chromium, WebKit/macOS, PostgreSQL 17 und CPU-Sicherheit.
   292 App-Tests (ein optionaler Skip), 39 Moderations- und 32 Wan-Tests.
@@ -45,8 +54,7 @@
   Der [GitHub-Lauf für df4c5e9](https://github.com/manuelk2607/Slop_Urself/actions/runs/46603966224)
   ist vollständig grün: Chromium mit PostgreSQL 17, WebKit/macOS und
   CPU-Sicherheit. Der erneute Live-Abruf von `/api/release` bestätigt
-  denselben Worker. Die angemeldete Abnahme wartet auf die Rückgabe des
-  Worlds-Anmeldefensters durch den Kontoinhaber.
+  denselben Worker. Die aktuelle angemeldete Abnahme ist oben dokumentiert.
 - Der gepinnte Wan-Test-Space läuft auf beantragtem und aktivem zero-a10g,
   Modell geladen, preparationOnly=true, generationAvailable=false.
   Die allgemeine Moderationsfreigabe und tatsächliche persönliche
@@ -118,8 +126,9 @@
   Doppelaufträge und die Produktionssperre. Erneut live geprüft: Der
   gepinnte Producer hat das Modell geladen und bleibt im Vorbereitungsmodus.
   Kein neuer App-Deploy und kein GPU-Auftrag für diese Bereinigung.
-- Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
-  Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
+- Nächste Schritte: Nach HF-Gerätefreigabe in der bestehenden Worlds-Sitzung
+  Raum, Archivwiedergabe und Archivpartie live abnehmen. Nur nach
+  bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
   Historische Nachweise
   und Freigabegrenzen stehen im
