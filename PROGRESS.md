@@ -25,8 +25,14 @@
   in WebKit und Chromium: ein geöffnetes Profilformular überlebt den Ablauf
   der Anmeldung mit HTTP 401 und führt über einen englischen Anmeldelink
   zurück in den regulären Worlds-Ablauf. Der Test prüft auch, dass die
-  Antwort keine Cookies verändert. Kein neues Worker-Deployment für den
-  Test. Die Live-Version und KI-Sperre wurden am 2. Dezember erneut bestätigt.
+  Antwort keine Cookies verändert. Test-Commit `a5da8fa` auf `main`,
+  [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/46950517615)
+  stand bei Abschluss des lokalen Laufs in der Warteschlange. Der vollständige
+  lokale WebKit-Integrations- und Browserlauf gegen Node und workerd endete
+  erfolgreich (56 PASS-Meldungen), einschließlich Archivpartien,
+  Wiederverbindung, Medienwiedergabe und Bewertungen mit Testdaten. Kein
+  neues Worker-Deployment. Die Live-Version und KI-Sperre wurden am
+  2. Dezember erneut bestätigt.
 - Vorherige Lobbykorrektur `e2aab3b` auf `main`, Worker
   `2c24f74d-ae18-47e9-8c8a-93fded943b71`, Deployment
   `1b174183-b689-4df2-b832-fbdd302bd92f`.
@@ -75,8 +81,10 @@
   ist vollständig grün: Chromium mit PostgreSQL 17, WebKit/macOS und
   CPU-Sicherheit. Der erneute Live-Abruf von `/api/release` bestätigt
   denselben Worker. Die aktuelle angemeldete Abnahme ist oben dokumentiert.
-- Der gepinnte Wan-Test-Space läuft auf beantragtem und aktivem zero-a10g,
-  Modell geladen, preparationOnly=true, generationAvailable=false.
+- Der gepinnte Wan-Test-Space meldete am 2. Dezember zunächst APP_STARTING
+  und anschließend RUNNING mit beantragtem und aktivem `zero-a10g`.
+  `/healthz` bestätigte die geladene Modellrevision `b8fff7315c768468a5333511427288870b2e9635`,
+  `preparationOnly=true` und `generationAvailable=false`.
   Die allgemeine Moderationsfreigabe und tatsächliche persönliche
   ZeroGPU-Zuordnung bleiben offen. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
   ist offen und ohne Antwort. Null echte GPU-Aufträge. Die zwei eng
@@ -146,8 +154,9 @@
   Doppelaufträge und die Produktionssperre. Erneut live geprüft: Der
   gepinnte Producer hat das Modell geladen und bleibt im Vorbereitungsmodus.
   Kein neuer App-Deploy und kein GPU-Auftrag für diese Bereinigung.
-- Nächste Schritte: Nach HF-Gerätefreigabe in der bestehenden Worlds-Sitzung
-  Raum, Archivwiedergabe und Archivpartie live abnehmen. Nur nach
+- Nächste Schritte: Nach Rückgabe der Browsersteuerung die Worlds-Sitzung
+  prüfen und den abgelaufenen HF-Gerätecode neu anfordern. Nach
+  Gerätefreigabe Raum, Archivwiedergabe und Archivpartie live abnehmen. Nur nach
   bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
   Historische Nachweise
