@@ -16,7 +16,13 @@
   stimmt bytegenau mit dem Build überein. `/api/hf?quota=0` verweigert
   anonyme Zugriffe mit HTTP 401 und bleibt ungecacht. Keine
   Datenbankmigration. [GitHub-Testlauf für e2aab3b](https://github.com/manuelk2607/Slop_Urself/actions/runs/46774531679)
-  war bei der Live-Verifikation noch aktiv.
+  vollständig grün: Chromium mit PostgreSQL 17, WebKit/macOS und CPU-Sicherheit.
+  Ein separater lokaler WebKit-Lauf lief im Spielvarianten-Test in dessen
+  15-Sekunden-Timeout. Die Partie wertete beim anschließenden Screenshot
+  korrekt. Der Test bestätigt jetzt die Erstellervorschau über die UI und
+  prüft Punkte, Ratespiel und Wiederverbindung unabhängig von Autoplay.
+  Der korrigierte Test bestand in WebKit und Chromium gegen Node und workerd.
+  Keine Änderung am ausgelieferten Spielcode.
 - Live: Primärer Anmeldelink führte zum produktiven Worlds Hub mit sicherem
   Slop-Callback. Kontoseite in DE/EN erreichbar. Startseite, robots.txt und
   Sitemap lieferten 200, die privaten APIs lehnten anonyme Zugriffe ab.

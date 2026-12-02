@@ -6,7 +6,9 @@ import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const contexts = await Promise.all([0, 1, 2].map(index => browser.newContext({ viewport: index === 1 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
+const contexts = await Promise.all([0, 1, 2].map(index => browser.newContext({
+    reducedMotion: 'reduce', viewport: index === 1 ? { width: 375, height: 812 } : { width: 1280, height: 900 },
+})));
 const pages = await Promise.all(contexts.map(context => context.newPage()));
 const [host, guest, third] = pages, errors: string[] = [];
 for (const page of pages) {
@@ -21,6 +23,9 @@ const createVideo = async (page: Page, prompt: string) => {
     assert.ok((await page.locator('#secretTask').innerText()).length > 10);
     await page.locator('#promptInput').fill(prompt); await page.locator('#uploadButton').click();
     await Promise.all(pages.map(p => visible(p, 'screenVoting')));
+    // This suite tests voting variants. Confirm the preview without waiting
+    // for native playback or the 45-second preview deadline.
+    await page.locator('#finishPreviewButton').click();
 };
 const rate = async (page: Page, task: number, fun: number, guess = '') => {
     await page.locator('#guessInput').fill(guess);
