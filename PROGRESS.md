@@ -7,9 +7,22 @@
   eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
   sind aktiv. Der alte Testschlüssel kann die Produktionssperre nicht öffnen.
   Die Startseite und die Statistiken warten beim Einstieg nicht auf HF.
-- Aktuell seit 2. Dezember: Lobbykorrektur `e2aab3b` auf `main`.
-  Cloudflare-Worker `2c24f74d-ae18-47e9-8c8a-93fded943b71` läuft zu
-  100 Prozent im Deployment `1b174183-b689-4df2-b832-fbdd302bd92f`.
+- Aktuell seit 2. Dezember: `03f4e80` auf `main` zeigt beim Profilstart
+  ohne aktuelle Worlds-Sitzung einen direkten Anmeldelink. Fremde Origins
+  und ungültige CSRF-Werte bleiben gesperrt. Build, 291 Anwendungstests
+  (ein optionaler Skip), workerd und Deployment-Trockenlauf bestanden.
+  Cloudflare-Worker `2ea1ef98-72db-4627-bbce-42b72bb416b0` läuft zu
+  100 Prozent im Deployment `5490c0a3-d5cf-4a24-af1b-ae3dff01688e`.
+  17 Live-Prüfabfragen sowie der Anmeldehinweis in DE und EN (401, no-store,
+  keine Cookie-Änderung) und Fremd-Origin-Abwehr (403) bestätigt. Die
+  aktuelle Abnahme mit angemeldeter Sitzung ist unten dokumentiert.
+  Produktionsschema vor dem Deployment lesend verifiziert. KI-Sperre aktiv,
+  kein GPU-Auftrag. Unmittelbare Rücknahmeversion `2c24f74d-ae18-47e9-8c8a-93fded943b71`.
+  [GitHub-Testlauf für 03f4e80](https://github.com/manuelk2607/Slop_Urself/actions/runs/46889582705)
+  war beim Live-Test noch nicht abgeschlossen.
+- Vorherige Lobbykorrektur `e2aab3b` auf `main`, Worker
+  `2c24f74d-ae18-47e9-8c8a-93fded943b71`, Deployment
+  `1b174183-b689-4df2-b832-fbdd302bd92f`.
   Rücknahmeversion `a8266c4b-3734-4148-a142-7c1f67be3a25` (`df4c5e9`,
   ebenfalls mit aktiver KI-Sperre). Management-API, `/api/release` und
   17 Live-Prüfabfragen bestätigen die Version. Das ausgelieferte Skript
