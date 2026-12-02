@@ -99,9 +99,9 @@ jobs:
           if-no-files-found: ignore
   webkit-macos:
     # Native media interception/playback differs in Linux WebKit/GStreamer.
-    # Use the platform recommended by Playwright for Safari-like video tests.
-    # Standard macOS runners are free for this public repository; no larger runner.
-    runs-on: macos-15
+    # Keep macOS media coverage on a free standard runner. The arm64 queue
+    # cancelled two consecutive runs before test execution.
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7

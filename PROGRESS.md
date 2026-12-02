@@ -27,7 +27,12 @@
   zurück in den regulären Worlds-Ablauf. Der Test prüft auch, dass die
   Antwort keine Cookies verändert. Test-Commit `a5da8fa` auf `main`,
   [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/46950517615)
-  stand bei Abschluss des lokalen Laufs in der Warteschlange. Der vollständige
+  bestand für Chromium mit PostgreSQL und CPU-Sicherheit. Der macOS-Job
+  wurde erneut wegen fehlender ARM-Runner-Kapazität ohne ausgeführten
+  Schritt abgebrochen. Der Workflow verwendet nun `macos-15-intel`, einen
+  [kostenlosen Standard-Runner](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+  für öffentliche Repositories. WebKit, native Medienwiedergabe und die
+  vollständige Testsuite bleiben Bestandteil desselben Jobs. Der vollständige
   lokale WebKit-Integrations- und Browserlauf gegen Node und workerd endete
   erfolgreich (56 PASS-Meldungen), einschließlich Archivpartien,
   Wiederverbindung, Medienwiedergabe und Bewertungen mit Testdaten. Kein
