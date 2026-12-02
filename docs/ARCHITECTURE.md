@@ -186,5 +186,6 @@ und prüft erneute Versuche nach einem temporären Fehler.
 17; temporäre Tabellen prüfen Migration sowie Fristen während eines langsamen
 SQL-Statements. GitHub Actions verwendet getrennte Chromium-/WebKit-Jobs auf
 Node 24, `fail-fast: false`, je 25 Minuten und eigene Fehlerartefakte.
-`tools/hf-live-check.mts` ist ein ausdrücklich aktivierbarer manueller Nachweis,
-nicht Teil der CI und ohne automatische GPU-Wiederholungen.
+Die [begrenzte Live-Prüfung](HUGGINGFACE.md#begrenzter-live-nachweis-mit-zwei-konten)
+erfordert zwei persönliche HF-Konten, feste Eingaben und eine dauerhafte
+Auftragsreservierung. Die CI prüft diesen Pfad mit simulierten Anbietern.

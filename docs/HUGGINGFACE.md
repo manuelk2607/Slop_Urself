@@ -15,56 +15,38 @@ sowie lokale Chromium-/WebKit-Tests sind erfolgreich.
 Ein persönlicher Live-Videoauftrag und
 dessen tatsächliche Kontingentabbuchung sind weiterhin separat zu prüfen.
 
-## Einmaliger persönlicher Live-Nachweis
+## Begrenzter Live-Nachweis mit zwei Konten
 
-Das vorbereitete Werkzeug ist **nicht** Teil der CI und wurde für diesen
-Implementierungsauftrag nicht mit einem echten GPU-Auftrag ausgeführt.
-Nach gesonderter Entscheidung kann es bewusst gestartet werden:
+Die produktive Generierung ist gesperrt. Die getrennte Live-Prüfung verwendet
+zwei Worlds-Testsitzungen mit je einem eigenen HF-Konto. Die ausdrückliche
+Freigabe umfasst zwei festgelegte synthetische Bild-Prompt-Paare und höchstens
+120 ZeroGPU-Sekunden je Konto im Gratisbudget. Der Server bindet jeden Auftrag
+an die genehmigte Eingabe, die persönliche Identität und den gepinnten
+Wan-Producer. Bei unklarem Auftragsstatus wird der bestehende Auftrag geprüft.
+Die dauerhafte Auftragsreservierung sperrt weitere Einreichungen desselben
+Testkontos.
 
-Voraussetzung sind `npm ci`, ein mit `npx playwright install chromium`
-installierter Browser und eine lokale grafische Sitzung. Den Befehl aus dem
-Repository-Verzeichnis ausführen; das Werkzeug liest keine lokalen HF-Tokens.
+Vor und nach **jedem** Auftrag wird das Restkontingent beider Konten erfasst.
+Für den Verbrauchsnachweis muss das ausführende Konto einen Rückgang zeigen,
+während das andere Konto unverändert bleibt. Kontingent-Reset und Nutzung
+außerhalb des Tests können die Messung unbrauchbar machen. HF liefert hier
+aggregierte Kontingentwerte. Eine Einzelauftragsquittung ist bisher unbelegt.
+Zum Spielnachweis gehören außerdem MP4-Wiedergabe, Byte-Range HTTP 206,
+gegenseitige Bewertung und gespeicherte Statistiken.
 
-```sh
-node --import tsx tools/hf-live-check.mts --execute-one-free-video --hf-user=DEIN-HF-NAME
-```
-
-Es verwendet ausschließlich `https://slopurself.maki26.workers.dev`, prüft echte
-KI und fünf Sekunden Dauer, erstellt ein isoliertes passwortgeschütztes Testprofil
-und öffnet ein sichtbares Chromium-Fenster. Dort im Spiel das eigene HF-Konto
-per Gerätecode freigeben. Zugangsdaten ausschließlich auf Hugging Face eingeben.
-Das erwartete Konto und dessen tatsächlich gemeldetes Kontingent werden geprüft.
-Ein quadratisches synthetisches Bild und ein Economy-Prompt ergeben genau einen
-Auftrag. Ein unklarer Status löst keine weitere Einreichung aus.
-
-Vor Browser-/Netzwerkzugriff prüft das Werkzeug `.local/hf-live-evidence.json`
-und sperrt parallele Ausführungen über eine exklusive Lock-Datei. Noch **vor**
-dem Einreichen setzt es dauerhaft `submittedAt`. Danach ist jeder weitere
-automatische Versuch gesperrt, auch nach Fehler oder Prozessabbruch. Diese
-Sperre nicht löschen, um einen unklaren Auftrag blind erneut zu starten.
-Ein verwaister Lock erfordert ebenfalls manuelle Prüfung.
-
-Als vollständiger Erfolg zählen archivierte MP4-Wiedergabe, Byte-Range HTTP 206,
-gespeicherte Statistik sowie dasselbe HF-Konto vor/nach dem Auftrag mit real
-gesunkenem Kontingent. Fehlender Verbrauchsnachweis ist kein Erfolg. Die ignorierte
-Evidenz enthält nur IDs, Prüfstatus und Quotenwerte, keine Tokens, Cookies oder
-Passwörter. Nur die eigene Test-HF-Verbindung wird getrennt; Testprofil, Partie
-und Video bleiben für die Nachprüfung bestehen. Nicht mit Produktions-Secrets
-oder fremden Browserprofilen starten.
-
-Der GitHub-Actions-Lauf zu `d166133` ist ein separater externer Nachweis und wird
-nicht aus erfolgreichen lokalen Tests abgeleitet. Netzwerkfehler werden anhand
-der aktuellen Antwort eingeordnet: Ein verweigerter CONNECT-Tunnel scheitert
-vor der API; erst bei erreichbarem GitHub sind API-Authentifizierung und Rechte
-zu prüfen. Die frühere ausgefallene Cloud-Umgebung ist kein Befund für diesen Mac.
+Die bestätigte persönliche Anmeldung und der offene Nachweis der
+ZeroGPU-Zuordnung sind im
+[Prüfprotokoll](audits/2026-11-03-live-validation.json) dokumentiert.
+Der nächste Freigabeschritt und der aktuelle Produktionsstand stehen in
+[PROGRESS.md](../PROGRESS.md).
 
 ## Für Mitspieler
 
 1. Ein kostenloses [Hugging-Face-Konto](https://huggingface.co/join) erstellen
    und die E-Mail-Adresse bestätigen. Ein eigenes Space, PRO-Abo oder
    manuell angelegter API-Schlüssel ist nicht notwendig.
-2. Mit dem bisherigen Benutzernamen im Spiel anmelden. Unter **KI-Konto**
-   auf **Hugging Face verbinden** klicken.
+2. Über **Mit Worlds anmelden** ins Spiel gehen. Unter **KI-Konto** auf
+   **Hugging Face verbinden** klicken.
 3. Den angezeigten achtstelligen Code kopieren und **Bei Hugging Face
    bestätigen** öffnen. Auf HF den Code eingeben und fortfahren.
 4. Bei Hugging Face anmelden, die angezeigten Berechtigungen prüfen und
@@ -107,12 +89,11 @@ demselben gepinnten Zugang weiter abgefragt, solange dieser gültig ist.
   HF-Konten. Teilen sich mehrere Spieler ein HF-Konto, wird dessen Budget
   unter ihnen aufgeteilt, nicht mehrfach gezählt. Das gilt auch, wenn eine
   persönliche Verbindung dasselbe Konto wie der Server verwendet.
-- Beispiel mit vollen unabhängigen Konten: Zwei Spieler können bei einer
-  Planung von 79 Sekunden pro Video jeweils drei Videos erstellen, also
-  drei gemeinsame Runden mit insgesamt sechs Videos. Ein einzelner gemeinsamer
-  300-Sekunden-Topf erlaubt unter denselben Annahmen nur eine volle Runde.
-  Qualität, tatsächliche GPU-Nutzung, verfügbare Aufrufe und laufende
-  Reservierungen können die Zahl reduzieren. Keine Verfügbarkeitsgarantie.
+- Die produktive Konfiguration erlaubt derzeit null KI-Runden. Die
+  Zwei-Konten-Prüfung begrenzt jeden der zwei genehmigten Aufträge auf
+  120 GPU-Sekunden. Ein späteres Rundenlimit hängt von den geprüften
+  Modellparametern, Restkontingenten, verfügbaren Aufrufen und laufenden
+  Reservierungen ab.
 - Fehlversuche können Kontingent kosten. Bekannte Aufträge werden wieder
   abgefragt, nicht auf Verdacht neu gestartet. Laufende Aufträge behalten
   ihren ursprünglich autorisierten Zugang bis zum Abschluss oder dessen

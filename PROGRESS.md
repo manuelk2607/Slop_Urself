@@ -107,6 +107,14 @@
   Fachliche Qualifikation für Spielermedien, Producer-Betrieb und
   Kontingentzuordnung beider Konten im aktuellen Ablauf bleiben separat
   nachzuweisen. Kein neuer GPU-Auftrag.
+- Der veraltete GPU-Einzeltest mit direkter Namensanmeldung und seiner
+  lokalen Sperrdatei wurde aus dem Repository entfernt. Die HF-Anleitung
+  beschreibt den aktiven Worlds-Login und die vorbereitete Prüfung mit zwei
+  festen Eingaben. Zehn gezielte Tests und der workerd-Lauf mit simulierten
+  Anbietern bestätigen den fortbestehenden dauerhaften Schutz gegen
+  Doppelaufträge und die Produktionssperre. Erneut live geprüft: Der
+  gepinnte Producer hat das Modell geladen und bleibt im Vorbereitungsmodus.
+  Kein neuer App-Deploy und kein GPU-Auftrag für diese Bereinigung.
 - Nächste Schritte: mit bestehender Worlds-Testsitzung Profil, Lobby und
   Archiv abnehmen. Nur nach bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
