@@ -22,19 +22,28 @@ try {
     await db.query("INSERT INTO user_profiles (id,name,username_key,password_hash) VALUES ('legacy-id','Pilot','pilot','fixture')");
     await db.query("INSERT INTO worlds_identity_links (issuer,subject,local_user_id) VALUES ($1,'worlds-subject','legacy-id')", [bindings.WORLDS_ISSUER]);
     const config = worldsConfig(bindings, async (sql, values) => (await db.query<Record<string, unknown>>(sql, values)).rows)!;
-    const raw = token(), key = await hash(raw);
-    await config.store.putSession(key, {issuer: bindings.WORLDS_ISSUER, sub: 'worlds-subject', csrf: token(), expires: Date.now() + 600_000});
+    const raw = token(), key = await hash(raw), csrf = token();
+    await config.store.putSession(key, {issuer: bindings.WORLDS_ISSUER, sub: 'worlds-subject', csrf, expires: Date.now() + 600_000});
     runtime = await cloudflareRuntime({ bindings, outboundService: async request => {
         assert.ok([host, 'api.neon.tech'].includes(new URL(request.url).hostname), 'The test must not call Hugging Face');
         assert.ok(request.headers.get('neon-connection-string')?.includes('@' + host + '/test'));
         const {query, params} = await request.json() as {query: string; params: unknown[]};
         const result = await db.query<Record<string, unknown>>(query, params);
-        return Response.json({fields: result.fields, rows: result.rows.map(row => result.fields.map(({name}) => {
+        return Response.json({fields: result.fields, rows: result.rows.map(row => result.fields.map(({name, dataTypeID}) => {
             const value = row[name];
-            return value === null ? null : typeof value === 'boolean' ? (value ? 't' : 'f') : String(value);
+            if (value === null) return null;
+            if ([114, 3802].includes(dataTypeID)) return JSON.stringify(value);
+            return typeof value === 'boolean' ? (value ? 't' : 'f') : String(value);
         })), rowCount: result.rows.length, command: 'SELECT'});
     } });
     const headers = {origin, cookie: SESSION_COOKIE + '=' + raw};
+    const play = () => runtime!.dispatchFetch(origin + '/auth/worlds/play?ui_locales=de', {
+        method: 'POST', headers: {...headers, 'content-type': 'application/x-www-form-urlencoded'},
+        body: new URLSearchParams({csrf}).toString(), redirect: 'manual'
+    });
+    const started = await play();
+    assert.equal(started.status, 303);
+    assert.equal(started.headers.get('location'), '/');
     const session = await runtime.dispatchFetch(origin + '/api/session', {headers});
     assert.equal(session.status, 200);
     const { account } = await session.json() as { account: { id: string; identityVerified: boolean } };
@@ -75,7 +84,11 @@ try {
     assert.equal(loggedOut.status, 200);
     assert.equal(await config.store.getSession(key), null);
     await expectCommand('authExpired');
-    console.log('PASS: workerd maps the existing profile, requires personal HF, and rejects an open socket after Worlds logout.');
+    const expired = await play();
+    assert.equal(expired.status, 401);
+    assert.equal(expired.headers.get('set-cookie'), null);
+    assert.match(await expired.text(), /Deine Sitzung in Slop Urself ist abgelaufen.*href="\/auth\/start\?ui_locales=de"/s);
+    console.log('PASS: workerd opens the linked profile, requires personal HF, and prompts for reauthentication after Worlds logout.');
 } finally {
     await runtime?.dispose();
     await db.close();

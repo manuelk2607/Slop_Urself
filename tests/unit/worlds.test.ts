@@ -551,10 +551,20 @@ test('Slop Worlds linking checks both proofs and atomically keeps the local prof
         assert.equal(await accountIsCurrent(account, auth), true);
         await assert.rejects(() => requestAccount(sessionRequest(second.cookie + '; ' + openCookie), auth),
             'A pending legacy login has no access and does not switch accounts silently');
-        const switchAccount = (originHeader = origin) => worldsResponse(new Request(origin + '/auth/worlds/play', {method: 'POST',
-            headers: {origin: originHeader, cookie: second.cookie + '; ' + openCookie}, body: new URLSearchParams({csrf: second.csrf})
-        }), config, local, profiles, query);
-        assert.equal((await switchAccount('https://elsewhere.test')).status, 403);
+        const switchAccount = ({requestOrigin = origin, cookie = second.cookie + '; ' + openCookie, csrf = second.csrf, locale = 'de'} = {}) =>
+            worldsResponse(new Request(origin + '/auth/worlds/play?ui_locales=' + locale, {method: 'POST',
+                headers: {origin: requestOrigin, cookie}, body: new URLSearchParams({csrf})
+            }), config, local, profiles, query);
+        assert.equal((await switchAccount({requestOrigin: 'https://elsewhere.test'})).status, 403);
+        assert.equal((await switchAccount({csrf: 'wrong'})).status, 403);
+        const expired = await central(Date.now());
+        await query('UPDATE worlds_auth_sessions SET expires=0 WHERE id=$1', [expired.key]);
+        const expiredPlay = await switchAccount({cookie: expired.cookie + '; ' + openCookie, locale: 'en', csrf: expired.csrf});
+        assert.equal(expiredPlay.status, 401);
+        assert.equal(expiredPlay.headers.get('set-cookie'), null, 'An expired Worlds session must not clear a valid local cookie.');
+        const retryPage = await expiredPlay.text();
+        assert.match(retryPage, /Your Slop Urself session has expired/);
+        assert.match(retryPage, /href="\/auth\/start\?ui_locales=en"/);
         assert.match((await switchAccount()).headers.get('set-cookie')!, /slop_auth=;/);
         await assert.rejects(() => requestAccount(new Request('https://other-game.test/api/session', {headers: {cookie: second.cookie}}), auth));
         for (const method of ['GET', 'POST']) {
