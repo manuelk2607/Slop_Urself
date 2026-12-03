@@ -22,6 +22,10 @@ dem Upload auch, dass eine lokale Anmeldung keine Sitzung ausstellt.
 Die [GitHub-Prüfung](https://github.com/manuelk2607/Slop_Urself/actions/runs/47010629658)
 für `4efc401` bestand mit Chromium, PostgreSQL 17, macOS WebKit und
 CPU-Sicherheitsprüfungen. Entwurf, kein Produktions-Upload.
+`241e101` enthält die Wan-Änderungen aus `main` (`1ff8333`). Der SSO-Diff
+blieb gleich. Die [GitHub-Prüfung](https://github.com/manuelk2607/Slop_Urself/actions/runs/47129543165)
+des zusammengeführten Stands bestand mit Chromium, PostgreSQL 17,
+macOS-WebKit und CPU-Sicherheitsprüfungen.
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
