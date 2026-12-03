@@ -20,7 +20,7 @@ const server=createServer(async(incoming,outgoing)=>{
   }
   const fixture=url.searchParams.get('fixture'),headers={...incoming.headers} as Record<string,string>;
   const playRequest=url.pathname==='/auth/worlds/play';
-  if(fixture||playRequest)headers.cookie=SESSION_COOKIE+'='+'A'.repeat(43)+(['profile','production-link'].includes(fixture??'')?'; slop_auth='+legacy:'');
+  if(fixture||playRequest)headers.cookie=SESSION_COOKIE+'='+'A'.repeat(43)+(fixture==='profile'?'; slop_auth='+legacy:'');
   const request=new Request(url,{method:incoming.method,headers});
   if(url.pathname==='/auth/start'){
    const ok=incoming.method==='GET'&&incoming.headers['sec-fetch-mode']==='navigate'&&incoming.headers['sec-fetch-dest']==='document';
@@ -71,10 +71,15 @@ try{
  await page.getByRole('button',{name:'Link this profile to Worlds',exact:true}).click();const postResult=await posted;
  assert.equal(postResult.status(),200);assert.deepEqual(await postResult.json(),{origin,site:'same-origin'});
  await page.goto(origin+'/auth/worlds?fixture=production-link&ui_locales=de');
- await page.getByRole('button',{name:'Dieses Profil mit Worlds verknüpfen',exact:true}).waitFor();
- assert.equal(await page.locator('form[action*="/auth/worlds/new"]').count(),0);
+ await page.getByText('Vorhandenes Slop-Profil übernehmen',{exact:true}).click();
+ await page.getByLabel('Bisheriger Slop-Benutzername').fill('Test profile');
+ await page.getByLabel('Bisheriges Slop-Passwort').fill(value);
  await page.getByRole('button',{name:'English',exact:true}).click();
  await page.getByRole('button',{name:'Link this profile to Worlds',exact:true}).waitFor();
+ assert.equal(await page.getByLabel('Previous Slop username').inputValue(),'Test profile');
+ assert.equal(await page.getByLabel('Previous Slop password').inputValue(),value);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.equal(await page.locator('form[action*="/auth/worlds/new"]').count(),1);
  await page.goto(origin+'/auth/worlds?fixture=new&ui_locales=de');
  const newName=page.getByLabel('Benutzername für dein Spielprofil');
  await newName.fill('New player');

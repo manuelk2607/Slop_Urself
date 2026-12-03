@@ -20,7 +20,7 @@ export async function initializeAccount(ui: AuthUI) {
     const submit = document.getElementById('authSubmit') as HTMLButtonElement;
     const existing = document.getElementById('existingNameButton') as HTMLButtonElement;
     const submitLabel = submit.innerText;
-    let existingLabel = existing.innerText;
+    const existingLabel = existing.innerText;
     const error = document.getElementById('authError')!;
     const bar = document.getElementById('accountBar')!;
     const identityNotice = document.getElementById('identityNotice')!;
@@ -72,7 +72,7 @@ export async function initializeAccount(ui: AuthUI) {
             form.removeAttribute('aria-busy');
         }
     }
-    form.addEventListener('submit', event => { event.preventDefault(); void enter(submit.hidden ? 'login' : 'create'); });
+    form.addEventListener('submit', event => { event.preventDefault(); void enter('create'); });
     existing.addEventListener('click', () => { void enter('login'); });
     refresh = async () => {
         if (!ready) return;
@@ -107,17 +107,8 @@ export async function initializeAccount(ui: AuthUI) {
             worldsEnabled=true;worldsLocale=locale;
             const hubLink=document.querySelector<HTMLAnchorElement>('#worldsHubLink');
             if(hubLink)hubLink.href=locale==='en'?'https://worlds-hub.maki26.workers.dev/en/':'https://worlds-hub.maki26.workers.dev/';
-            form.hidden=!config.worldsTransition;
-            submit.hidden=!!config.worldsTransition;
+            form.hidden=true;
             document.getElementById('authHint')!.textContent=messages[locale][config.worldsTransition?'centralTransition':'centralOnly'];
-            if (config.worldsTransition) {
-                const legacy = document.getElementById('legacyAuthDisclosure')!;
-                legacy.append(form);
-                legacy.hidden = false;
-                document.getElementById('legacyAuthSummary')!.textContent = messages[locale].legacyAuthSummary;
-                document.getElementById('authPasswordHint')!.textContent = messages[locale].legacyPasswordHint;
-                existing.textContent = existingLabel = messages[locale].legacyAuthButton;
-            }
             const link=document.querySelector<HTMLAnchorElement>('#worldsSignIn a')!;link.href='/auth/start?ui_locales='+locale;link.textContent=messages[locale].signIn;
             const rememberInvitation = () => {
                 try { rememberWorldsInvitation(sessionStorage, location.search); } catch { /* The tab may block storage. */ }

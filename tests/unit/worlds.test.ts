@@ -138,10 +138,11 @@ test('new Worlds profiles require the verified browser and never reuse or replac
         assert.equal(disabled.status,409);
         assert.deepEqual(await disabled.json(),{code:'worlds_required',error:'Sign in through Worlds Hub to create a new game profile.'});
         const missing=await legacy('login','LocalOnly');
-        assert.equal(missing.status,404);
-        assert.match((await missing.json()).error,/Create a new profile through Worlds Hub/);
+        assert.equal(missing.status,409);
+        assert.match((await missing.json()).error,/Sign in through Worlds Hub/);
+        assert.equal(missing.headers.get('set-cookie'),null);
         assert.equal((await legacy('login','Fresh')).status,409);
-        assert.equal((await legacy('login','Existing')).status,200);
+        assert.equal((await legacy('login','Existing')).status,409);
     } finally { await db.close(); }
 });
 
@@ -173,6 +174,12 @@ test('production Worlds sign-in requires the exact live database and client and 
     const data = await config.json() as { worldsTransition: boolean; hfRequired: boolean };
     assert.equal(data.worldsTransition, true);
     assert.equal(data.hfRequired, true);
+    const localSignIn = await worker.fetch(new Request(origin + '/api/session?ui_locales=en', {
+        method:'POST', headers:{origin}, body:JSON.stringify({mode:'login',username:'Fixture'}),
+    }), production as unknown as Env);
+    assert.equal(localSignIn.status,409);
+    assert.equal(localSignIn.headers.get('set-cookie'),null);
+    assert.equal((await localSignIn.json() as {code:string}).code,'worlds_required');
 });
 
 test('production legacy password link requires both accounts and queues only the verified migration', async t => {
@@ -182,6 +189,7 @@ test('production legacy password link requires both accounts and queues only the
         const profiles = sqlProfiles(async (sql, values) => (await db.query<{id: string; name: string}>(sql, values)).rows);
         const owner = (await profiles.create('Existing', await hashPassword(password)))!;
         const open = (await profiles.create('NoPassword'))!;
+        const administrator = (await profiles.create('Administrator', await hashPassword(password)))!;
         for (const statement of WORLDS_SCHEMA) await query(statement);
         await query(WORLDS_LEGACY_PASSWORD_AUDIT_SCHEMA);
         const signing = await generateKeyPair('EdDSA', {extractable: true});
@@ -197,12 +205,27 @@ test('production legacy password link requires both accounts and queues only the
         assert.equal(disabled.reauthEnabled, false);
         assert.equal(worldsConfig({...runtime, WORLDS_HUB_SESSION_EVENT_JWK: undefined}, query)?.reauthEnabled, false);
         const {origin, issuer} = config;
-        const local = {AUTH_COOKIE_SECRET: 'separate-test-signing-secret-at-least-32-characters', worlds: worldsAccounts(config, query)};
-        const legacySignIn = (username: string) => sessionResponse(new Request(origin + '/api/session', {
+        const local = {AUTH_COOKIE_SECRET: 'separate-test-signing-secret-at-least-32-characters', ADMIN_ACCOUNT_ID:administrator.id, worlds: worldsAccounts(config, query)};
+        const legacySignIn = (username: string, settings = local) => sessionResponse(new Request(origin + '/api/session', {
             method: 'POST', headers: {origin}, body: JSON.stringify({mode: 'login', username, password}),
-        }), local, profiles);
-        const ownerCookie = (await legacySignIn(owner.name)).headers.get('set-cookie')!.split(';')[0];
-        const openCookie = (await legacySignIn(open.name)).headers.get('set-cookie')!.split(';')[0];
+        }), settings, profiles);
+        const old = await legacySignIn(owner.name, {...local, worlds:undefined});
+        const ownerCookie = old.headers.get('set-cookie')!.split(';')[0];
+        const oldSession = await old.json();
+        const preserved = await sessionResponse(new Request(origin + '/api/session', {
+            method: 'POST', headers: {origin,cookie:ownerCookie}, body: JSON.stringify({mode:'refresh'}),
+        }),local,profiles);
+        assert.equal(preserved.status,200);
+        assert.equal(preserved.headers.get('set-cookie'),null);
+        const retained = await preserved.json();
+        assert.equal(retained.account.expiresAt,oldSession.account.expiresAt);
+        assert.equal(retained.token,oldSession.token);
+        for (const username of [owner.name,open.name,'Missing']) {
+            const denied = await legacySignIn(username);
+            assert.equal(denied.status,409);
+            assert.equal(denied.headers.get('set-cookie'),null);
+            assert.equal((await denied.json()).code,'worlds_required');
+        }
         const raw = token(), csrf = token(), authenticatedAt = Date.now() - 1000, subject = 'verified-owner';
         const centralCookie = SESSION_COOKIE + '=' + raw;
         const centralSession = {issuer, sub: subject, csrf, expires: Date.now() + 60000, authenticatedAt};
@@ -211,30 +234,37 @@ test('production legacy password link requires both accounts and queues only the
         const route = (path: string, init: RequestInit, settings = config) => worldsResponse(
             new Request(origin + path, init), settings, local, profiles, query);
         const page = (cookie: string, settings = config) => route('/auth/worlds?ui_locales=en', {headers: {cookie}}, settings);
-        const post = (cookie: string, body = {csrf, password}, path = '/auth/worlds/link', site = origin, settings = config) =>
+        const credentials = {csrf,password,username:owner.name};
+        const post = (cookie: string, body: Record<string,string> = credentials, path = '/auth/worlds/link', site = origin, settings = config) =>
             route(path, {method: 'POST', headers: {origin: site, cookie}, body: new URLSearchParams(body)}, settings);
-        assert.match(await (await page(withOwner)).text(), /Link this profile to Worlds/);
+        const overview = await (await page(centralCookie)).text();
+        assert.match(overview, /Link this profile to Worlds/);
+        assert.match(overview, /Previous Slop username/);
+        assert.doesNotMatch(overview, /<strong>Existing<\/strong>|value="Existing"/);
+        assert.doesNotMatch(await (await page(ownerCookie)).text(), /name="password"/);
         assert.doesNotMatch(await (await page(withOwner, disabled)).text(), /name="password"/);
-        assert.doesNotMatch(await (await page(`${centralCookie}; ${openCookie}`)).text(), /name="password"/);
-        assert.equal((await post(withOwner, {csrf, password}, '/auth/worlds/link', origin, disabled)).status, 403);
-        assert.equal((await post(withOwner, {csrf, password}, '/auth/worlds/claim')).status, 403);
-        assert.equal((await post(withOwner, {csrf, password}, '/auth/worlds/link', 'https://elsewhere.test')).status, 403);
-        assert.equal((await post(centralCookie)).status, 403);
-        assert.equal((await post(withOwner, {csrf: token(), password})).status, 403);
-        assert.equal((await post(withOwner, {csrf, password: 'wrong password'})).status, 403);
+        assert.equal((await post(centralCookie, credentials, '/auth/worlds/link', origin, disabled)).status, 403);
+        assert.equal((await post(centralCookie, credentials, '/auth/worlds/claim')).status, 403);
+        assert.equal((await post(centralCookie, credentials, '/auth/worlds/link', 'https://elsewhere.test')).status, 403);
+        assert.equal((await post(ownerCookie)).status, 403);
+        assert.equal((await post(centralCookie, {csrf,password})).status, 403);
+        assert.equal((await post(centralCookie, {...credentials, username:open.name})).status, 403);
+        assert.equal((await post(centralCookie, {...credentials, username:administrator.name})).status, 403);
+        assert.equal((await post(centralCookie, {...credentials, csrf:token()})).status, 403);
+        assert.equal((await post(centralCookie, {...credentials, password:'wrong password'})).status, 403);
 
         const booking = crypto.randomUUID();
         await query(`INSERT INTO worlds_migration_approvals
             (id,issuer,subject,local_user_id,source_auth_version,approved_by,approval_ref,expires_at)
             VALUES($1,$2,'reserved-identity',$3,'0','fixture','fixture',now()+interval '1 hour')`, [booking, issuer, owner.id]);
-        assert.equal((await post(withOwner)).status, 403);
+        assert.equal((await post(centralCookie)).status, 403);
         await query('DELETE FROM worlds_migration_approvals WHERE id=$1', [booking]);
         assert.deepEqual(await query('SELECT local_user_id FROM worlds_identity_links'), []);
-        const linked = await post(withOwner);
+        const linked = await post(centralCookie);
         assert.equal(linked.status, 303);
         assert.equal(linked.headers.get('location'), '/');
         assert.match(linked.headers.get('Set-Cookie') ?? '', /slop_auth=;/);
-        assert.equal((await post(withOwner)).status, 403);
+        assert.equal((await post(centralCookie)).status, 403);
         assert.equal((await legacySignIn(owner.name)).status, 409);
         assert.equal((await worldsAccounts(config, query)!.read(new Request(origin, {headers: {cookie: centralCookie}})))?.id, owner.id);
         assert.deepEqual(await query('SELECT local_user_id,legacy_password_verified FROM worlds_link_audit'), [

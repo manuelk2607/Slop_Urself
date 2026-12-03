@@ -57,8 +57,8 @@ try {
     assert.match(await transition.locator('#publicGenerationStatus').innerText(), /Neue KI-Videos.*gesperrt.*Archivpartien/);
     assert.equal(await transition.locator('#publicGenerationStatus').isVisible(), true);
     assert.equal(await central.locator('#publicGenerationStatus').isVisible(), false);
-    await transition.getByText('Vorhandenes Slop-Profil übernehmen', {exact: true}).click();
-    assert.equal(await transition.getByRole('button', {name: 'Bisheriges Profil bestätigen'}).isVisible(), true);
+    assert.match(await transition.locator('#authHint').innerText(), /Danach kannst du ein vorhandenes Slop-Profil übernehmen/);
+    assert.equal(await transition.getByRole('button', {name: 'Vorhandenen Benutzer anmelden'}).isVisible(), false);
     assert.equal(await transition.locator('#authSubmit').isVisible(), false);
     await transition.close();
     const hfUnavailable = await browser.newPage();

@@ -12,7 +12,7 @@ export interface AuthConfig {
     allowPendingAuth?: boolean;
     verifyHfIdentity?: (connection: string | undefined, accountId: string) => Promise<boolean>;
     worlds?: {
-        centralRegistration?: boolean;
+        centralAuthentication?: boolean;
         requiresCentral?(id:string):Promise<boolean>;
         legacyAllowed?(account:Account):Promise<boolean>;
         read(request: Request): Promise<Account | undefined>;
@@ -108,10 +108,10 @@ export async function sessionResponse(request: Request, config: AuthConfig, prof
         data = await boundedJson(request, 2000) as typeof data;
         if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
     } catch (error) { return respond({ error: error instanceof RangeError ? error.message : 'Ungültige Anfrage.' }, error instanceof RangeError ? 413 : 400); }
-    const centralRegistration = config.worlds?.centralRegistration === true;
+    const centralAuthentication = config.worlds?.centralAuthentication === true;
     const text = messages[requestLocale(request)];
-    if (data.mode === 'create' && centralRegistration) {
-        return respond({code:'worlds_required',error:text.centralRegistrationRequired},409);
+    if (centralAuthentication && (data.mode === 'login' || data.mode === 'create')) {
+        return respond({code:'worlds_required',error:data.mode === 'create' ? text.centralRegistrationRequired : text.centralLoginRequired},409);
     }
     let profile;
     let identityProof: Account['identityProof'] = 'pending';
@@ -121,8 +121,8 @@ export async function sessionResponse(request: Request, config: AuthConfig, prof
         if (!profile) return respond({ error: 'Bitte gib deinen Benutzernamen erneut ein.' }, 401);
         if (profile.worldsSessionKey)
             return respond({ account: publicAccount(profile), source: 'worlds', identityVerified: true });
-        // Preserve a pre-migration legacy session, but never extend its original lifetime.
-        if (await config.worlds?.requiresCentral?.(profile.id))
+        // Existing local sessions can finish their original lifetime without issuing another token.
+        if (centralAuthentication || await config.worlds?.requiresCentral?.(profile.id))
             return respond({ account: { ...publicAccount(profile), identityProof: profile.identityProof }, token: legacyToken(request), identityVerified: profile.identityProof === 'owner' });
         identityProof = profile.identityProof;
         if (identityProof !== 'owner' && await config.verifyHfIdentity?.(profile.hfConnectionId, profile.id)) identityProof = 'owner';
@@ -135,7 +135,6 @@ export async function sessionResponse(request: Request, config: AuthConfig, prof
         catch { return respond({ error: `${data.mode === 'create' ? 'Die Registrierung' : 'Die Anmeldung'} ist gerade nicht erreichbar. Bitte versuche es erneut.` }, 503); }
         if (!profile) return respond({ error: data.mode === 'create'
             ? 'Dieser Benutzername ist bereits vergeben. Melde dich mit dem vorhandenen Benutzer an oder verwende einen anderen Namen.'
-            : centralRegistration ? text.legacyProfileMissing
             : 'Dieser Benutzername existiert noch nicht. Erstelle ihn mit "Neuen Benutzer registrieren".' }, data.mode === 'create' ? 409 : 404);
         try { if(await config.worlds?.requiresCentral?.(profile.id))return respond({error:text.linkedProfileSignIn,code:'worlds_required'},409); }
         catch { return respond({error:'Die Profilanmeldung ist gerade nicht erreichbar.'},503); }
