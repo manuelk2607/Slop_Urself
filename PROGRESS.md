@@ -2,6 +2,22 @@
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
+### Rateversuche an die aktuelle Abstimmung gebunden – 3. Dezember 2026
+
+- Die Bonuswertung akzeptiert ausschließlich die Abstimmungs-ID des aktuellen
+  Videos, seine Nummer und die aktuelle Runde. Nach einem Clipwechsel verwirft
+  der Browser alte Rateeingaben und Auswahlfelder auch bei gleicher Videonummer.
+  Der Worker lehnt alte oder unvollständige Bestätigungen nach einer
+  Wiederverbindung ab. Nur die gültige Bestätigung verteilt Bonuspunkte.
+- 291 ausgeführte App-Tests bestanden (ein optionaler Skip). Beide Archivmodi
+  auf Node und die Spielvarianten auf workerd bestanden jeweils in Chromium
+  und WebKit. Zusätzlich workerd-Integration, Produktions-Build und
+  Wrangler-Trockenlauf mit aktiver KI-Sperre bestanden.
+- Die produktiven Worlds-Tabellen, die vorhandenen Cloudflare-Secrets und
+  die Rücknahmeversion `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` sind geprüft.
+  Die Korrektur erfordert keine Datenbankmigration. Auslieferungsnachweis
+  und Produktivtest folgen.
+
 ### Produktive Abnahme und Wan-Vorprüfung – 3. Dezember 2026
 
 - Live auf Worker `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`: Worlds-Anmeldung

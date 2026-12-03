@@ -38,11 +38,11 @@ test('secret assignments and guesses are private, persist across snapshots and a
     assert.equal(roomSnapshot(r, 'a').reviewGuesses?.length, 2);
     assert.equal(roomSnapshot(r, 'b').reviewGuesses, undefined);
     assert.equal(roomSnapshot(r, 'b').reveal, undefined);
-    assert.equal(judgeGuesses(r, r.players[1], { videoNumber: 1, correctPlayerIds: ['b'] }), false);
-    assert.throws(() => judgeGuesses(r, r.players[0], { videoNumber: 1, correctPlayerIds: ['b', 'b'] }));
-    assert.equal(judgeGuesses(r, r.players[0], { videoNumber: 1, correctPlayerIds: ['b'] }), true);
+    assert.equal(judgeGuesses(r, r.players[1], { ...roomSnapshot(r), correctPlayerIds: ['b'] }), false);
+    assert.throws(() => judgeGuesses(r, r.players[0], { ...roomSnapshot(r), correctPlayerIds: ['b', 'b'] }));
+    assert.equal(judgeGuesses(r, r.players[0], { ...roomSnapshot(r), correctPlayerIds: ['b'] }), true);
     assert.equal(finishVoting(r), true); assert.equal(r.players[0].score, 7); assert.equal(r.players[1].score, 2);
-    assert.equal(judgeGuesses(r, r.players[0], { videoNumber: 1, correctPlayerIds: ['b'] }), false);
+    assert.equal(judgeGuesses(r, r.players[0], { ...roomSnapshot(r), correctPlayerIds: ['b'] }), false);
     assert.equal(finishVoting(r), false);
     assert.equal(roomSnapshot(r, 'c').reveal?.prompt, 'private prompt');
     const input = roundInput(r);
@@ -61,7 +61,7 @@ test('skipped guesses do not stall voting; leaving during review cannot duplicat
     recordVote(review, review.players[2], { taskPoints: 3, funPoints: 3, guess: '' });
     finishVoting(review); removePlayer(review, 'b');
     assert.equal(finishVoting(review), false, 'Accepted guesses remain reviewable after their author leaves.');
-    judgeGuesses(review, review.players[0], { videoNumber: 1, correctPlayerIds: [] });
+    judgeGuesses(review, review.players[0], { ...roomSnapshot(review), correctPlayerIds: [] });
     assert.equal(finishVoting(review), true); assert.equal(review.players[0].score, 6);
     const leavingCreator = room(); leavingCreator.state = 'GUESS_REVIEW';
     assert.equal(removePlayer(leavingCreator, 'a'), 1, 'Only the next cycle is still unconsumed.');

@@ -74,7 +74,8 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
     }
     element('taskRating').addEventListener('input', rating); element('funRating').addEventListener('input', rating);
     element('confirmGuesses').addEventListener('click', () => {
-        emit('judgeGuesses', { videoNumber: snapshot?.videoNumber,
+        if (!snapshot?.ballotId || snapshot.gameState !== 'GUESS_REVIEW') return;
+        emit('judgeGuesses', { ballotId: snapshot.ballotId, videoNumber: snapshot.videoNumber, currentRound: snapshot.currentRound,
             correctPlayerIds: [...document.querySelectorAll<HTMLInputElement>('#guessReviewList input:checked')].map(input => input.value) });
     });
     function reveal(id: string, data: VariantSnapshot['reveal']) {
@@ -94,7 +95,7 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
         const newRoom = settingsRoom !== roomId();
         if (newRoom || !host || data.gameState !== 'LOBBY' || JSON.stringify(gameOptions(data.options)) === JSON.stringify(pendingOptions)) pendingOptions = undefined;
         const options = pendingOptions || gameOptions(data.options);
-        const key = `${roomId()}:${data.videoNumber}`;
+        const key = `${roomId()}:${data.ballotId ?? data.videoNumber}`;
         if (turn !== key) {
             turn = key; element<HTMLInputElement>('guessInput').value = '';
             element<HTMLInputElement>('taskRating').value = '3'; element<HTMLInputElement>('funRating').value = '3'; rating(); reviewKey = '';

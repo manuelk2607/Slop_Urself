@@ -310,12 +310,19 @@ test('Worker restores private tasks, chunked common images and creator-only gues
     await send(2, 'submitVote', { taskPoints: 2, funPoints: 4, guess: 'run' });
     assert.equal((f.data.get('room') as Room).state, 'GUESS_REVIEW');
     worker = await f.recreate();
-    await send(1, 'judgeGuesses', { videoNumber: 1, correctPlayerIds: ['b'] });
+    const { ballotId, currentRound, videoNumber } = roomSnapshot(f.data.get('room') as Room);
+    const reviewPayload = { ballotId, currentRound, videoNumber, correctPlayerIds: ['b'] };
+    await send(1, 'judgeGuesses', reviewPayload);
     assert.equal((f.data.get('room') as Room).state, 'GUESS_REVIEW');
-    await send(0, 'judgeGuesses', { videoNumber: 1, correctPlayerIds: ['b'] });
+    for (const payload of [{ ...reviewPayload, ballotId: crypto.randomUUID() }, { ...reviewPayload, currentRound: currentRound + 1 }]) {
+        await send(0, 'judgeGuesses', payload);
+        room = f.data.get('room') as Room;
+        assert.equal(room.state, 'GUESS_REVIEW'); assert.equal(room.players[1].score, 0);
+    }
+    await send(0, 'judgeGuesses', reviewPayload);
     room = f.data.get('room') as Room;
     assert.equal(room.state, 'GAME_OVER'); assert.equal(room.players[0].score, 7); assert.equal(room.players[1].score, 2);
-    await send(0, 'judgeGuesses', { videoNumber: 1, correctPlayerIds: ['b'] });
+    await send(0, 'judgeGuesses', reviewPayload);
     assert.equal((f.data.get('room') as Room).players[1].score, 2);
     const review = f.sockets[0].messages.filter(message => message.type === 'roomDataUpdate' && message.payload.gameState === 'GUESS_REVIEW').at(-1)!.payload;
     assert.equal(review.reviewPrompt, 'private prompt'); assert.equal(review.reviewGuesses.length, 2);

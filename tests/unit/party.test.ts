@@ -49,7 +49,7 @@ test('archive guessing rotates the judge and awards only confirmed guessing poin
     const r = room('archive-guess'); prepareArchive(r, clips); startRounds(r); playArchiveVideo(r);
     recordVote(r, r.players[1], { points: 5, guess: 'right' }); assert.equal(finishVoting(r), false);
     assert.ok(roomSnapshot(r, 'a').reviewPrompt); assert.equal(roomSnapshot(r, 'b').reviewPrompt, undefined);
-    assert.equal(judgeGuesses(r, r.players[0], { videoNumber: 1, correctPlayerIds: ['b'] }), true);
+    assert.equal(judgeGuesses(r, r.players[0], { ...roomSnapshot(r), correctPlayerIds: ['b'] }), true);
     finishVoting(r); assert.equal(r.players[0].score, 0); assert.equal(r.players[1].score, 2);
 });
 

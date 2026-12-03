@@ -327,7 +327,9 @@ export function recordVote(room: Room, player: Player, payload: Record<string, u
 }
 
 export function judgeGuesses(room: Room, player: Player, payload: Record<string, unknown>) {
-    if (room.state !== 'GUESS_REVIEW' || activeCreator(room)?.id !== player.id || Number(payload.videoNumber) !== (room.videoNumber || room.currentRound)) return false;
+    if (room.state !== 'GUESS_REVIEW' || activeCreator(room)?.id !== player.id) return false;
+    if (!room.ballotId || payload.ballotId !== room.ballotId || payload.videoNumber !== (room.videoNumber || room.currentRound)
+        || payload.currentRound !== room.currentRound) throw new Error('Diese Bestätigung gehört zu einem anderen Video. Bitte lade die Seite neu.');
     if (!Array.isArray(payload.correctPlayerIds) || payload.correctPlayerIds.some(id => typeof id !== 'string' || !room.guesses?.[id])
         || new Set(payload.correctPlayerIds).size !== payload.correctPlayerIds.length) throw new Error('Ungültige Bewertung der Rateversuche.');
     const correct = new Set(payload.correctPlayerIds);
