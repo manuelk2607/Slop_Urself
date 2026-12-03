@@ -40,7 +40,15 @@ Statistik- und Archivansicht. Die Übernahme eines weiteren Altprofils ist
 lokal und im ursprünglichen GitHub-Lauf geprüft. Produktiv wurde kein
 weiteres Profil übernommen. Persönliche HF-Pflicht und KI-Sperre blieben
 aktiv. Kein GPU-Auftrag. Die [CI nach der Zusammenführung](https://github.com/manuelk2607/Slop_Urself/actions/runs/47131826175)
-läuft mit bestandenem CPU-Sicherheitsjob.
+bestand für Chromium, macOS WebKit und CPU-Sicherheitsprüfungen.
+
+Das ungenutzte Produktions-Testskript für die abgelöste lokale Anmeldung
+wurde entfernt. Der Produktions-Build und die Worker-Typprüfung bestanden
+nach der Bereinigung. Der Worker blieb bei `010325c5-87b5-45dc-9ad7-bfde681c6f00`.
+`/api/release` und `/api/config` bestätigten die Version, die HF-Kontopflicht
+und die aktive KI-Sperre. Für die ausstehende Zwei-Spieler-Archivabnahme ist
+ein zweites Worlds-Spielprofil in einer gleichzeitig angemeldeten Sitzung
+erforderlich. Die Solo-Abnahme ist unten dokumentiert.
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
