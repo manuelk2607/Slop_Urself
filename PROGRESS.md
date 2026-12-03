@@ -25,12 +25,21 @@
   lokalen Tests simuliert. Code-Commits `da7f2a7` und `81f9baf` lokal auf
   `codex/audit-remediation`. Cloudflare-Release
   `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` unverändert, öffentliche Generierung gesperrt.
-- Nächster Schritt: Beide bekannten HF-Konten separat über **Sign in with
-  Hugging Face** im Hub-Space verbinden, **Check ZeroGPU context** wählen und
-  die gefilterten Ergebnisse vergleichen. Die aktuelle Space-Revision ist
-  für diesen CPU-Check veröffentlicht. Den Spiel-Pin und die begrenzte
-  Testkampagne erst nach Prüfung der persönlichen Zuordnung und Moderation
-  erneuern. Keine GPU-Aufträge in dieser Ausführung.
+- Der Betreiber meldet für beide Konten `approvedProfile=false`,
+  `schedulerContextRetained=true` und `proxySubjectMatches=false`. Dieser
+  Befund unterscheidet keine fehlende Space-OAuth-Sitzung von einem Profil
+  außerhalb des Testumfangs. Im Live-Browser wurde danach das genehmigte
+  Konto Manuel2607 über die Space-Anmeldung bestätigt (Schaltfläche
+  **Logout (Manuel2607)**). Der erneute Check zeigte `approvedProfile=true`,
+  `schedulerContextRetained=true`, `proxySubjectMatches=false` und
+  `proxyActorRelation=opaque-unrelated`. Der native HF-Browser beseitigt bei
+  diesem Konto die Verifikationslücke also nicht. 0 GPU-Aufträge.
+- Nächster Schritt: Nachweis für die Zuordnung zwischen opakem Scheduler-Token
+  und persönlichem Konto ermitteln. Die offizielle Quota-API dokumentiert
+  Kontostände, liefert aber keine solche Zuordnung für einzelne Aufträge.
+  HF #2966 ist offen und ohne Kommentare. Weitere identische Logins helfen
+  beim nachgewiesenen Zuordnungsproblem nicht. Spiel-Pin und begrenzte
+  Testkampagne erst nach geklärter Zuordnung und Moderation erneuern.
 
 ## Auftrag und Freigaben
 
