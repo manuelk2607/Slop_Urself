@@ -14,10 +14,23 @@
   zwischen `spaces==0.51.3` und dem Builder-Pin `0.52.1`. Paketversion und
   SHA-256-Hashes gezielt aktualisiert. Der neue SDK-Start läuft im ASGI-
   Lebenszyklus, und die Probe prüft zusätzlich den Scheduler-Kontext.
-- Nach bestätigter Veröffentlichung der Probe beide bekannten HF-Konten getrennt
-  im Hub-Space anmelden, **Check ZeroGPU context** wählen und die gefilterten
-  Ergebnisse vergleichen. Weitere Schritte erfordern weiterhin bestätigte
-  Zuordnung, Moderation und eine neue begrenzte Kampagne. Keine GPU-Aufträge.
+- Korrigierte Space-Revision `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`
+  läuft. Alle neun veröffentlichten Dateien geprüft, Gratis-Hardware `zero-a10g`,
+  Modellrevision `b8fff7315c768468a5333511427288870b2e9635`, Vorbereitungsmodus
+  und Browserprobe per Health bestätigt. Realer Check im eingebetteten Hub-Browser
+  ohne Space-OAuth lieferte Header vorhanden und unverändert in Gradio und
+  Scheduler, `approvedProfile=false`, `proxySubjectMatches=false`, 0 GPU-Aufrufe.
+- 32 Wan-Tests, 16 gezielte App-Tests, Build, zwei workerd-Integrationen und ein
+  isolierter ASGI-Starttest mit dem offiziellen SDK bestanden. Anbieter in
+  lokalen Tests simuliert. Code-Commits `da7f2a7` und `81f9baf` lokal auf
+  `codex/audit-remediation`. Cloudflare-Release
+  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` unverändert, öffentliche Generierung gesperrt.
+- Nächster Schritt: Beide bekannten HF-Konten separat über **Sign in with
+  Hugging Face** im Hub-Space verbinden, **Check ZeroGPU context** wählen und
+  die gefilterten Ergebnisse vergleichen. Die aktuelle Space-Revision ist
+  für diesen CPU-Check veröffentlicht. Den Spiel-Pin und die begrenzte
+  Testkampagne erst nach Prüfung der persönlichen Zuordnung und Moderation
+  erneuern. Keine GPU-Aufträge in dieser Ausführung.
 
 ## Auftrag und Freigaben
 
