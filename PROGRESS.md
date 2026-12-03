@@ -2,6 +2,26 @@
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
+### Best-of-Stimmen bei einem Spieleraustritt erhalten – 3. Dezember 2026
+
+- Beim Verlassen bleibt der laufende Best-of-Clip mit seiner Abstimmungs-ID,
+  den abgegebenen Stimmen und seinem Zeitlimit erhalten. Die verbleibenden
+  Spieler können zu Ende abstimmen. Der nächste vorgesehene Clip bleibt
+  eingeplant. Das gilt auch für bereits gespeicherte Räume. Klassische
+  Partien und das Ratespiel behalten ihre eigenen Regeln für den Wechsel.
+- 292 ausgeführte App-Tests bestanden (ein optionaler Skip). Chromium und
+  WebKit bestätigten im lokalen Zwei-Spieler-Test den laufenden Clip und
+  die Auswertung beider Stimmen nach dem Austritt des Hosts. workerd,
+  Produktions-Build und Wrangler-Trockenlauf bestanden.
+- `84dfa7d` liegt auf `main`. Worker `b12c2b38-487f-432a-96b0-77c8c3ec121b`
+  läuft zu 100 Prozent im Deployment `bfb5f5cd-26f9-428f-a017-4a03b6971d06`.
+  Das ausgelieferte Skript stimmt bytegenau mit dem Build überein. Alle 17
+  Produktionsprüfungen bestanden. GPU-Claim weiter mit HTTP 503 gesperrt.
+  Keine Datenmigration. Rücknahmeversion `b9afc2d5-2a05-46d3-b0e3-7e1e38787ce6`.
+- Die neueste [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/47130722524)
+  läuft für `84dfa7d`. Die Zwei-Spieler-Abnahme auf Produktion wartet
+  weiterhin auf einen zweiten Mitspieler.
+
 ### Rateversuche an die aktuelle Abstimmung gebunden – 3. Dezember 2026
 
 - Die Bonuswertung akzeptiert ausschließlich die Abstimmungs-ID des aktuellen
@@ -24,9 +44,10 @@
   Sitzung nicht gestartet.
 - Produktives Schema lesend über Neon geprüft. Die erforderlichen Worker-Secrets
   sind vorhanden. Keine Migration und kein GPU-Auftrag. Rücknahmeversion
-  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`. Die vollständige
+  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`. Der Moderations-/Wan-Job der
   [CI für `ee0bc60`](https://github.com/manuelk2607/Slop_Urself/actions/runs/47129528746)
-  läuft zusätzlich zu den bestandenen lokalen Prüfungen.
+  bestand. GitHub beendete die beiden laufenden Browserjobs mit dem Push
+  von `84dfa7d`. Die genannten lokalen Browserprüfungen waren bestanden.
 
 ### Produktive Abnahme und Wan-Vorprüfung – 3. Dezember 2026
 
