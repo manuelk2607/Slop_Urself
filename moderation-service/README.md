@@ -28,7 +28,9 @@ angelegt oder veröffentlicht und kein Schutzversprechen für die Modelle abgege
 
 ## Vorbereitung und Prüfung
 
-1. In diesem Ordner `npm ci`, `npm run build`, `npm test` ausführen.
+1. In diesem Ordner mit Node.js 24 `ONNXRUNTIME_NODE_INSTALL_CUDA=skip npm ci`,
+   `npm run build` und `npm test` ausführen. Docker und CI setzen dieselbe
+   Option für die CPU-Installation.
    Die indirekte sharp-Auflösung ist gezielt auf die gepatchte 0.35.5-Version
    vereinheitlicht; der native Transformers-Decode/Resize-Pfad wird mitgeprüft.
 2. `npm run models:resolve` liest öffentliche Modellmetadaten und legt einmalig

@@ -1,5 +1,29 @@
 # Slop Urself – Worlds-Integration
 
+## Sicherheitsupdates für Abhängigkeiten, 3. Dezember 2026 (M14)
+
+- Engine.IO im Node-Server auf 6.6.13 aktualisiert. Socket.IO und Miniflare
+  verwenden `ws` 8.23.1. Miniflare nutzt `undici` 7.30.1. Prüfgrundlage:
+  [Engine.IO-Hinweis](https://github.com/advisories/GHSA-v775-f652-7rv6),
+  [ws-Hinweis](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) und
+  [undici-Release](https://github.com/nodejs/undici/releases/tag/v7.30.1).
+- Die CPU-Installation des Moderationsdienstes verwendet für ONNX Runtime
+  `tar` 8.0.2 und überspringt wie in Docker und CI den optionalen CUDA-Download.
+  Der alte CUDA-Installer ist mit der neuen `tar`-Stream-API inkompatibel.
+  CPU-Installation, Laden der nativen CPU-Bibliothek, Build und 42 technische
+  Moderationstests bestanden. Der neue Lock ändert den Freigabefingerabdruck.
+  Keine Moderationsqualifikation und kein Dienst-Deployment.
+  [node-tar-Hinweis](https://github.com/advisories/GHSA-7c32-79xj-j3jp)
+- `npm audit` für Anwendung und Moderationsdienst meldete null Befunde.
+  Der gebaute Worker war im Wrangler-Trockenlauf bytegleich mit dem vorherigen
+  Build. Die drei öffentlichen JS-Dateien stimmen mit der Live-Auslieferung
+  überein. Kein neues Worker-Deployment für dieses Paket erforderlich.
+- Mit den aktuellen Locks bestanden 292 Anwendungstests (ein optionaler Skip)
+  und die vollständige lokale Chromium-/WebKit- und workerd-Matrix mit 103
+  PASS-Meldungen. Die ersten lokalen Anläufe scheiterten am Browserpfad und
+  an den macOS-Startrechten. Der Lauf mit dem vorhandenen Browserpfad und
+  freigegebenem Browserstart endete mit Exitcode 0.
+
 ## Ausschließliche Worlds-Anmeldung, 3. Dezember 2026
 
 Im Zweig `fix/slop-worlds-only-sign-in` beginnt jede neue Anmeldung im
