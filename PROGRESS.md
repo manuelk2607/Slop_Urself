@@ -13,10 +13,20 @@
   auf Node und die Spielvarianten auf workerd bestanden jeweils in Chromium
   und WebKit. Zusätzlich workerd-Integration, Produktions-Build und
   Wrangler-Trockenlauf mit aktiver KI-Sperre bestanden.
-- Die produktiven Worlds-Tabellen, die vorhandenen Cloudflare-Secrets und
-  die Rücknahmeversion `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` sind geprüft.
-  Die Korrektur erfordert keine Datenbankmigration. Auslieferungsnachweis
-  und Produktivtest folgen.
+- `ee0bc60` liegt auf `main`. Worker `b9afc2d5-2a05-46d3-b0e3-7e1e38787ce6`
+  läuft zu 100 Prozent im Deployment `2e27d8a4-046c-40f9-85e6-17d84d91b2f7`.
+  Das ausgelieferte Skript stimmt bytegenau mit dem getesteten Build überein.
+  Alle 17 Live-Prüfabfragen bestanden. Der Live-Worker blockiert den
+  GPU-Claim mit 503. Nach der vorherigen Spielabmeldung war das Worlds-Profil
+  erreichbar. Die Spielabmeldung löscht absichtlich das HF-Sitzungscookie.
+  Beim Raumerstellen zeigte Produktion deshalb die erwartete Aufforderung
+  zur HF-Verbindung. Eine neue angemeldete Produktionspartie wurde in dieser
+  Sitzung nicht gestartet.
+- Produktives Schema lesend über Neon geprüft. Die erforderlichen Worker-Secrets
+  sind vorhanden. Keine Migration und kein GPU-Auftrag. Rücknahmeversion
+  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`. Die vollständige
+  [CI für `ee0bc60`](https://github.com/manuelk2607/Slop_Urself/actions/runs/47129528746)
+  läuft zusätzlich zu den bestandenen lokalen Prüfungen.
 
 ### Produktive Abnahme und Wan-Vorprüfung – 3. Dezember 2026
 
@@ -49,11 +59,12 @@
   verhinderten die Zuordnung zum Spielerkonto auch in diesem Ablauf.
   Der Spiel-Pin ist unverändert. Kein GPU-Auftrag. Die Übernahme des
   geprüften Space-Codes (`b87c689`) bestand den Produktions-Build und alle
-  32 Wan-CPU-Tests mit installiertem Gradio, ohne Skips. Der Job für
-  Moderation und Wan ist im [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/47127421100)
-  grün. Der Vergleich mit `88ea947` zeigt ausschließlich Änderungen am
-  Wan-Space und in der Dokumentation. Cloudflare liefert weiterhin
-  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` aus.
+  32 Wan-CPU-Tests mit installiertem Gradio, ohne Skips. Der
+  [GitHub-Testlauf für `b87c689`](https://github.com/manuelk2607/Slop_Urself/actions/runs/47127421100)
+  ist vollständig grün: Moderation und Wan, Chromium mit PostgreSQL 17 sowie
+  WebKit auf Intel-macOS. Gegenüber `88ea947` änderten sich in diesem Paket
+  ausschließlich der Wan-Space und die Dokumentation. Der damalige
+  Cloudflare-Worker war `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`.
 - Nächste Schritte: Die Archivpartie auf Produktion mit einem zweiten
   verfügbaren Worlds-Spielprofil abschließen. Für echte Generierung fehlen
   weiter eine überprüfbare ZeroGPU-Auftragszuordnung, geeignete Moderation
