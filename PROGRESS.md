@@ -29,6 +29,19 @@ verknüpftes Profil und vier unverknüpfte, passwortgeschützte Profile. Damit
 ist für alle derzeit offenen Profile die Passwortübernahme verfügbar.
 Das Anwenden des Releases erfordert keine Schema- oder Datenmigration.
 
+`604f35f` liegt auf `main`. Worker `010325c5-87b5-45dc-9ad7-bfde681c6f00`
+läuft zu 100 Prozent im Deployment `6c3cd1e8-0508-4978-b33f-d78458231adf`.
+Rücknahmeversion `b12c2b38-487f-432a-96b0-77c8c3ec121b`. Alle 18
+Produktionsprüfungen bestanden. Eine lokale Anmeldung ohne Worlds erhielt
+HTTP 409 (`worlds_required`) und setzte kein Sitzungscookie. Der Browser
+zeigte nach Spielabmeldung und Reload nur den Worlds-Anmeldelink. Der
+Rücksprung öffnete das bisherige verknüpfte Spielprofil, seine Lobby und
+Statistik- und Archivansicht. Die Übernahme eines weiteren Altprofils ist
+lokal und im ursprünglichen GitHub-Lauf geprüft. Produktiv wurde kein
+weiteres Profil übernommen. Persönliche HF-Pflicht und KI-Sperre blieben
+aktiv. Kein GPU-Auftrag. Die [CI nach der Zusammenführung](https://github.com/manuelk2607/Slop_Urself/actions/runs/47131826175)
+läuft mit bestandenem CPU-Sicherheitsjob.
+
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
 ### Best-of-Stimmen bei einem Spieleraustritt erhalten – 3. Dezember 2026
@@ -47,9 +60,10 @@ Das Anwenden des Releases erfordert keine Schema- oder Datenmigration.
   Das ausgelieferte Skript stimmt bytegenau mit dem Build überein. Alle 17
   Produktionsprüfungen bestanden. GPU-Claim weiter mit HTTP 503 gesperrt.
   Keine Datenmigration. Rücknahmeversion `b9afc2d5-2a05-46d3-b0e3-7e1e38787ce6`.
-- Die neueste [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/47130722524)
-  läuft für `84dfa7d`. Die Zwei-Spieler-Abnahme auf Produktion wartet
-  weiterhin auf einen zweiten Mitspieler.
+- Der CPU-Sicherheitsjob der [GitHub-Testmatrix für `84dfa7d`](https://github.com/manuelk2607/Slop_Urself/actions/runs/47130722524)
+  bestand. GitHub beendete die dort laufenden Browserjobs mit dem Push des
+  zusammengeführten Worlds-Releases. Die lokalen Zwei-Spieler-Browserprüfungen
+  waren bestanden. Die Zwei-Spieler-Abnahme auf Produktion steht weiter aus.
 
 ### Rateversuche an die aktuelle Abstimmung gebunden – 3. Dezember 2026
 
