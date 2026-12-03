@@ -16,6 +16,74 @@ AVAILABLE=importlib.util.find_spec('gradio') is not None
 
 @unittest.skipUnless(AVAILABLE,'Install the pinned adapter CPU test dependencies; no models are required')
 class AdapterTests(unittest.TestCase):
+    def test_native_browser_preflight_uses_oauth_session_and_gradio_queue_without_gpu(self):
+        import app
+        import base64
+        import json
+        import gradio.oauth as oauth
+        from fastapi.testclient import TestClient
+        from itsdangerous import TimestampSigner
+
+        def proxy(user, expires):
+            payload=json.dumps({'user':user,'exp':expires}).encode()
+            return 'e30.'+base64.urlsafe_b64encode(payload).decode().rstrip('=')+'.Zml4dHVyZQ'
+
+        env={'SYSTEM':'spaces','SPACE_ID':app.PUBLIC_VALIDATION_SPACE,
+            'WAN_VALIDATION_ONLY':'yes','WAN_VALIDATION_SUBJECTS':'account-a,account-b',
+            'WAN_PREPARATION_ONLY':'yes','WAN_ENABLE_MODEL_LOADING':'no','WAN_PRODUCER_SECRET':SECRET,
+            'OAUTH_CLIENT_ID':'fixture-client','OAUTH_CLIENT_SECRET':'fixture-secret',
+            'OAUTH_SCOPES':'openid profile','OPENID_PROVIDER_URL':'https://huggingface.co',
+            'GRADIO_ANALYTICS_ENABLED':'False'}
+        oauth_env={key:env[key] for key in ('OAUTH_CLIENT_ID','OAUTH_CLIENT_SECRET','OAUTH_SCOPES','OPENID_PROVIDER_URL')}
+        with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{**env,'WAN_OUTPUT_DIR':root+'/private',
+                'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads'}),patch.multiple(oauth,**oauth_env),patch.object(app,'infer') as infer,patch.object(app,'claim_on_game') as claim:
+            api,ready=app.build_app()
+            self.assertFalse(ready)
+            self.assertIsNone(api.state._controlled_gpu_function)
+            with TestClient(api,base_url='https://fixture.hf.space') as client:
+                self.assertTrue(client.get('/healthz').json()['browserPreflightAvailable'])
+                self.assertFalse(client.get('/healthz').json()['generationAvailable'])
+                config=client.get('/config').json()
+                functions={item['api_name']:item['id'] for item in config['dependencies']}
+                index=functions['check_hf_context']
+                producer=functions['generate_video']
+                route='/gradio_api/queue/join'
+                def check(session, token=None):
+                    headers={'x-ip-token':token} if token else {}
+                    result=client.post(route,json={'fn_index':index,'data':[],'session_hash':session},headers=headers)
+                    self.assertEqual(result.status_code,200)
+                    events=client.get('/gradio_api/queue/data',params={'session_hash':session}).text
+                    self.assertNotIn(token or 'fixture-secret',events)
+                    for line in events.splitlines():
+                        if line.startswith('data: '):
+                            event=json.loads(line[6:])
+                            if event['msg']=='process_completed':
+                                self.assertTrue(event['success'])
+                                return event['output']['data'][0]
+                    self.fail('Missing completed Gradio preflight')
+
+                now=int(time.time())
+                token=proxy('account-a',now+300)
+                self.assertFalse(check('anonymous',token)['approvedProfile'])
+                profile={'sub':'account-a','preferred_username':'canonical-a','name':'Fixture Name',
+                    'profile':'https://huggingface.co/canonical-a','picture':'https://example.test/avatar'}
+                signed=TimestampSigner(hashlib.sha256(b'fixture-secret-v4').hexdigest()).sign(base64.b64encode(
+                    json.dumps({'oauth_info':{'userinfo':profile,'expires_at':now+300}}).encode()))
+                client.cookies.set('session',signed.decode())
+                missing=check('no-proxy')
+                self.assertTrue(missing['approvedProfile'])
+                self.assertFalse(missing['gradioContextRetained'])
+                expected=check('matching',token)
+                self.assertEqual(expected,{'approvedProfile':True,'proxyTokenReceived':True,'gradioContextRetained':True,
+                    'proxySubjectMatches':True,'proxyActorRelation':'exact-profile','billingVerified':False,'gpuCalls':0})
+                self.assertTrue(check('matching-name',proxy('canonical-a',now+300))['proxySubjectMatches'])
+                self.assertFalse(check('foreign',proxy('account-b',now+300))['proxySubjectMatches'])
+                self.assertEqual(check('expired',proxy('account-a',now-1))['proxyActorRelation'],'invalid-or-expired')
+                self.assertEqual(client.post(route,json={'fn_index':producer,'data':[],'session_hash':'no-gpu'}).status_code,401)
+                self.assertEqual(client.post('/gradio_api/run/check_hf_context',json={'fn_index':producer,'data':[]}).status_code,404)
+                self.assertEqual(client.post(route,json={'fn_index':index,'data':['unexpected'],'session_hash':'no-input'}).status_code,401)
+            infer.assert_not_called();claim.assert_not_called()
+
     def test_canonical_proxy_user_must_resolve_to_the_same_fresh_hf_identity(self):
         import app,base64,json
         import gradio as gr

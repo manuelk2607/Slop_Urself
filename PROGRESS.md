@@ -1,5 +1,20 @@
 # Slop Urself – Fortsetzungspunkt, 3. November 2026
 
+## 3. Dezember – Nativer ZeroGPU-Browsercheck
+
+- Der bisherige veröffentlichte Producer ist auf Gratis-ZeroGPU aktiv und das
+  gepinnte Modell geladen. Der Space ist im Vorbereitungsmodus, das Spiel blockiert
+  neue Generierungen und es ist keine Testkampagne konfiguriert. HF #2966 ist offen
+  und hat keine Kommentare.
+- Neue CPU-Probe direkt im nativen HF-/Gradio-Frontend des öffentlichen
+  Test-Spaces. Der Check nutzt kurzlebige HF-Profilanmeldung und zeigt nur die
+  exakte Zuordnung und den Erhalt des Header-Kontexts als Statuswerte.
+  Sie umgeht keine Auftragssperre und liefert keinen Abrechnungsnachweis.
+- Nach bestätigter Veröffentlichung der Probe beide bekannten HF-Konten getrennt
+  im Hub-Space anmelden, **Check ZeroGPU context** wählen und die gefilterten
+  Ergebnisse vergleichen. Weitere Schritte erfordern weiterhin bestätigte
+  Zuordnung, Moderation und eine neue begrenzte Kampagne. Keine GPU-Aufträge.
+
 ## Auftrag und Freigaben
 
 Nur die drei realen Abnahmen fortsetzen: Moderation, zwei persönliche HF-/Wan-

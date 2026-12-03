@@ -7,6 +7,8 @@ sdk: gradio
 sdk_version: 6.31.0
 python_version: '3.12'
 app_file: app.py
+hf_oauth: true
+hf_oauth_expiration_minutes: 15
 ---
 
 Controlled official Wan2.2 TI2V5B producer. Default startup is CPU-only and
@@ -49,3 +51,18 @@ GET /identity provides an authenticated read-only preflight without disclosing
 the proxy token. This structural check is not signature attestation or proof of
 actual per-account billing; the separately approved quota measurements remain
 mandatory.
+
+On the public validation Space in preparation mode, **Check ZeroGPU context**
+uses the native Hub iframe and Gradio OAuth with profile-only permissions.
+Open the Space on huggingface.co, sign in through the Space and run the check
+once per approved account in separate browser sessions. Share only the redacted
+result. The check compares the header Gradio passes to the callback with the
+header retained in its request context and checks the exact OAuth identity.
+It sends no media and neither forwards the header off the Space nor requests
+a GPU. Even a match does not measure account usage.
+
+The [documented Space-to-Space transport](https://huggingface.co/docs/hub/spaces-api-endpoints#calling-spaces-from-another-space)
+uses the `x-ip-token` header from the incoming Gradio request as a header on
+the server-side client for the fixed ZeroGPU destination. This producer runs
+the check on the destination itself, so no external relay is needed. A token
+belongs in the request header, never in the prompt, a URL or diagnostics.

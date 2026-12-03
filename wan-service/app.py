@@ -118,6 +118,41 @@ def require_personal_gpu_context(request,subject):
     verified_proxy_payload(actual,subject)
 
 
+def browser_context_evidence(request, actual_request, profile):
+    """Redacted native Gradio preflight. This result never authorizes inference."""
+    subject = profile.get('sub') if profile else None
+    username = profile.get('preferred_username') if profile else None
+    allowed = validation_subjects()
+    approved = bool(isinstance(subject, str) and subject in allowed
+        and isinstance(username, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', username))
+    token = request.headers.get('x-ip-token') if request is not None else None
+    retained = bool(token and actual_request is not None and actual_request.headers.get('x-ip-token') == token)
+    result = {
+        'approvedProfile': approved,
+        'proxyTokenReceived': bool(token),
+        'gradioContextRetained': retained,
+        'proxySubjectMatches': False,
+        'proxyActorRelation': None,
+        'billingVerified': False,
+        'gpuCalls': 0,
+    }
+    if not approved or not retained:
+        return result
+    try:
+        payload = validate_proxy_token(token)
+    except ValueError:
+        result['proxyActorRelation'] = 'invalid-or-expired'
+        return result
+    try:
+        validate_proxy_token(token, subject=subject, verified_username=username)
+    except ValueError:
+        result['proxyActorRelation'] = proxy_actor_relation(payload, subject, username)
+    else:
+        result['proxySubjectMatches'] = True
+        result['proxyActorRelation'] = 'exact-profile'
+    return result
+
+
 def claim_on_game(permit):
     # A second, durable one-shot fence survives a free Space rebuild (its local
     # SQLite/temporary disk is not assumed durable). No HF token leaves HF here.
@@ -170,6 +205,14 @@ def build_app():
     ledger=JobLedger(os.environ.get('WAN_JOB_DB','/tmp/slop-wan/jobs.sqlite'))
     gpu=None;registered_gpu=None;model_loaded=False
     preparation_only=os.environ.get('WAN_PREPARATION_ONLY')=='yes'
+    browser_preflight=(
+        os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+        and os.environ.get('SYSTEM')=='spaces'
+        and preparation_only
+        and all(os.environ.get(key) for key in ('OAUTH_CLIENT_ID','OAUTH_CLIENT_SECRET','OAUTH_SCOPES','OPENID_PROVIDER_URL'))
+        and set(os.environ['OAUTH_SCOPES'].split())=={'openid','profile'}
+        and os.environ['OPENID_PROVIDER_URL']=='https://huggingface.co'
+    )
     if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and not preparation_only and not validation_window():
         raise ValueError('A finite approved validation window is required before activation')
     if os.environ.get('WAN_ENABLE_MODEL_LOADING')=='yes':
@@ -237,11 +280,25 @@ def build_app():
         except Exception:
             # The durable reserved fence remains even on timeout/lost result.
             raise gr.Error('Video request failed or status unknown; do not submit it again') from None
+    def check_hf_context(request: gr.Request, profile: gr.OAuthProfile | None):
+        from gradio.context import LocalContext
+        return browser_context_evidence(request, LocalContext.request.get(None), profile)
+
+    browser_functions=()
     with gr.Blocks() as demo:
         gr.Markdown('Controlled Wan producer. The game provides moderation, personal authorization and signed requests.')
         fields=[gr.JSON(label='Uploaded image'),gr.Textbox(label='Exact moderated prompt'),gr.Number(value=1,precision=0,label='Seed'),
             gr.Number(value=50,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
         gr.Button('Generate authorized request').click(generate_video,inputs=fields,outputs=gr.JSON(),api_name='generate_video',concurrency_limit=1)
+        if browser_preflight:
+            gr.Markdown('Open this Space on huggingface.co, sign in, then check the browser context. This uses no GPU.')
+            login=gr.LoginButton()
+            gr.Button('Check ZeroGPU context').click(
+                check_hf_context, inputs=[], outputs=gr.JSON(label='Redacted result'),
+                api_name='check_hf_context', concurrency_limit=1, api_visibility='undocumented',
+            )
+            browser_functions=(check_hf_context,login._check_login_status)
+    browser_indices={index for index,fn in demo.fns.items() if fn.fn in browser_functions}
     if gpu is not None:
         demo.config['slop_model']={'id':lock['id'],'revision':lock['revision']}
     demo.queue(max_size=4,default_concurrency_limit=1)
@@ -258,7 +315,8 @@ def build_app():
     @app.get('/healthz')
     def health():
         return JSONResponse({'modelLoaded':model_loaded,'preparationOnly':preparation_only,
-            'generationAvailable':generation_available(),'revision':lock['revision'] if model_loaded else None},
+            'generationAvailable':generation_available(),'browserPreflightAvailable':browser_preflight,
+            'revision':lock['revision'] if model_loaded else None},
             headers={'cache-control':'no-store'})
     @app.get('/identity')
     def identity_probe(request: HttpRequest):
@@ -309,7 +367,6 @@ def build_app():
             return JSONResponse({'error':'not_found'},status_code=404)
         if path.endswith('/upload') or path.endswith('/queue/join'):
             try:
-                await run_in_threadpool(hf_subject,personal_authorization(request))
                 if request.headers.get('content-length') and int(request.headers['content-length'])>11*1024*1024:
                     raise ValueError('Oversized upload')
                 if path.endswith('/queue/join'):
@@ -321,7 +378,14 @@ def build_app():
                     request._body=b''.join(parts)
                     payload=json.loads(request._body)
                     data=payload.get('data') if isinstance(payload,dict) else None
+                    if (path=='/gradio_api/queue/join' and data==[]
+                            and type(payload.get('fn_index')) is int and payload['fn_index'] in browser_indices):
+                        # Only the zero-input preflight and login status callbacks.
+                        # Its profile comes from Gradio's HF OAuth session.
+                        return await call_next(request)
                     if not isinstance(data,list) or len(data)!=6:raise ValueError('Invalid queue payload')
+                await run_in_threadpool(hf_subject,personal_authorization(request))
+                if path.endswith('/queue/join'):
                     input_path(data[0],upload_root)
             except Exception:
                 return JSONResponse({'error':'unauthorized'},status_code=401)
