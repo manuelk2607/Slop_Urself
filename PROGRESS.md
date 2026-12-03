@@ -32,8 +32,12 @@
   `proxySubjectMatches=false` und `proxyActorRelation=opaque-unrelated`
   verhinderten die Zuordnung zum Spielerkonto auch in diesem Ablauf.
   Der Spiel-Pin ist unverändert. Kein GPU-Auftrag. Die Übernahme des
-  geprüften Space-Codes in den Release-Branch bestand den Produktions-Build
-  und alle 32 Wan-CPU-Tests mit installiertem Gradio, ohne Skips.
+  geprüften Space-Codes (`b87c689`) bestand den Produktions-Build und alle
+  32 Wan-CPU-Tests mit installiertem Gradio, ohne Skips. Der Job für
+  Moderation und Wan ist im [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/47127421100)
+  grün. Der Vergleich mit `88ea947` zeigt ausschließlich Änderungen am
+  Wan-Space und in der Dokumentation. Cloudflare liefert weiterhin
+  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` aus.
 - Nächste Schritte: Die Archivpartie auf Produktion mit einem zweiten
   verfügbaren Worlds-Spielprofil abschließen. Für echte Generierung fehlen
   weiter eine überprüfbare ZeroGPU-Auftragszuordnung, geeignete Moderation
