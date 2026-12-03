@@ -1752,9 +1752,9 @@ setuptools==81.0.0 \
 shellingham==1.5.4 \
     --hash=sha256:7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686 \
     --hash=sha256:8dbca0739d487e5bd35ab3ca4b36e11c4078f3a234bfce294b0a0291363404de
-spaces==0.51.3 \
-    --hash=sha256:affe3e60a114f9d2cc8394526460f82acaac4351d5982e8741b36dace736f8ae \
-    --hash=sha256:e588ce6b4301c566139d84bafb1c30b555967ce4ee2792be659ee5643f0f7eb1
+spaces==0.52.1 \
+    --hash=sha256:ac9b44091784c8d16dccc83f06ed2ecf8e9cab03580fc0760ed6e38dae6735c4 \
+    --hash=sha256:c5d6644e2a902838be0dd8798966439e448bc507568c39f3bb1c1bd20ffe6a78
 sse-starlette==3.6.0 \
     --hash=sha256:623151d6c20dc0eebf1b3379c27faae91fff883bac7ab6665f16f46440a88b3a \
     --hash=sha256:e4dfa4d237d2712cb2b4d4918eda9b457cd6b44bbecdc838af75de836565bafd

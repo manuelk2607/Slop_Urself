@@ -2,6 +2,61 @@
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
+### Produktive Abnahme und Wan-Vorprüfung – 3. Dezember 2026
+
+- Live auf Worker `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7`: Worlds-Anmeldung
+  mit bestehender Profilzuordnung, persönliche HF-Verknüpfung (`300/300`
+  ZeroGPU-Sekunden angezeigt), Raum erstellen und Archivmodus **Best-of**
+  starten. Das Archivvideo wurde im Browser abgespielt (2,99 s Fortschritt
+  bei 5,06 s Dauer, Medienstatus 4, kein Wiedergabefehler). Nach Reload kam
+  derselbe Raum mit dem Hinweis auf die wiederhergestellte Verbindung zurück.
+  Die 4-Sterne-Stimme ergab 4,0/5 bei einer Stimme. Die Endansicht bestätigte
+  das Archivspiel ohne Änderung der Dauerstatistik. Rückkehr zur Lobby und
+  Anzeigen der Spieler-, Raum- und Videostatistiken waren möglich. In einem
+  weiteren Test blieb die Startlobby nach freiwilligem Verlassen auch nach
+  Reload geöffnet. Die Spielabmeldung blieb nach Reload wirksam. Die erneute
+  Worlds-Anmeldung öffnete wieder dasselbe verknüpfte Spielprofil.
+- Die Abnahme hatte einen angemeldeten Spieler. Die Zwei-Spieler-Partie auf
+  Produktion steht aus, weil kein zweites Worlds-Spielprofil verfügbar war.
+  Die beiden Archivmodi mit getrennten simulierten HF-Anmeldungen sind durch
+  die grüne Chromium- und WebKit-CI für `4e8ba87` abgedeckt.
+- Der aktuelle öffentliche ZeroGPU-Test-Space läuft auf `zero-a10g` mit
+  Producer-Revision `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64` und
+  Modellrevision `b8fff7315c768468a5333511427288870b2e9635`. Die native
+  Browser-Vorprüfung verwendet die von HF eingesetzte SDK-Version 0.52.1
+  und erfasst ausschließlich gefilterte Ergebnisse. Der Betreiber meldete
+  zunächst für beide Konten `approvedProfile=false`,
+  `schedulerContextRetained=true` und `proxySubjectMatches=false`.
+  Anschließend bestätigte der Space nach direkter HF-Anmeldung das
+  genehmigte Konto Manuel2607. Der Scheduler behielt den Kontext, aber
+  `proxySubjectMatches=false` und `proxyActorRelation=opaque-unrelated`
+  verhinderten die Zuordnung zum Spielerkonto auch in diesem Ablauf.
+  Der Spiel-Pin ist unverändert. Kein GPU-Auftrag. Die Übernahme des
+  geprüften Space-Codes in den Release-Branch bestand den Produktions-Build
+  und alle 32 Wan-CPU-Tests mit installiertem Gradio, ohne Skips.
+- Nächste Schritte: Die Archivpartie auf Produktion mit einem zweiten
+  verfügbaren Worlds-Spielprofil abschließen. Für echte Generierung fehlen
+  weiter eine überprüfbare ZeroGPU-Auftragszuordnung, geeignete Moderation
+  für Spielermedien und eine anschließende zeitlich begrenzte Live-Abnahme
+  mit beiden HF-Konten. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
+  blieb am 3. Dezember offen und hatte keine Kommentare. Weitere identische
+  Anmeldungen liefern keinen zusätzlichen Abrechnungsnachweis. Der Worker
+  blockiert neue KI-Videos weiterhin.
+
+- 3. Dezember, erneuter Live-Test. Beide freigegebenen synthetischen Testbilder
+  und ihre effektiven Prompts entsprachen den versionierten Testfällen. Die
+  aktuelle kostenlose Gemini-Prüfung erlaubte beide Eingaben nach vollständiger
+  Dekodierung (2/2 HTTP 200). Manipulierte Prüfdaten und fehlerhafte Videobytes
+  erreichten das Modell nicht. Beleg: `live-qualification-764de542`.
+  Das persönliche HF-Testkonto B hatte bei der offiziellen Kontingentabfrage
+  300/300 Sekunden und null Mehrverbrauch. Der getrennte Aufruf des Wan-Spaces
+  bestätigte die HF-Identität, konnte dessen ZeroGPU-Proxy-Kennung aber erneut
+  keinem eindeutigen Spielerkonto zuordnen (`actor_mismatch`). Der gepinnte
+  Space `15a332b` war zu diesem Zeitpunkt mit geladenem Modell auf
+  `zero-a10g` im Vorbereitungsmodus. Die beiden früheren Testfreigaben sind abgelaufen. Kein
+  GPU-Auftrag, kein erzeugtes Video und keine Änderung an der Produktionssperre.
+  Nächster Schritt für den GPU-Test ist eine überprüfbare ZeroGPU-Zuordnung.
+  Erst danach frische Sitzungen und die zeitbegrenzte Testfreigabe einrichten.
 - 3. Dezember: `4e8ba87` auf `main` stellt im HF-Dialog klar, dass ein
   persönliches Konto auch für Archivpartien erforderlich ist. Die bisherige
   Aussage zur persönlichen ZeroGPU-Abrechnung wurde entfernt, bis der
@@ -19,7 +74,7 @@
   Beide Browserläufe bestätigen Archivmodi und getrennte HF-Anmeldungen
   mit simulierten Anbietern. Ein neues sichtbares Spielfenster hat das
   bestehende Worlds-Spielprofil geöffnet und die HF-Gerätebestätigung
-  übergeben. Persönliche Verknüpfung und angemeldete Archivpartie noch offen.
+  übergeben. Die spätere angemeldete Abnahme ist oben dokumentiert.
 - Integrationsstand 22e3bae auf main. Audit-Schutz und produktive
   Worlds-Anmeldung sind zusammengeführt. Private Medien und Statistiken,
   eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
@@ -92,8 +147,8 @@
   Worlds-Durchlauf verwendete die bestehende zentrale Anmeldung und gelang.
   Die Statistikansicht öffnete sich mit Spieler-, Video- und Raumansicht.
   Beim Erstellen eines Raums griff die vorgesehene HF-Kontopflicht. Der
-  offizielle Gerätecode-Dialog wurde zur Bestätigung übergeben. Erstellen,
-  Wiedergabe und Abschluss einer Archivpartie stehen noch aus. Keine
+  offizielle Gerätecode-Dialog wurde zur Bestätigung übergeben. Die
+  spätere Raum- und Wiedergabeprüfung ist oben dokumentiert. Keine
   Änderungen an Profilen oder Archivdaten und kein GPU-Auftrag.
 - [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/46309927920)
   für 22e3bae grün mit Chromium, WebKit/macOS, PostgreSQL 17 und CPU-Sicherheit.
@@ -180,14 +235,7 @@
   Doppelaufträge und die Produktionssperre. Erneut live geprüft: Der
   gepinnte Producer hat das Modell geladen und bleibt im Vorbereitungsmodus.
   Kein neuer App-Deploy und kein GPU-Auftrag für diese Bereinigung.
-- Nächste Schritte: Nach Rückgabe der Browsersteuerung die persönliche
-  HF-Verbindung prüfen. Bei abgelaufenem Gerätecode eine neue Bestätigung
-  vorbereiten. Nach Gerätefreigabe Raum, Archivwiedergabe und Archivpartie
-  live abnehmen. Nur nach
-  bestätigter HF-Zuordnung und erfüllter
-  Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
-  Historische Nachweise
-  und Freigabegrenzen stehen im
+- Historische Nachweise und Freigabegrenzen stehen im
   [Stand vor der Worlds-Integration](docs/progress/2026-11-03-before-worlds-merge.md).
 
 ## Rückweg zum Worlds Hub

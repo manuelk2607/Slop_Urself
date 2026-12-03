@@ -16,4 +16,4 @@ gradio[oauth,mcp]==6.31.0
 pydantic==2.12.5
 uvicorn==0.54.0
 websockets>=10.4
-spaces==0.51.3
+spaces==0.52.1

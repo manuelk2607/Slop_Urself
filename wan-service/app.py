@@ -109,13 +109,55 @@ def verified_proxy_payload(request,subject):
 
 
 def require_personal_gpu_context(request,subject):
-    # The pinned spaces SDK reads LocalContext.request, including when the GPU
-    # function is nested. An injected request alone must not hide a lost context.
+    # Gradio and the pinned scheduler maintain separate per-request contexts.
     from gradio.context import LocalContext
     actual=LocalContext.request.get(None)
     if actual is None or personal_authorization(actual)!=personal_authorization(request) or actual.headers.get('x-ip-token')!=request.headers.get('x-ip-token'):
         raise ValueError('Personal Gradio context missing or changed; no GPU request')
     verified_proxy_payload(actual,subject)
+    if os.environ.get('SYSTEM')=='spaces' and scheduler_proxy_token()!=actual.headers.get('x-ip-token'):
+        raise ValueError('Personal scheduler context missing or changed; no GPU request')
+
+
+def scheduler_proxy_token():
+    from spaces.zero import context
+    return context.get().headers.get('x-ip-token')
+
+
+def browser_context_evidence(request, actual_request, scheduler_token, profile):
+    """Redacted native Gradio preflight. This result never authorizes inference."""
+    subject = profile.get('sub') if profile else None
+    username = profile.get('preferred_username') if profile else None
+    allowed = validation_subjects()
+    approved = bool(isinstance(subject, str) and subject in allowed
+        and isinstance(username, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}', username))
+    token = request.headers.get('x-ip-token') if request is not None else None
+    retained = bool(token and actual_request is not None and actual_request.headers.get('x-ip-token') == token)
+    result = {
+        'approvedProfile': approved,
+        'proxyTokenReceived': bool(token),
+        'gradioContextRetained': retained,
+        'schedulerContextRetained': bool(retained and scheduler_token == token),
+        'proxySubjectMatches': False,
+        'proxyActorRelation': None,
+        'billingVerified': False,
+        'gpuCalls': 0,
+    }
+    if not approved or not retained:
+        return result
+    try:
+        payload = validate_proxy_token(token)
+    except ValueError:
+        result['proxyActorRelation'] = 'invalid-or-expired'
+        return result
+    try:
+        validate_proxy_token(token, subject=subject, verified_username=username)
+    except ValueError:
+        result['proxyActorRelation'] = proxy_actor_relation(payload, subject, username)
+    else:
+        result['proxySubjectMatches'] = True
+        result['proxyActorRelation'] = 'exact-profile'
+    return result
 
 
 def claim_on_game(permit):
@@ -130,25 +172,6 @@ def claim_on_game(permit):
     with urllib.request.build_opener(NoRedirect()).open(request,timeout=10) as response:
         if response.status!=201 or response.read(4096)!=b'{"claimed":true}':
             raise ValueError('Durable producer claim was not acknowledged')
-
-
-def initialize_space_runtime(gr):
-    # The pinned spaces SDK runs CUDA packing/startup_report through its public
-    # Gradio launch hook. Mounting FastAPI alone does not run that hook. A short
-    # loopback-only, empty Gradio app performs SDK initialization, then closes;
-    # it exposes no generation function and never requests GPU allocation.
-    if os.environ.get('SPACE_ID') not in CONTROLLED_SPACES:return
-    import socket
-    with socket.socket() as reservation:
-        reservation.bind(('127.0.0.1',0));port=reservation.getsockname()[1]
-    with gr.Blocks(analytics_enabled=False) as handshake:
-        gr.Markdown('Controlled runtime initialization; no generation endpoint.')
-    try:
-        handshake.launch(server_name='127.0.0.1',server_port=port,share=False,
-            prevent_thread_lock=True,ssr_mode=False,quiet=True,show_error=False)
-    finally:
-        handshake.close()
-    print(json.dumps({'event':'native_runtime_registered','gpuCalls':0}),flush=True)
 
 
 def build_app():
@@ -170,6 +193,14 @@ def build_app():
     ledger=JobLedger(os.environ.get('WAN_JOB_DB','/tmp/slop-wan/jobs.sqlite'))
     gpu=None;registered_gpu=None;model_loaded=False
     preparation_only=os.environ.get('WAN_PREPARATION_ONLY')=='yes'
+    browser_preflight=(
+        os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+        and os.environ.get('SYSTEM')=='spaces'
+        and preparation_only
+        and all(os.environ.get(key) for key in ('OAUTH_CLIENT_ID','OAUTH_CLIENT_SECRET','OAUTH_SCOPES','OPENID_PROVIDER_URL'))
+        and set(os.environ['OAUTH_SCOPES'].split())=={'openid','profile'}
+        and os.environ['OPENID_PROVIDER_URL']=='https://huggingface.co'
+    )
     if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and not preparation_only and not validation_window():
         raise ValueError('A finite approved validation window is required before activation')
     if os.environ.get('WAN_ENABLE_MODEL_LOADING')=='yes':
@@ -237,11 +268,25 @@ def build_app():
         except Exception:
             # The durable reserved fence remains even on timeout/lost result.
             raise gr.Error('Video request failed or status unknown; do not submit it again') from None
+    def check_hf_context(request: gr.Request, profile: gr.OAuthProfile | None):
+        from gradio.context import LocalContext
+        return browser_context_evidence(request, LocalContext.request.get(None), scheduler_proxy_token(), profile)
+
+    browser_functions=()
     with gr.Blocks() as demo:
         gr.Markdown('Controlled Wan producer. The game provides moderation, personal authorization and signed requests.')
         fields=[gr.JSON(label='Uploaded image'),gr.Textbox(label='Exact moderated prompt'),gr.Number(value=1,precision=0,label='Seed'),
             gr.Number(value=50,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
         gr.Button('Generate authorized request').click(generate_video,inputs=fields,outputs=gr.JSON(),api_name='generate_video',concurrency_limit=1)
+        if browser_preflight:
+            gr.Markdown('Open this Space on huggingface.co, sign in, then check the browser context. This uses no GPU.')
+            login=gr.LoginButton()
+            gr.Button('Check ZeroGPU context').click(
+                check_hf_context, inputs=[], outputs=gr.JSON(label='Redacted result'),
+                api_name='check_hf_context', concurrency_limit=1, api_visibility='undocumented',
+            )
+            browser_functions=(check_hf_context,login._check_login_status)
+    browser_indices={index for index,fn in demo.fns.items() if fn.fn in browser_functions}
     if gpu is not None:
         demo.config['slop_model']={'id':lock['id'],'revision':lock['revision']}
     demo.queue(max_size=4,default_concurrency_limit=1)
@@ -258,7 +303,8 @@ def build_app():
     @app.get('/healthz')
     def health():
         return JSONResponse({'modelLoaded':model_loaded,'preparationOnly':preparation_only,
-            'generationAvailable':generation_available(),'revision':lock['revision'] if model_loaded else None},
+            'generationAvailable':generation_available(),'browserPreflightAvailable':browser_preflight,
+            'revision':lock['revision'] if model_loaded else None},
             headers={'cache-control':'no-store'})
     @app.get('/identity')
     def identity_probe(request: HttpRequest):
@@ -309,7 +355,6 @@ def build_app():
             return JSONResponse({'error':'not_found'},status_code=404)
         if path.endswith('/upload') or path.endswith('/queue/join'):
             try:
-                await run_in_threadpool(hf_subject,personal_authorization(request))
                 if request.headers.get('content-length') and int(request.headers['content-length'])>11*1024*1024:
                     raise ValueError('Oversized upload')
                 if path.endswith('/queue/join'):
@@ -321,7 +366,14 @@ def build_app():
                     request._body=b''.join(parts)
                     payload=json.loads(request._body)
                     data=payload.get('data') if isinstance(payload,dict) else None
+                    if (path=='/gradio_api/queue/join' and data==[]
+                            and type(payload.get('fn_index')) is int and payload['fn_index'] in browser_indices):
+                        # Only the zero-input preflight and login status callbacks.
+                        # Its profile comes from Gradio's HF OAuth session.
+                        return await call_next(request)
                     if not isinstance(data,list) or len(data)!=6:raise ValueError('Invalid queue payload')
+                await run_in_threadpool(hf_subject,personal_authorization(request))
+                if path.endswith('/queue/join'):
                     input_path(data[0],upload_root)
             except Exception:
                 return JSONResponse({'error':'unauthorized'},status_code=401)
@@ -337,12 +389,17 @@ def build_app():
         if path is None or path.is_symlink() or path.parent.resolve()!=output_root.resolve() or not path.is_file():
             raise HTTPException(status_code=404)
         return FileResponse(path,media_type='video/mp4',headers={'cache-control':'no-store','x-content-type-options':'nosniff'})
-    if model_loaded:initialize_space_runtime(gr)
-    app.state._controlled_gradio=demo
     # Gradio's Space-default SSR Node server otherwise takes port7860 before
     # our protected ASGI server. This is an API producer, not the public site.
-    return gr.mount_gradio_app(app,demo,path='/',max_file_size='10mb',blocked_paths=[str(output_root)],
-        ssr_mode=False,mcp_server=False,run_history=False),gpu is not None
+    mounted=gr.mount_gradio_app(app,demo,path='/',max_file_size='10mb',blocked_paths=[str(output_root)],
+        ssr_mode=False,mcp_server=False,run_history=False)
+    if model_loaded and os.environ.get('SYSTEM')=='spaces' and os.environ.get('SPACE_ID') in CONTROLLED_SPACES:
+        # spaces 0.52 initializes via the outer ASGI lifespan. Launching a
+        # separate Gradio server would run ZeroGPU startup a second time.
+        from spaces.zero import ZeroGPUMiddleware
+        if not any(item.cls is ZeroGPUMiddleware for item in mounted.user_middleware):
+            raise RuntimeError('Expected native ZeroGPU startup middleware')
+    return mounted,gpu is not None
 
 
 if __name__=='__main__':
@@ -350,8 +407,4 @@ if __name__=='__main__':
     app,ready=build_app()
     print(json.dumps({'event':'producer_start','modelReady':ready,'gpuCalls':0}))
     # Signed download URLs and request credentials must never enter access logs.
-    server=uvicorn.Server(uvicorn.Config(app,host='0.0.0.0',port=int(os.environ.get('PORT','7860')),access_log=False))
-    # The pinned spaces SDK reads blocks.server.config.port when isolating the
-    # queue's HTTP descriptors. Preserve that contract for the mounted app.
-    app.state._controlled_gradio.server=server
-    server.run()
+    uvicorn.run(app,host='0.0.0.0',port=int(os.environ.get('PORT','7860')),access_log=False)

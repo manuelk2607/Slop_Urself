@@ -91,7 +91,7 @@ semantic-version==2.10.0
 sentencepiece==0.2.1
 setuptools==81.0.0
 shellingham==1.5.4
-spaces==0.51.3
+spaces==0.52.1
 sse-starlette==3.6.0
 starlette==1.10.0
 sympy==1.14.0
