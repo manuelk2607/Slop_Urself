@@ -10,6 +10,10 @@
   Test-Spaces. Der Check nutzt kurzlebige HF-Profilanmeldung und zeigt nur die
   exakte Zuordnung und den Erhalt des Header-Kontexts als Statuswerte.
   Sie umgeht keine Auftragssperre und liefert keinen Abrechnungsnachweis.
+- HF-Build für Space-Revision `8bc8a36` scheiterte am nachgewiesenen Konflikt
+  zwischen `spaces==0.51.3` und dem Builder-Pin `0.52.1`. Paketversion und
+  SHA-256-Hashes gezielt aktualisiert. Der neue SDK-Start läuft im ASGI-
+  Lebenszyklus, und die Probe prüft zusätzlich den Scheduler-Kontext.
 - Nach bestätigter Veröffentlichung der Probe beide bekannten HF-Konten getrennt
   im Hub-Space anmelden, **Check ZeroGPU context** wählen und die gefilterten
   Ergebnisse vergleichen. Weitere Schritte erfordern weiterhin bestätigte

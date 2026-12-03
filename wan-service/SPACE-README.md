@@ -57,7 +57,8 @@ uses the native Hub iframe and Gradio OAuth with profile-only permissions.
 Open the Space on huggingface.co, sign in through the Space and run the check
 once per approved account in separate browser sessions. Share only the redacted
 result. The check compares the header Gradio passes to the callback with the
-header retained in its request context and checks the exact OAuth identity.
+header retained in Gradio and the ZeroGPU scheduler context, then checks the
+exact OAuth identity.
 It sends no media and neither forwards the header off the Space nor requests
 a GPU. Even a match does not measure account usage.
 

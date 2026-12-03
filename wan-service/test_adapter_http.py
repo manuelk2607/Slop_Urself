@@ -21,6 +21,7 @@ class AdapterTests(unittest.TestCase):
         import base64
         import json
         import gradio.oauth as oauth
+        from gradio.context import LocalContext
         from fastapi.testclient import TestClient
         from itsdangerous import TimestampSigner
 
@@ -36,7 +37,7 @@ class AdapterTests(unittest.TestCase):
             'GRADIO_ANALYTICS_ENABLED':'False'}
         oauth_env={key:env[key] for key in ('OAUTH_CLIENT_ID','OAUTH_CLIENT_SECRET','OAUTH_SCOPES','OPENID_PROVIDER_URL')}
         with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{**env,'WAN_OUTPUT_DIR':root+'/private',
-                'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads'}),patch.multiple(oauth,**oauth_env),patch.object(app,'infer') as infer,patch.object(app,'claim_on_game') as claim:
+                'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads'}),patch.multiple(oauth,**oauth_env),patch.object(app,'infer') as infer,patch.object(app,'claim_on_game') as claim,patch.object(app,'scheduler_proxy_token',side_effect=lambda:LocalContext.request.get().headers.get('x-ip-token')) as scheduler:
             api,ready=app.build_app()
             self.assertFalse(ready)
             self.assertIsNone(api.state._controlled_gpu_function)
@@ -75,10 +76,14 @@ class AdapterTests(unittest.TestCase):
                 self.assertFalse(missing['gradioContextRetained'])
                 expected=check('matching',token)
                 self.assertEqual(expected,{'approvedProfile':True,'proxyTokenReceived':True,'gradioContextRetained':True,
-                    'proxySubjectMatches':True,'proxyActorRelation':'exact-profile','billingVerified':False,'gpuCalls':0})
+                    'schedulerContextRetained':True,'proxySubjectMatches':True,'proxyActorRelation':'exact-profile',
+                    'billingVerified':False,'gpuCalls':0})
                 self.assertTrue(check('matching-name',proxy('canonical-a',now+300))['proxySubjectMatches'])
                 self.assertFalse(check('foreign',proxy('account-b',now+300))['proxySubjectMatches'])
                 self.assertEqual(check('expired',proxy('account-a',now-1))['proxyActorRelation'],'invalid-or-expired')
+                scheduler.side_effect=None
+                scheduler.return_value=None
+                self.assertFalse(check('scheduler-absent',token)['schedulerContextRetained'])
                 self.assertEqual(client.post(route,json={'fn_index':producer,'data':[],'session_hash':'no-gpu'}).status_code,401)
                 self.assertEqual(client.post('/gradio_api/run/check_hf_context',json={'fn_index':producer,'data':[]}).status_code,404)
                 self.assertEqual(client.post(route,json={'fn_index':index,'data':['unexpected'],'session_hash':'no-input'}).status_code,401)
@@ -125,20 +130,12 @@ class AdapterTests(unittest.TestCase):
                 app.require_personal_gpu_context(request,'account-a')
                 with self.assertRaises(ValueError):app.require_personal_gpu_context(request,'account-b')
                 with self.assertRaises(ValueError):app.require_personal_gpu_context(gr.Request(headers={**headers,'x-slop-hf-authorization':'Bearer other-fixture'}),'account-a')
+                with patch.dict(os.environ,{'SYSTEM':'spaces'}),patch.object(app,'scheduler_proxy_token',return_value=None) as scheduler:
+                    with self.assertRaisesRegex(ValueError,'scheduler context'):
+                        app.require_personal_gpu_context(request,'account-a')
+                    scheduler.return_value=headers['x-ip-token']
+                    app.require_personal_gpu_context(request,'account-a')
             finally:LocalContext.request.reset(context)
-
-    def test_space_startup_uses_public_loopback_sdk_hook_without_a_generation_endpoint(self):
-        import app
-        import gradio as gr
-        with patch.dict(os.environ,{'SPACE_ID':'Manuel2607/SlopUrself-Wan22-GPU-Test'}),patch.object(gr.Blocks,'launch') as launch,patch.object(gr.Blocks,'close') as close:
-            app.initialize_space_runtime(gr)
-            launch.assert_called_once();close.assert_called_once()
-            settings=launch.call_args.kwargs
-            self.assertEqual(settings['server_name'],'127.0.0.1');self.assertGreater(settings['server_port'],0)
-            self.assertFalse(settings['share']);self.assertFalse(settings['ssr_mode'])
-            self.assertTrue(settings['prevent_thread_lock'])
-        with patch.dict(os.environ,{'SPACE_ID':''}),patch.object(gr.Blocks,'launch') as launch:
-            app.initialize_space_runtime(gr);launch.assert_not_called()
 
     def test_preparation_registers_for_zerogpu_startup_but_never_routes_or_calls_gpu(self):
         import app

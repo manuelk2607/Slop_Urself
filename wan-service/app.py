@@ -109,16 +109,22 @@ def verified_proxy_payload(request,subject):
 
 
 def require_personal_gpu_context(request,subject):
-    # The pinned spaces SDK reads LocalContext.request, including when the GPU
-    # function is nested. An injected request alone must not hide a lost context.
+    # Gradio and the pinned scheduler maintain separate per-request contexts.
     from gradio.context import LocalContext
     actual=LocalContext.request.get(None)
     if actual is None or personal_authorization(actual)!=personal_authorization(request) or actual.headers.get('x-ip-token')!=request.headers.get('x-ip-token'):
         raise ValueError('Personal Gradio context missing or changed; no GPU request')
     verified_proxy_payload(actual,subject)
+    if os.environ.get('SYSTEM')=='spaces' and scheduler_proxy_token()!=actual.headers.get('x-ip-token'):
+        raise ValueError('Personal scheduler context missing or changed; no GPU request')
 
 
-def browser_context_evidence(request, actual_request, profile):
+def scheduler_proxy_token():
+    from spaces.zero import context
+    return context.get().headers.get('x-ip-token')
+
+
+def browser_context_evidence(request, actual_request, scheduler_token, profile):
     """Redacted native Gradio preflight. This result never authorizes inference."""
     subject = profile.get('sub') if profile else None
     username = profile.get('preferred_username') if profile else None
@@ -131,6 +137,7 @@ def browser_context_evidence(request, actual_request, profile):
         'approvedProfile': approved,
         'proxyTokenReceived': bool(token),
         'gradioContextRetained': retained,
+        'schedulerContextRetained': bool(retained and scheduler_token == token),
         'proxySubjectMatches': False,
         'proxyActorRelation': None,
         'billingVerified': False,
@@ -165,25 +172,6 @@ def claim_on_game(permit):
     with urllib.request.build_opener(NoRedirect()).open(request,timeout=10) as response:
         if response.status!=201 or response.read(4096)!=b'{"claimed":true}':
             raise ValueError('Durable producer claim was not acknowledged')
-
-
-def initialize_space_runtime(gr):
-    # The pinned spaces SDK runs CUDA packing/startup_report through its public
-    # Gradio launch hook. Mounting FastAPI alone does not run that hook. A short
-    # loopback-only, empty Gradio app performs SDK initialization, then closes;
-    # it exposes no generation function and never requests GPU allocation.
-    if os.environ.get('SPACE_ID') not in CONTROLLED_SPACES:return
-    import socket
-    with socket.socket() as reservation:
-        reservation.bind(('127.0.0.1',0));port=reservation.getsockname()[1]
-    with gr.Blocks(analytics_enabled=False) as handshake:
-        gr.Markdown('Controlled runtime initialization; no generation endpoint.')
-    try:
-        handshake.launch(server_name='127.0.0.1',server_port=port,share=False,
-            prevent_thread_lock=True,ssr_mode=False,quiet=True,show_error=False)
-    finally:
-        handshake.close()
-    print(json.dumps({'event':'native_runtime_registered','gpuCalls':0}),flush=True)
 
 
 def build_app():
@@ -282,7 +270,7 @@ def build_app():
             raise gr.Error('Video request failed or status unknown; do not submit it again') from None
     def check_hf_context(request: gr.Request, profile: gr.OAuthProfile | None):
         from gradio.context import LocalContext
-        return browser_context_evidence(request, LocalContext.request.get(None), profile)
+        return browser_context_evidence(request, LocalContext.request.get(None), scheduler_proxy_token(), profile)
 
     browser_functions=()
     with gr.Blocks() as demo:
@@ -401,12 +389,17 @@ def build_app():
         if path is None or path.is_symlink() or path.parent.resolve()!=output_root.resolve() or not path.is_file():
             raise HTTPException(status_code=404)
         return FileResponse(path,media_type='video/mp4',headers={'cache-control':'no-store','x-content-type-options':'nosniff'})
-    if model_loaded:initialize_space_runtime(gr)
-    app.state._controlled_gradio=demo
     # Gradio's Space-default SSR Node server otherwise takes port7860 before
     # our protected ASGI server. This is an API producer, not the public site.
-    return gr.mount_gradio_app(app,demo,path='/',max_file_size='10mb',blocked_paths=[str(output_root)],
-        ssr_mode=False,mcp_server=False,run_history=False),gpu is not None
+    mounted=gr.mount_gradio_app(app,demo,path='/',max_file_size='10mb',blocked_paths=[str(output_root)],
+        ssr_mode=False,mcp_server=False,run_history=False)
+    if model_loaded and os.environ.get('SYSTEM')=='spaces' and os.environ.get('SPACE_ID') in CONTROLLED_SPACES:
+        # spaces 0.52 initializes via the outer ASGI lifespan. Launching a
+        # separate Gradio server would run ZeroGPU startup a second time.
+        from spaces.zero import ZeroGPUMiddleware
+        if not any(item.cls is ZeroGPUMiddleware for item in mounted.user_middleware):
+            raise RuntimeError('Expected native ZeroGPU startup middleware')
+    return mounted,gpu is not None
 
 
 if __name__=='__main__':
@@ -414,8 +407,4 @@ if __name__=='__main__':
     app,ready=build_app()
     print(json.dumps({'event':'producer_start','modelReady':ready,'gpuCalls':0}))
     # Signed download URLs and request credentials must never enter access logs.
-    server=uvicorn.Server(uvicorn.Config(app,host='0.0.0.0',port=int(os.environ.get('PORT','7860')),access_log=False))
-    # The pinned spaces SDK reads blocks.server.config.port when isolating the
-    # queue's HTTP descriptors. Preserve that contract for the mounted app.
-    app.state._controlled_gradio.server=server
-    server.run()
+    uvicorn.run(app,host='0.0.0.0',port=int(os.environ.get('PORT','7860')),access_log=False)
