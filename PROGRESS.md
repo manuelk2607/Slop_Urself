@@ -14,7 +14,10 @@
   Aktualisierter Text, 17 Live-Prüfabfragen und weiter aktive KI-Sperre mit
   Producer-Claim 503 bestätigt. Kein GPU-Auftrag und keine Datenbankänderung.
   [GitHub-Testlauf für 4e8ba87](https://github.com/manuelk2607/Slop_Urself/actions/runs/47006338044)
-  beim Eintrag noch in Ausführung. Ein neues sichtbares Spielfenster hat das
+  vollständig grün: Chromium mit PostgreSQL 17, WebKit auf Intel-macOS
+  und CPU-Sicherheitsprüfungen. In Chromium 292 Anwendungstests bestanden.
+  Beide Browserläufe bestätigen Archivmodi und getrennte HF-Anmeldungen
+  mit simulierten Anbietern. Ein neues sichtbares Spielfenster hat das
   bestehende Worlds-Spielprofil geöffnet und die HF-Gerätebestätigung
   übergeben. Persönliche Verknüpfung und angemeldete Archivpartie noch offen.
 - Integrationsstand 22e3bae auf main. Audit-Schutz und produktive
