@@ -612,9 +612,10 @@ Wartezeit auf bekannte Zwischenzustände behebt diese Bestätigung; kein
 Schreibaufruf wird wiederholt und kein fremdes Deployment überschrieben.
 Der bisherige strenge Anbieter-Manifestvergleich bleibt unverändert.
 
-## Offen / nächster konkreter Schritt
+## Historischer Worlds-Produktivweg – 15. November 2026
 
-### Sicherer Worlds-Produktivweg – 15.11.2026
+Dieser Abschnitt dokumentiert die Freigabevorbereitung vom 15. November. Die
+aktuelle produktive Abnahme und offenen Punkte stehen am Anfang dieser Datei.
 
 Der allgemeine Cloudflare-Upload erhält nun vorhandene Dashboard-Variablen.
 Worlds lässt sich nur über einen eigenen Produktionsmodus aktivieren; dieser
@@ -624,14 +625,14 @@ bestätigte bestehende Spiel-/HF-Bindings plus die vier exakten Worlds-Bindings,
 ohne Upload. **181/181 ausgeführte Tests** (ein unveränderter CI-Artefakttest
 planmäßig übersprungen) und Build bestanden. Produktion wurde nicht verändert.
 
-Die Deployment-Rücknahme blockiert die nächste Phase nicht mehr. Weiter offen:
+Die Deployment-Rücknahme war geprüft. Zu diesem Zeitpunkt offen:
 unterstützter globaler Logout, Kontolöschung, sichere Eigentumsnachweise für die
 übrigen Profile, neue lokale Profile aus zentralen Identitäten und reale
 HF-/Rollenabnahme vor produktiver Aktivierung. Kein allgemeiner Import fremder
 Sessions oder Passwort-Hashes in Managed Auth nachgewiesen. Zentraler Login
 ersetzt keine Eigentumsprüfung und schaltet keine Generierung frei.
 
-Produktionsinventar: 13 Profile, davon 9 ohne Passwort, 15 Spieler, 4 Runden,
+Damals erfasst: 13 Profile, davon 9 ohne Passwort, 15 Spieler, 4 Runden,
 2 Stimmen, 4 Videos; **0 produktive Worlds-Zuordnungen**. Nächster Schritt ist der
 vollständige normale Konto-/Migrationsablauf, danach kontrollierter produktiver
 Rollout mit eigener Berechtigung für den produktiven Worker. Der begrenzte

@@ -154,14 +154,15 @@ would need an explicit different recipe, parameters, budget calibration and qual
 qualification. Existing production remains on its verified blocked release.
 
 
-### Zweiter nativer Startvertrag2.11.
+### Nativer ZeroGPU-Start
 
-Registrierung allein genügt nicht:Das gepinnte spaces0.51.3 führt CUDA-Packing
-und Startup-Report über den öffentlichen Gradio-launch-Hook aus. Der Adapter
-startet dafür kurz eine leere Gradio-App ausschließlich auf Loopback, ohne
-Generierungs-Endpoint oder GPU-Aufruf, und schließt sie wieder. Die eigentliche
-geschützte FastAPI-App verwendet ausdrücklich kein Gradio-SSR (dies belegte im
-Space zuvor7860), keinen MCP-Server und keinen Browser-Run-Verlauf. Der Queue-
-Server verweist für die SDK-Dateideskriptor-Isolation auf den echten ASGI-Server.
-Lokaler leerer Handshake und21CPU-/HTTP-Tests bestanden; echtes ZeroGPU-Inferieren
-und persönliche Abrechnung sind damit weiterhin nicht nachgewiesen.
+Der kontrollierte Space nutzt die gepinnte SDK-Version `spaces==0.52.1`.
+Das ZeroGPU-Middleware initialisiert den Scheduler beim Start der geschützten
+ASGI-App. Falls das Middleware bei geladenem Modell im HF-Space fehlt, bricht
+der Start ab. Gradio-SSR, MCP und der Gradio-Browserverlauf sind deaktiviert.
+
+Im öffentlichen Validierungs-Space ist im Vorbereitungsmodus ein nativer
+HF-Login mit einer gefilterten Prüfung des Scheduler-Kontexts möglich. Die
+Prüfung startet keinen GPU-Auftrag. Ein erhaltener Scheduler-Kontext allein
+belegt weder die Zuordnung zum Spielerkonto noch die Abrechnung. Die
+Produktionsfreigabe erfordert weiterhin einen separaten Live-Nachweis.
