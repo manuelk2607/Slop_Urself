@@ -226,6 +226,38 @@ test('Worker archive games bypass HF, persist replay state and never rewrite cre
     } finally { database.playableArchive = original; }
 });
 
+test('Best-of retains a departing player’s accepted vote and the surviving player’s next turn', async () => {
+    const first = { id: 'one', creatorId: 'original', creatorName: 'Original', prompt: 'first', videoUrl: '/api/videos/videos/one.mp4' };
+    const next = { ...first, id: 'two', prompt: 'second', videoUrl: '/api/videos/videos/two.mp4' };
+    // Recover a room persisted before the clip recorded its assigned player.
+    const f = await fixture('VOTING', {}, 1, { options: gameOptions({ mode: 'archive-vote', phaseSeconds: 60 }),
+        currentVideoUrl: first.videoUrl, currentPrompt: first.prompt, archiveCurrent: first, archiveClips: [next, { ...next, id: 'three' }],
+        roundPlayers: ['a', 'b', 'c'], pendingCreators: ['a', 'b', 'c'], videoNumber: 1 });
+    await f.message(f.sockets[0], 'submitVote', { points: 2 });
+    await f.message(f.sockets[1], 'submitVote', { points: 4 });
+    const before = f.data.get('room') as Room;
+    await f.message(f.sockets[0], 'leaveRoom');
+    const after = f.data.get('room') as Room;
+    assert.equal(after.hostId, 'b');
+    assert.equal(after.currentVideoUrl, first.videoUrl);
+    assert.equal(after.ballotId, before.ballotId);
+    assert.equal(after.phaseDeadline, before.phaseDeadline);
+    assert.ok(after.phaseDeadline);
+    assert.deepEqual(after.currentVotes, { a: 2, b: 4 });
+    const reloaded = await f.recreate();
+    await reloaded.webSocketMessage(f.sockets[2] as never, JSON.stringify({ type: 'submitVote', payload: {
+        ballotId: before.ballotId, currentRound: 1, videoNumber: 1, points: 5
+    } }));
+    const result = f.data.get('room') as Room;
+    assert.equal(result.state, 'RESULTS');
+    assert.deepEqual(result.archiveResults, [{ id: 'one', creatorName: 'Original', points: 11, votes: 3, prompt: 'first' }]);
+    assert.deepEqual(result.pendingCreators, ['b', 'c']);
+    await reloaded.webSocketMessage(f.sockets[1] as never, JSON.stringify({ type: 'startNextRound' }));
+    const following = f.data.get('room') as Room;
+    assert.equal(following.currentVideoUrl, next.videoUrl);
+    assert.equal(following.archiveCurrent?.turnPlayerId, 'b');
+});
+
 test('Worker rechecks active archive bans before scores and after hibernation, holding on unavailable status', async () => {
     const videoUrl = '/api/videos/videos/1792000000000-abcd-aabbcc.mp4';
     let denied = true, unavailable = false;

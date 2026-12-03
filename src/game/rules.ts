@@ -64,7 +64,7 @@ export interface Room {
     phaseKey?: string;
     phaseDeadline?: number;
     archiveClips?: ArchiveClip[];
-    archiveCurrent?: ArchiveClip;
+    archiveCurrent?: ArchiveClip & { turnPlayerId?: string };
     archiveResults?: { id: string; creatorName: string; points: number; votes: number; prompt: string }[];
 }
 
@@ -222,7 +222,7 @@ export function removePlayer(room: Room, playerId: string) {
     if (index < 0) return 0;
     const wasActive = room.activeCreatorIndex === index;
     // Never release an in-flight job or a video that has already consumed its quota.
-    const skippedGenerations = room.pendingCreators
+    const skippedGenerations = !isArchiveGame(room) && room.pendingCreators
         ? Math.max(0, room.maxRounds - room.currentRound + Number(room.pendingCreators.includes(playerId)) - Number(wasActive && ['GENERATING', 'VOTING', 'GUESS_REVIEW'].includes(room.state)))
         : 0;
     if (room.roundPlayers) room.roundPlayers = room.roundPlayers.filter(id => id !== playerId);
@@ -239,6 +239,12 @@ export function removePlayer(room: Room, playerId: string) {
         room.activeCreatorIndex = (room.activeCreatorIndex + room.players.length - 1) % room.players.length;
     }
     if (room.hostId === playerId) room.hostId = (room.players.find(p => p.connected) || room.players[0]).id;
+    if (wasActive && room.state === 'VOTING' && room.archiveCurrent && gameOptions(room.options).mode === 'archive-vote') {
+        // Everyone can vote on a Best-of clip. Keep the ballot and remember
+        // whose turn it occupied so tallying does not consume another turn.
+        room.archiveCurrent.turnPlayerId ??= playerId;
+        return 0;
+    }
     if (wasActive && ['IDLE', 'GENERATING', 'VOTING', 'GUESS_REVIEW'].includes(room.state)) {
         room.ballotId = crypto.randomUUID();
         room.state = 'IDLE';
@@ -290,7 +296,8 @@ export function finishVoting(room: Room, confirmedSolo = false, abstainMissing =
     const abstentions = Object.values(room.currentVotes).filter(value => value === 0).length;
     room.lastResult = { authorName: isArchiveGame(room) ? room.archiveCurrent?.creatorName || creator.name : creator.name, roundPoints: points,
         ...abstentions ? { abstentions } : {} };
-    if (room.pendingCreators) room.pendingCreators = room.pendingCreators.filter(id => id !== creator.id);
+    const turnPlayerId = room.archiveCurrent?.turnPlayerId ?? creator.id;
+    if (room.pendingCreators) room.pendingCreators = room.pendingCreators.filter(id => id !== turnPlayerId);
     room.state = room.currentRound >= room.maxRounds && !room.pendingCreators?.length ? 'GAME_OVER' : 'RESULTS';
     if (room.state === 'GAME_OVER') room.extensionQuota = undefined;
     return true;

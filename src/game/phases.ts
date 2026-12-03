@@ -3,10 +3,14 @@ import { activeCreator, advanceTurn, finishVoting, type Room } from './rules';
 import { playArchiveVideo } from './archive-play';
 
 export function syncPhase(room: Room, now = Date.now()) {
-    const key = `${room.videoNumber || 0}:${room.currentRound}:${activeCreator(room)?.id}:${room.state}`;
+    const options = gameOptions(room.options);
+    const turnPlayerId = options.mode === 'archive-vote' && room.state === 'VOTING'
+        ? room.archiveCurrent?.turnPlayerId ?? activeCreator(room)?.id
+        : activeCreator(room)?.id;
+    const key = `${room.videoNumber || 0}:${room.currentRound}:${turnPlayerId}:${room.state}`;
     if (room.phaseKey === key) return;
     room.phaseKey = key;
-    const seconds = gameOptions(room.options).phaseSeconds;
+    const seconds = options.phaseSeconds;
     room.phaseDeadline = seconds && ['IDLE', 'VOTING', 'GUESS_REVIEW'].includes(room.state) ? now + seconds * 1000 : undefined;
 }
 

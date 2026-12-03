@@ -21,7 +21,7 @@ export function playArchiveVideo(room: Room) {
     if (!isArchiveGame(room) || room.state !== 'IDLE') return;
     const clip = room.archiveClips?.shift();
     if (!clip) { room.state = 'GAME_OVER'; return; }
-    room.archiveCurrent = clip;
+    room.archiveCurrent = { ...clip, turnPlayerId: room.players[room.activeCreatorIndex]?.id };
     room.currentPrompt = clip.prompt; room.currentVideoUrl = clip.videoUrl; room.state = 'VOTING';
 }
 
@@ -36,8 +36,8 @@ export async function checkArchiveContent(room: Room, blocked: (url: string) => 
     // Node can receive a leave/next-turn event during the storage read.
     if (room.currentVideoUrl !== url || room.ballotId !== ballot || !['VOTING', 'GUESS_REVIEW'].includes(room.state)) return 'stale';
     if (!denied) return 'allowed';
-    const curator = room.players[room.activeCreatorIndex];
-    room.pendingCreators = room.pendingCreators?.filter(id => id !== curator?.id);
+    const turnPlayerId = room.archiveCurrent?.turnPlayerId ?? room.players[room.activeCreatorIndex]?.id;
+    room.pendingCreators = room.pendingCreators?.filter(id => id !== turnPlayerId);
     room.archiveClips = room.archiveClips?.filter(clip => clip.videoUrl !== url);
     room.archiveCurrent = undefined;
     room.currentVideoUrl = ''; room.currentPrompt = ''; room.currentVotes = {};

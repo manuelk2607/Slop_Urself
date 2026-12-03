@@ -66,6 +66,25 @@ try {
         await guest.screenshot({ path: artifactPath(`slopurself-${mode}-mobile.png`), fullPage: true });
         for (const page of pages) { await page.locator('#leaveRoomButton').click(); await visible(page, 'screenLobby'); }
     }
+    await host.locator('#createRoomButton').click(); await visible(host, 'screenRoomLobby');
+    const code = await host.locator('#displayRoomCode').innerText();
+    await guest.locator('#roomCodeInput').fill(code);
+    await guest.locator('#joinRoomButton').click(); await visible(guest, 'screenRoomLobby');
+    await host.locator('#gameMode').selectOption('archive-vote');
+    await host.locator('#startGameButton').click(); await Promise.all(pages.map(page => visible(page, 'screenVoting')));
+    const clip = await guest.locator('#votingVideoPlayer').getAttribute('src');
+    await host.locator('[data-points="5"]').click();
+    await host.getByText('Bewertung gespeichert. Abgaben: 1/2', { exact: true }).waitFor();
+    await host.locator('#leaveRoomButton').click(); await visible(host, 'screenLobby');
+    await guest.getByText(/hat das Spiel verlassen/).waitFor();
+    assert.equal(await guest.locator('#votingVideoPlayer').getAttribute('src'), clip);
+    await guest.locator('[data-points="3"]').click(); await visible(guest, 'screenResult');
+    await guest.locator('#nextRoundButton').click(); await visible(guest, 'screenVoting');
+    await guest.locator('[data-points="5"]').click(); await visible(guest, 'screenGameOver');
+    const results = await guest.locator('#archiveRanking li').allTextContents();
+    assert.equal(results.length, 2);
+    assert.ok(results.some(result => /4\.0 \/ 5 \(2 Stimmen\)/.test(result)), 'The first clip retains both ratings.');
+    await guest.locator('#leaveRoomButton').click(); await visible(guest, 'screenLobby');
     assert.deepEqual(errors, []);
-    console.log('PASS: both archive modes with zero GPU quota, independent scores, every-voter best-of, rotating guessing judge, invitations, playback, reload and mobile layout.');
+    console.log('PASS: both archive modes with zero GPU quota, independent scores, every-voter best-of, rotating guessing judge, invitations, playback, reload, mobile layout and accepted votes surviving host departure.');
 } finally { await browser?.close(); server.kill('SIGTERM'); await exited; await rm(directory, { recursive: true, force: true }); }
