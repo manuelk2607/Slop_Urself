@@ -19,7 +19,9 @@ Chromium und WebKit bestätigten die Startseite, das Übernahmeformular in
 DE/EN, erhaltene Formulareingaben beim Sprachwechsel und die erneute
 Worlds-Anmeldung nach Sitzungsablauf. Die Produktionsprüfungen prüfen nach
 dem Upload auch, dass eine lokale Anmeldung keine Sitzung ausstellt.
-Entwurf, kein Produktions-Upload.
+Die [GitHub-Prüfung](https://github.com/manuelk2607/Slop_Urself/actions/runs/47010629658)
+für `4efc401` bestand mit Chromium, PostgreSQL 17, macOS WebKit und
+CPU-Sicherheitsprüfungen. Entwurf, kein Produktions-Upload.
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
