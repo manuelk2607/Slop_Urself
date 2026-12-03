@@ -57,6 +57,13 @@ const forged = await fetch(new URL('/api/session', origin), { method: 'POST', re
     headers: { origin: 'https://foreign.invalid', 'content-type': 'application/json' },
     body: JSON.stringify({ mode: 'create', username: 'NeverCreated' }), signal: AbortSignal.timeout(20_000) });
 assert.equal(forged.status, 403, 'Foreign-origin registration rejected before writes.');
+const localSignIn = await fetch(new URL('/api/session?ui_locales=en', origin), { method: 'POST', redirect: 'manual',
+    headers: { origin: origin.origin, 'content-type': 'application/json' },
+    body: JSON.stringify({ mode: 'login', username: crypto.randomUUID().slice(0, 15) }), signal: AbortSignal.timeout(20_000) });
+assert.equal(localSignIn.status, 409, 'Local sign-in must require Worlds without creating a session.');
+assert.equal(localSignIn.headers.get('set-cookie'), null);
+assert.equal((await localSignIn.json() as {code?: string}).code, 'worlds_required');
+probes.push({ path: '/api/session (local sign-in rejected)', status: localSignIn.status });
 const producer = await fetch(new URL('/api/producer/claim', origin), { method: 'POST', redirect: 'manual',
     headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: 'deliberately-invalid-test-permit' }), signal: AbortSignal.timeout(20_000) });
 assert.equal(producer.status, 503, 'Blocked release must never acknowledge a producer GPU claim.');

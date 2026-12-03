@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## Ausschließliche Worlds-Anmeldung, 3. Dezember 2026
+
+Im Zweig `fix/slop-worlds-only-sign-in` beginnt jede neue Anmeldung im
+Worlds Hub. Der bisherige lokale Anmelde-Endpunkt legt im Worlds-Betrieb
+keine Sitzung an. Bereits gültige lokale Sitzungen behalten genau ihren
+ursprünglichen Ablaufzeitpunkt. Für die passwortgeschützte Altprofilübernahme
+prüft Slop Urself nach einer frischen Worlds-Anmeldung den ursprünglichen
+Benutzernamen und das Passwort. Die bestandswahrende Zuordnung, Auditierung,
+Ratenbegrenzung und Sperre für öffentliche Besitzerprofil-Übernahmen gelten
+weiter. Ein übernommenes Profil behält dieselbe Spieler-ID und damit seine
+Spieldaten und persönliche Hugging-Face-Verbindung. Eine Schemaänderung ist
+für die Veröffentlichung nicht erforderlich.
+
+291 Unit-Tests (ein optionaler Skip), die gezielten Worker- und
+Übernahmetests, Typprüfung, Build und der Cloudflare-Trockenlauf bestanden.
+Chromium und WebKit bestätigten die Startseite, das Übernahmeformular in
+DE/EN, erhaltene Formulareingaben beim Sprachwechsel und die erneute
+Worlds-Anmeldung nach Sitzungsablauf. Die Produktionsprüfungen prüfen nach
+dem Upload auch, dass eine lokale Anmeldung keine Sitzung ausstellt.
+Entwurf, kein Produktions-Upload.
+
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
 - 3. Dezember: `4e8ba87` auf `main` stellt im HF-Dialog klar, dass ein
