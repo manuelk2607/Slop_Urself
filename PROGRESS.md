@@ -2,6 +2,21 @@
 
 ## Produktiver Plattform-Release – 1. Dezember 2026
 
+- 3. Dezember: `4e8ba87` auf `main` stellt im HF-Dialog klar, dass ein
+  persönliches Konto auch für Archivpartien erforderlich ist. Die bisherige
+  Aussage zur persönlichen ZeroGPU-Abrechnung wurde entfernt, bis der
+  Nachweis für die aktuelle Architektur vorliegt. Reine Textkorrektur.
+  Build, Wrangler-Trockenlauf und der HF-Gerätefluss in Chromium und
+  WebKit mit simulierten HF-Antworten bestanden. Worlds-Schema und Vorhandensein
+  der erforderlichen Worker-Secrets lesend bestätigt. Worker
+  `cfff5116-3a65-4d3e-a711-b0d6ddd50ee7` zu 100 Prozent im Deployment
+  `a9149bb2-777a-4612-8957-e58705aedc49`, Rücknahme `2ea1ef98-72db-4627-bbce-42b72bb416b0`.
+  Aktualisierter Text, 17 Live-Prüfabfragen und weiter aktive KI-Sperre mit
+  Producer-Claim 503 bestätigt. Kein GPU-Auftrag und keine Datenbankänderung.
+  [GitHub-Testlauf für 4e8ba87](https://github.com/manuelk2607/Slop_Urself/actions/runs/47006338044)
+  beim Eintrag noch in Ausführung. Ein neues sichtbares Spielfenster hat das
+  bestehende Worlds-Spielprofil geöffnet und die HF-Gerätebestätigung
+  übergeben. Persönliche Verknüpfung und angemeldete Archivpartie noch offen.
 - Integrationsstand 22e3bae auf main. Audit-Schutz und produktive
   Worlds-Anmeldung sind zusammengeführt. Private Medien und Statistiken,
   eindeutige Stimmen, Wiederaufnahme und die getrennte HF-Kontoverknüpfung
@@ -162,9 +177,10 @@
   Doppelaufträge und die Produktionssperre. Erneut live geprüft: Der
   gepinnte Producer hat das Modell geladen und bleibt im Vorbereitungsmodus.
   Kein neuer App-Deploy und kein GPU-Auftrag für diese Bereinigung.
-- Nächste Schritte: Nach Rückgabe der Browsersteuerung die Worlds-Sitzung
-  prüfen und den abgelaufenen HF-Gerätecode neu anfordern. Nach
-  Gerätefreigabe Raum, Archivwiedergabe und Archivpartie live abnehmen. Nur nach
+- Nächste Schritte: Nach Rückgabe der Browsersteuerung die persönliche
+  HF-Verbindung prüfen. Bei abgelaufenem Gerätecode eine neue Bestätigung
+  vorbereiten. Nach Gerätefreigabe Raum, Archivwiedergabe und Archivpartie
+  live abnehmen. Nur nach
   bestätigter HF-Zuordnung und erfüllter
   Moderationsfreigabe die zwei genehmigten kostenlosen Testvideos starten.
   Historische Nachweise
