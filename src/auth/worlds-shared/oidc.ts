@@ -50,7 +50,9 @@ async function beginLogin(request:Request,config:AuthConfig) {
   const requestUrl=new URL(request.url);
   await config.store.putTransaction(await hash(binding),{verifier,state,nonce,next:safeNext(requestUrl.searchParams.get('next'),config.returnPaths),expires:Date.now()+600_000,reauth});
   authorization.search=new URLSearchParams({client_id:config.clientId,response_type:'code',redirect_uri:config.origin+'/auth/callback',scope:'openid profile email',code_challenge:await oauth.calculatePKCECodeChallenge(verifier),code_challenge_method:'S256',state,nonce}).toString();
-  if(reauth)authorization.searchParams.set('max_age','300');
+  authorization.searchParams.set('prompt','login');
+  // The Worlds login page also needs max_age to stop its existing-session continuation.
+  authorization.searchParams.set('max_age','0');
   if(config.resource)authorization.searchParams.set('resource',config.resource);
   const uiLocale=requestUrl.searchParams.get('ui_locales');if(uiLocale==='de'||uiLocale==='en')authorization.searchParams.set('ui_locales',uiLocale);
   // Registration, verification and password recovery are handled by the IdP's login UI.

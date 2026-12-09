@@ -20,7 +20,11 @@ function fixture() {
     const original = globalThis.fetch;
     globalThis.fetch = async (input, options) => {
         const url = String(input), token = new Headers(options?.headers).get('authorization')?.replace('Bearer ', '') || '';
-        if (url.endsWith('/oauth/device')) { deviceUsed = false; return Response.json({ device_code: 'secret-device-code', user_code: 'ABCD-1234', verification_uri: 'https://hf.co/oauth/device', expires_in: 300, interval: 5 }); }
+        if (url.endsWith('/oauth/device')) {
+            deviceUsed = false;
+            return Response.json({ device_code: 'secret-device-code', user_code: 'ABCD-1234',
+                verification_uri: 'https://hf.co/oauth/device', verification_uri_complete: 'https://huggingface.co/oauth/device?user_code=ABCD-1234', expires_in: 300, interval: 5 });
+        }
         if (url.endsWith('/oauth/token')) {
             const body = new URLSearchParams(String(options?.body));
             if (body.has('device_code')) {
@@ -192,13 +196,16 @@ test('HF device approval survives reload, throttles provider polling, binds the 
         const account = { id: 'a', name: 'a', identityProof: 'owner' as const, expiresAt: now + 60_000 }, origin = 'https://game.test';
         const start = await f.connections.startDevice(account, origin);
         assert.equal(start.userCode, 'ABCD-1234');
+        assert.equal(start.verificationUrl, 'https://huggingface.co/oauth/device');
         assert.equal(JSON.stringify([...f.data.values()]).includes('secret-device-code'), false);
         assert.equal((await f.connections.deviceStatus(start.nonce, 'b', origin)).pending, false);
         assert.equal((await f.connections.pollDevice('wrong-browser', account, origin)).connected, undefined);
         assert.equal((await f.connections.pollDevice(start.nonce, account, origin)).pending, true);
         assert.equal(f.devicePolls(), 0);
         const resumed = new HfConnections(f.storage, f.config);
-        assert.equal((await resumed.deviceStatus(start.nonce, 'a', origin)).pending, true);
+        const resumedDevice = await resumed.deviceStatus(start.nonce, 'a', origin);
+        assert.equal(resumedDevice.pending, true);
+        assert.equal(resumedDevice.verificationUrl, start.verificationUrl);
         now += 5000;
         assert.equal((await resumed.pollDevice(start.nonce, account, origin)).pending, true);
         assert.equal(f.devicePolls(), 1);

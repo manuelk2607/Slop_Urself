@@ -146,7 +146,7 @@ test('new Worlds profiles require the verified browser and never reuse or replac
     } finally { await db.close(); }
 });
 
-test('production Worlds sign-in requires the exact live database and client and keeps the transition available', async () => {
+test('production Worlds sign-in requires the exact live database and client and prompts for login', async t => {
     const origin = 'https://slopurself.maki26.workers.dev';
     const production = {
         WORLDS_PRODUCTION_ENABLED: 'true',
@@ -170,6 +170,24 @@ test('production Worlds sign-in requires the exact live database and client and 
     const html = await account.text();
     assert.match(html, /Mit Worlds anmelden/);
     assert.doesNotMatch(html, /Testversion/);
+    t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+        assert.equal(String(input), production.WORLDS_ISSUER + '/.well-known/openid-configuration');
+        return Response.json({issuer: production.WORLDS_ISSUER, authorization_endpoint: production.WORLDS_ISSUER + '/oauth2/authorize',
+            code_challenge_methods_supported: ['S256']});
+    });
+    const transactionQuery = async (sql: string) => {
+        assert.match(sql, /^INSERT INTO public\.worlds_auth_transactions/);
+        return [];
+    };
+    const start = await worldsResponse(new Request(origin + '/auth/start?ui_locales=de&prompt=none', {
+        headers: {'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document'},
+    }), worldsConfig(production, transactionQuery), {}, {} as never, transactionQuery);
+    assert.equal(start.status, 303);
+    const authorize = new URL(start.headers.get('location')!);
+    assert.equal(authorize.searchParams.get('prompt'), 'login');
+    assert.equal(authorize.searchParams.get('ui_locales'), 'de');
+    assert.equal(authorize.searchParams.get('max_age'), '0');
+    assert.match(start.headers.get('set-cookie') || '', /^__Host-worlds-transaction=/);
     const config = await worker.fetch(new Request(origin + '/api/config'), production as unknown as Env);
     const data = await config.json() as { worldsTransition: boolean; hfRequired: boolean };
     assert.equal(data.worldsTransition, true);
@@ -544,6 +562,8 @@ test('Slop Worlds linking checks both proofs and atomically keeps the local prof
         assert.equal(start.status, 303);
         authorization = new URL(start.headers.get('location')!);
         assert.equal(authorization.searchParams.get('code_challenge_method'), 'S256');
+        assert.equal(authorization.searchParams.get('prompt'), 'login');
+        assert.equal(authorization.searchParams.get('max_age'), '0');
         const callbackRequest = new Request(origin + '/auth/callback?' + new URLSearchParams({code: 'fixture-code',
             state: authorization.searchParams.get('state')!}), {headers: {cookie: start.headers.getSetCookie()[0].split(';')[0]}});
         const callback = await worldsResponse(callbackRequest, config, local, profiles, query);

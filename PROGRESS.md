@@ -1,5 +1,17 @@
 # Slop Urself – Worlds-Integration
 
+## Bewusste Anmeldung, 9. Dezember 2026
+
+- Neue Worlds-Anmeldungen fordern die Anmeldemaske mit `prompt=login` und
+  `max_age=0` an. Bestehende Spielsitzungen werden beim Neuladen erkannt.
+  Der HF-Dialog öffnet die
+  offizielle Verifizierungsseite ohne vorausgefüllten Code. Der Code bleibt
+  zur manuellen Eingabe im Dialog sichtbar, auch nach Wiederaufnahme.
+- 292 Unit-Tests (ein optionaler Skip), Worlds- und HF-Browsertests in Chromium,
+  beide workerd-Integrationstests, Typprüfung, Build und Wrangler-Trockenlauf
+  bestanden. Die produktive Worlds-Oberfläche zeigte mit simulierter aktiver
+  Sitzung erst mit `max_age=0` zuverlässig die Anmeldemaske. Keine Datenmigration.
+
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 
 - Worker `010325c5-87b5-45dc-9ad7-bfde681c6f00` erneut über `/api/release`

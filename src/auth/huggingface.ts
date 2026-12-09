@@ -44,7 +44,7 @@ async function hfFetch(url: string, options: RequestInit, code: HfOAuthError['co
 }
 interface Pending { account: Account; verifier: string; nonce: string; origin: string; expiresAt: number }
 interface ReceivedGrant { access_token: string; expires_in: number; token_type: string; receivedAt: number; connection: string }
-interface PendingDevice { account: Account; origin: string; client: string; deviceCode: string; userCode: string; verificationUrl: string; interval: number; nextPollAt: number; expiresAt: number; grant?: ReceivedGrant; completed?: { connection: string; expiresAt: number } }
+interface PendingDevice { account: Account; origin: string; client: string; deviceCode: string; userCode: string; interval: number; nextPollAt: number; expiresAt: number; grant?: ReceivedGrant; completed?: { connection: string; expiresAt: number } }
 interface Sealed { iv: string; data: string; expiresAt: number; keyId?: string }
 export const HF_VAULT_ACCOUNT_LIMIT = 16;
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -236,8 +236,8 @@ export class HfConnections {
         const response = await fetch('https://huggingface.co/oauth/device', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({ client_id: client, scope: 'openid profile read-billing' }), signal: AbortSignal.timeout(15_000) });
         if (!response.ok) throw new Error('Hugging Face konnte die Verbindung nicht starten. Bitte später erneut versuchen.');
-        const result = await boundedJson(response, 16_384) as { device_code?: unknown; user_code?: unknown; verification_uri?: unknown; verification_uri_complete?: unknown; interval?: unknown; expires_in?: unknown };
-        const verification = new URL(String(result.verification_uri_complete || result.verification_uri));
+        const result = await boundedJson(response, 16_384) as { device_code?: unknown; user_code?: unknown; verification_uri?: unknown; interval?: unknown; expires_in?: unknown };
+        const verification = new URL(String(result.verification_uri));
         if (!['https://huggingface.co', 'https://hf.co'].includes(verification.origin) || verification.pathname !== '/oauth/device' || verification.username || verification.password
             || typeof result.device_code !== 'string' || !result.device_code || result.device_code.length > 8192
             || typeof result.user_code !== 'string' || !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(result.user_code)
@@ -245,13 +245,13 @@ export class HfConnections {
         const nonce = random(), interval = Math.max(5, Number.isFinite(result.interval) ? Number(result.interval) : 5);
         const pending: PendingDevice = { account: { id: account.id, name: account.name, expiresAt: account.expiresAt, issuedAt:account.issuedAt, authVersion: account.authVersion,
             worldsSessionKey: account.worldsSessionKey, identityProof: account.identityProof }, origin, client,
-            deviceCode: result.device_code, userCode: result.user_code, verificationUrl: verification.href, interval, nextPollAt: Date.now() + interval * 1000,
+            deviceCode: result.device_code, userCode: result.user_code, interval, nextPollAt: Date.now() + interval * 1000,
             expiresAt: Date.now() + Math.min(600, Number(result.expires_in)) * 1000 };
         await this.save(`hf-device:${nonce}`, pending);
         return { ...this.deviceView(pending), nonce };
     }
     private deviceView(pending: PendingDevice) {
-        return { pending: true, userCode: pending.userCode, verificationUrl: pending.verificationUrl, expiresAt: pending.expiresAt,
+        return { pending: true, userCode: pending.userCode, verificationUrl: 'https://huggingface.co/oauth/device', expiresAt: pending.expiresAt,
             retryAfter: Math.max(1, Math.ceil((pending.nextPollAt - Date.now()) / 1000)) };
     }
     private async device(nonce: string | undefined, accountId: string, origin: string) {
