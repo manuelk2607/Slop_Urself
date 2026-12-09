@@ -1,5 +1,22 @@
 # Slop Urself – Worlds-Integration
 
+## Stand der produktiven Abnahme, 9. Dezember 2026
+
+- Worker `010325c5-87b5-45dc-9ad7-bfde681c6f00` erneut über `/api/release`
+  bestätigt. Persönliche HF-Verbindung wird benötigt, echte KI-Generierung
+  bleibt gesperrt. Kein GPU-Auftrag und kein Deployment.
+- Zwei verschiedene Worlds-Spielprofile waren am 3. Dezember in getrennten
+  Sitzungen sichtbar. Für den erneuten Test stellte Worlds das bestehende
+  Gastgeberprofil wieder her. Nach Erneuerung der HF-Verbindung zeigte das
+  Spiel 300/300 ZeroGPU-Sekunden. Die Best-of-Lobby wurde erfolgreich eröffnet.
+  Für die Zwei-Spieler-Abnahme muss das zweite Profil mit seinem eigenen
+  HF-Konto gleichzeitig beitreten. Danach stehen gemeinsame Wiedergabe,
+  Wiederverbindung, Stimmen und Endwertung zur Prüfung an.
+- Die [Hugging-Face-Rückfrage](https://github.com/huggingface/hub-docs/issues/2966)
+  zur Auftragszuordnung ist offen und ohne Antwort. Das abgerufene Kontingent
+  belegt den lesenden Zugriff. Die Zuordnung einer tatsächlichen Inferenz
+  und die Qualifikation der Moderation für Spielermedien bleiben offen.
+
 ## Sicherheitsupdates für Abhängigkeiten, 3. Dezember 2026 (M14)
 
 - Engine.IO im Node-Server auf 6.6.13 aktualisiert. Socket.IO und Miniflare
@@ -22,7 +39,9 @@
   und die vollständige lokale Chromium-/WebKit- und workerd-Matrix mit 103
   PASS-Meldungen. Die ersten lokalen Anläufe scheiterten am Browserpfad und
   an den macOS-Startrechten. Der Lauf mit dem vorhandenen Browserpfad und
-  freigegebenem Browserstart endete mit Exitcode 0.
+  freigegebenem Browserstart endete mit Exitcode 0. `125a7ec` liegt auf `main`.
+  Die [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/47219191953)
+  bestand für Chromium mit PostgreSQL 17, macOS WebKit und CPU-Sicherheitsprüfungen.
 
 ## Ausschließliche Worlds-Anmeldung, 3. Dezember 2026
 
