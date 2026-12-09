@@ -8,9 +8,15 @@
   offizielle Verifizierungsseite ohne vorausgefüllten Code. Der Code bleibt
   zur manuellen Eingabe im Dialog sichtbar, auch nach Wiederaufnahme.
 - 292 Unit-Tests (ein optionaler Skip), Worlds- und HF-Browsertests in Chromium,
-  beide workerd-Integrationstests, Typprüfung, Build und Wrangler-Trockenlauf
-  bestanden. Die produktive Worlds-Oberfläche zeigte mit simulierter aktiver
-  Sitzung erst mit `max_age=0` zuverlässig die Anmeldemaske. Keine Datenmigration.
+  workerd- und PostgreSQL-17-Integrationstests, Typprüfung, Build und
+  Wrangler-Trockenlauf bestanden. Keine Datenmigration.
+- `56aa037` liegt auf `main` und `codex/worlds-audit-release`. Cloudflare
+  liefert Worker `6c91d428-fbfe-49cc-ba53-5716430692e6`. Alle 18
+  Produktionsprüfungen bestanden. Im Browsertest der veröffentlichten
+  Anmeldung blieb die Worlds-Anmeldemaske mit einer simulierten aktiven
+  Sitzung sichtbar. Eine erneute echte Anmeldung wurde dabei nicht durchgeführt.
+  Die [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/48404725819)
+  läuft separat. Rücknahmeversion `010325c5-87b5-45dc-9ad7-bfde681c6f00`.
 
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 
