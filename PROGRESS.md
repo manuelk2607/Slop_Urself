@@ -19,6 +19,48 @@
   ist vollständig grün (Chromium, WebKit auf macOS und CPU-Sicherheitsprüfungen).
   Rücknahmeversion `010325c5-87b5-45dc-9ad7-bfde681c6f00`.
 
+## Zwei-Spieler-Archivabnahme, 10. Dezember 2026
+
+- Die produktive Best-of-Partie mit zwei getrennten Worlds-Profilen und
+  persönlichen HF-Verbindungen bestand auf Worker
+  `6c91d428-fbfe-49cc-ba53-5716430692e6`. Ein Reload im zweiten Browser
+  stellte den ursprünglichen Raum in der Lobby und während der Abstimmung
+  wieder her. Beide synthetischen Clips waren fünf Sekunden lang und liefen
+  im Codex-Browser mit Medienstatus 4 ohne Fehler. Der Betreiber bestätigte
+  beide Wiedergaben im privaten Safari-Fenster.
+- Die Endwertung zeigte 4,5/5 und 4,0/5 mit je zwei Stimmen. Die beiden
+  Archivclips waren anschließend in der Statistik mit vollständigen
+  Medienmetadaten sichtbar. Anonyme Clipabrufe lieferten HTTP 401.
+  Die Datenbank bestätigte null neue Runden, Punkteänderungen oder
+  erzeugte Videos für die Archivpartie. Die zwei ausschließlich für die
+  Abnahme angelegten Testclips wurden samt Metadaten und Testquellraum
+  entfernt. Die erneute Bestandsabfrage fand keine Testobjekte mehr.
+- Für die Spielerliste gab es anfänglich keine gemeinsam zugänglichen
+  Archivclips. `0132f60` erklärt in diesem Fall die Ursache in der Lobby.
+  Der Commit liegt auf `main` und `codex/worlds-audit-release`.
+  293 Unit-Tests (ein optionaler Skip), Build, Typprüfung,
+  Wrangler-Trockenlauf und Archiv-Browsertests in Chromium und WebKit
+  bestanden. Die GitHub-Matrix
+  [48510669610](https://github.com/manuelk2607/Slop_Urself/actions/runs/48510669610)
+  bestand vollständig mit Chromium, macOS WebKit und CPU-Sicherheitsprüfungen.
+  Der Hinweis ist auf Worker `ff428ec1-f536-4605-b87f-35071de2b602`
+  veröffentlicht (Rücknahmeversion `6c91d428-fbfe-49cc-ba53-5716430692e6`).
+  Alle 18 Produktionsprüfungen bestanden. Das ausgelieferte Skript stimmt
+  bytegenau mit dem geprüften Build überein. Alle sieben Worlds-Tabellen
+  und die Audit-Spalte wurden lesend bestätigt. Die frühere Archivabnahme
+  verwendete den vorherigen Worker. Die HF-Kontopflicht und die KI-Sperre
+  sind aktiv. Der anonyme GPU-Claim erhält HTTP 503.
+- Keine GPU-Aufträge. Die persönliche Zuordnung eines tatsächlichen
+  ZeroGPU-Auftrags und die Produktionsfreigabe der Spielermoderation
+  bleiben offen. Hugging Face beschreibt persönliche Kontingente für
+  authentifizierte Space-Aufrufe, liefert in der Dokumentation aber keine
+  Bindung des im Test beobachteten opaken Scheduler-Subjekts an das
+  Spielerkonto. Die Anbieterfrage #2966 ist offen und ohne Kommentare.
+  Die öffentliche Generierung bleibt gesperrt.
+- Nächster interner Schritt (M31): Einen angenommenen Gradio-Auftrag auch
+  bei verlorener POST-Bestätigung über seine gespeicherte Sitzung abfragen,
+  ohne den Auftrag erneut einzureichen.
+
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 
 - Worker `010325c5-87b5-45dc-9ad7-bfde681c6f00` erneut über `/api/release`
