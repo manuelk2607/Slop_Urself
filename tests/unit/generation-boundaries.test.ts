@@ -80,11 +80,13 @@ test('a deployment during upload or malformed upload output cannot submit any GP
     } finally { globalThis.fetch = original; }
 });
 
-test('malformed submission IDs preserve the uncertain submitting job and never submit a second generation', async () => {
+test('malformed replies and gateway timeouts recover by session without a second submission', async () => {
     const original = globalThis.fetch;
     try {
-        for (const event_id of [42, {}, '', 'x'.repeat(121), 'path/escape', 'id\nnext', null]) {
-            const saved: AiJob[] = []; let posts = 0;
+        for (const completion of [42, {}, '', 'x'.repeat(121), 'path/escape', 'id\nnext', null, 408]) {
+            const saved: AiJob[] = [];
+            let posts = 0, polls = 0;
+            let sessionHash: string;
             const parameters = ['input_image', 'prompt', 'steps', 'duration_seconds'].map(parameter_name => ({ parameter_name, parameter_has_default: false, type: {} }));
             globalThis.fetch = async (input, options) => {
                 const moderated = moderationFixture(input, options); if (moderated) return moderated;
@@ -95,13 +97,32 @@ test('malformed submission IDs preserve the uncertain submitting job and never s
                 if (url.endsWith('/info')) return Response.json({ named_endpoints: { '/generate_video': { parameters } } });
                 if (url.endsWith('/config')) return Response.json({ ...testProviderSettings, dependencies: [{ id: 1, api_name: 'generate_video' }] });
                 if (url.endsWith('/upload')) return Response.json(['/tmp/a.png']);
-                assert.ok(url.endsWith('/queue/join')); posts++; return Response.json({ event_id });
+                if (url.endsWith('/queue/join')) {
+                    posts++;
+                    sessionHash = JSON.parse(String(options?.body)).session_hash;
+                    return completion === 408 ? new Response(null, { status: 408 }) : Response.json({ event_id: completion });
+                }
+                assert.equal(url, `${root}/gradio_api/queue/data?session_hash=${sessionHash}`);
+                assert.equal(options?.method, undefined);
+                assert.equal((options?.headers as Record<string, string>).Authorization, 'Bearer personal-fixture');
+                polls++;
+                if (polls === 1) return new Response('data: {"msg":"unexpected_error","session_not_found":true,"success":false}\n\n');
+                return new Response('data: {"msg":"process_completed","event_id":"recovered-id","success":true,"output":{"data":["video.mp4"]}}\n\n');
             };
             await assert.rejects(generateAiVideo(testImageData(1, 1), 'A tree waves in the wind', {
                 ...testModerationConfig, ...testProviderConfig, HF_TOKEN: 'personal-fixture', AI_PROVIDER_CHAIN: 'wan22,wan22-fast'
             }, undefined, undefined, { saveJob: async value => { saved.push(structuredClone(value)); } }), AiPendingError);
             assert.equal(saved.length, 1); assert.equal(saved[0].status, 'submitting'); assert.equal(saved[0].eventId, undefined);
+            await assert.rejects(resumeAiVideo(saved[0], {}), AiPendingError);
+            await assert.rejects(resumeAiVideo({ ...saved[0], sessionHash: 'untrusted' }, { HF_TOKEN: 'personal-fixture' }), AiPendingError);
+            assert.equal(polls, 0);
             await assert.rejects(resumeAiVideo(saved[0], { HF_TOKEN: 'personal-fixture' }), AiPendingError);
+            assert.equal(saved.length, 1, 'An unknown queue never settles the job.');
+            assert.equal(await resumeAiVideo(saved[0], { HF_TOKEN: 'personal-fixture' }, undefined,
+                { saveJob: async value => { saved.push(structuredClone(value)); } }), `${root}/video.mp4`);
+            assert.equal(saved[1]?.eventId, 'recovered-id');
+            assert.equal(saved[1]?.status, 'complete');
+            assert.equal(polls, 2);
             assert.equal(posts, 1, 'Neither a fallback nor resume may resubmit the uncertain job.');
         }
     } finally { globalThis.fetch = original; }

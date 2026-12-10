@@ -3,6 +3,10 @@ export class GradioProviderError extends Error {
     constructor(message: string, public code = 'provider_error') { super(message); }
 }
 
+export function isGradioEventId(value: unknown): value is string {
+    return typeof value === 'string' && /^[a-zA-Z0-9_-]{1,120}$/.test(value);
+}
+
 function providerFailure(value: unknown) {
     const message = (typeof value === 'string' ? value : JSON.stringify(value) || '').slice(0, 4096);
     if (/out of memory|OutOfMemoryError|CUDA.*memory/i.test(message)) return new GradioProviderError('Der GPU-Speicher des KI-Anbieters reicht für diesen Auftrag nicht aus.', 'provider_memory');
@@ -15,10 +19,11 @@ function providerFailure(value: unknown) {
     return new GradioProviderError('Der KI-Anbieter hat die Generierung ohne nähere Fehlerangabe abgebrochen.', message.trim() ? 'provider_unclassified' : 'provider_no_details');
 }
 
-export async function readQueueResult(response: Response, eventId: string, progress: AiProgress = () => {}): Promise<{ data: unknown[] }> {
+export async function readQueueResult(response: Response, expectedEventId: string | undefined, progress: AiProgress = () => {}): Promise<{ eventId: string; data: unknown[] }> {
     if (!response.body) throw new Error('Hugging Face hat keinen Ergebnisstream geliefert.');
     const reader = response.body.getReader(), decoder = new TextDecoder();
     let buffer = '', lastStage = '';
+    let recoveredEventId: string | undefined;
     try {
         while (true) {
             const { done, value } = await reader.read();
@@ -30,13 +35,22 @@ export async function readQueueResult(response: Response, eventId: string, progr
                 const raw = block.split('\n').filter(line => line.startsWith('data:')).map(line => line.slice(5).trim()).join('\n');
                 if (!raw) continue;
                 const message = JSON.parse(raw);
-                if (!message || (message.event_id && message.event_id !== eventId)) continue;
-                if (message.msg === 'server_stopped') throw new GradioProviderError('Der KI-Server wurde während der Erstellung unterbrochen.', 'provider_restart');
-                if (message.msg === 'unexpected_error') throw providerFailure(message.message);
-                if (message.msg === 'process_completed' && message.event_id === eventId) {
-                    if (message.success !== true) throw providerFailure(message.output?.error);
-                    if (!Array.isArray(message.output?.data)) throw new Error('Hugging Face lieferte kein Video-Ergebnis.');
-                    return { data: message.output.data };
+                if (!message || (expectedEventId && message.event_id && message.event_id !== expectedEventId)) continue;
+                // Gradio also sends these when a session has vanished. Only a
+                // correlated process_completed frame settles a generation.
+                if (message.msg === 'server_stopped' || message.msg === 'unexpected_error') throw new Error('Die KI-Warteschlange ist nicht verfügbar.');
+                const eventId: unknown = message.event_id;
+                if (!isGradioEventId(eventId)) continue;
+                if (message.msg !== 'estimation' && message.msg !== 'process_starts'
+                    && message.msg !== 'process_generating' && message.msg !== 'process_completed') continue;
+                if (!expectedEventId) {
+                    if (recoveredEventId && recoveredEventId !== eventId) throw new Error('Der KI-Ergebnisstream ist nicht eindeutig.');
+                    recoveredEventId = eventId;
+                }
+                if (message.msg === 'process_completed') {
+                    if (message.success === false) throw providerFailure(message.output?.error);
+                    if (message.success !== true || !Array.isArray(message.output?.data)) throw new Error('Hugging Face lieferte kein Video-Ergebnis.');
+                    return { eventId, data: message.output.data };
                 }
                 if (message.msg !== lastStage) {
                     if (message.msg === 'estimation') progress('Warte auf einen kostenlosen GPU-Platz...', 'queue');

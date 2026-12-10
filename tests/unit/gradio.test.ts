@@ -16,7 +16,7 @@ test('queue completion is correlated, handles split frames and finishes without 
         cancel() { cancelled = true; }
     }));
     const progress: string[] = [];
-    assert.deepEqual(await readQueueResult(response, 'wanted', value => progress.push(value)), { data: ['right.mp4'] });
+    assert.deepEqual(await readQueueResult(response, 'wanted', value => progress.push(value)), { eventId: 'wanted', data: ['right.mp4'] });
     assert.equal(cancelled, true);
     assert.match(progress[0], /GPU/); assert.match(progress[1], /berechnet/);
 });
@@ -41,4 +41,22 @@ test('queue previews, mismatched events and malformed terminal results cannot be
 test('oversized or invalid queue frames fail closed', async () => {
     await assert.rejects(readQueueResult(new Response(`data: ${'x'.repeat(1024 * 1024 + 1)}`), 'wanted'), /Ergebnisstream/);
     await assert.rejects(readQueueResult(new Response('data: invalid-json\n\n'), 'wanted'), SyntaxError);
+});
+
+test('a stream without a known ID needs one unambiguous terminal event', async () => {
+    const finished = frame({ msg: 'process_completed', event_id: 'accepted', success: true, output: { data: ['right.mp4'] } });
+    assert.deepEqual(await readQueueResult(new Response(frame({ msg: 'heartbeat' }) + finished), undefined),
+        { eventId: 'accepted', data: ['right.mp4'] });
+    await assert.rejects(readQueueResult(new Response(frame({ msg: 'estimation', event_id: 'foreign' }) + finished), undefined), /nicht eindeutig/);
+    await assert.rejects(readQueueResult(new Response(frame({ msg: 'process_completed', event_id: '/invalid', success: true, output: { data: ['wrong.mp4'] } })), undefined), /nicht abgeschlossen/);
+    await assert.rejects(readQueueResult(new Response(frame({ msg: 'process_completed', event_id: 'accepted', output: { data: ['wrong.mp4'] } })), undefined), /kein Video/);
+});
+
+test('missing Gradio sessions and restarts do not confirm a job failure', async () => {
+    for (const id of ['accepted', undefined]) {
+        for (const event of [{ msg: 'unexpected_error', session_not_found: true, success: false }, { msg: 'server_stopped' }]) {
+            await assert.rejects(readQueueResult(new Response(frame(event)), id),
+                error => error instanceof Error && !(error instanceof GradioProviderError));
+        }
+    }
 });

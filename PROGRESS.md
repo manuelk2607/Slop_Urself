@@ -57,9 +57,32 @@
   Bindung des im Test beobachteten opaken Scheduler-Subjekts an das
   Spielerkonto. Die Anbieterfrage #2966 ist offen und ohne Kommentare.
   Die öffentliche Generierung bleibt gesperrt.
-- Nächster interner Schritt (M31): Einen angenommenen Gradio-Auftrag auch
-  bei verlorener POST-Bestätigung über seine gespeicherte Sitzung abfragen,
-  ohne den Auftrag erneut einzureichen.
+
+## Wiederaufnahme nach verlorener HF-Bestätigung, 10. Dezember 2026 (M31)
+
+- Cloudflare und Node können einen bereits eingereichten Auftrag anhand
+  der vor dem Versand gespeicherten zufälligen Gradio-Sitzung abfragen.
+  Sie nutzen das an den Auftrag gebundene HF-Konto und prüfen Space sowie
+  Modellrevision vor der Abfrage und vor der Ergebnisübernahme. Ein
+  eindeutig zugeordnetes endgültiges Ergebnis speichert auch die
+  nachträglich ermittelte Event-ID.
+- Unklare Submit-Antworten, verschwundene Sitzungen und Neustartmeldungen
+  lösen keinen erneuten GPU-POST aus. Wenn Gradio die Sitzung schon
+  verworfen hat, bleibt der bestehende Auftrag bis zum bisherigen Timeout
+  ungeklärt. Das Ergebnis durchläuft weiterhin die Ausgabemoderation, bevor
+  es ein Spieler sehen kann.
+- 295 App-Tests (ein optionaler Skip), Typprüfung, Build und
+  Wrangler-Trockenlauf bestanden. workerd hat den angenommenen Auftrag
+  nach HTTP 408 über dasselbe Konto und dieselbe Sitzung abgerufen.
+  Die HF-Antworten waren simuliert und der zweite GPU-POST blieb aus.
+  Kein Videoauftrag an Hugging Face. GitHub-Matrix und Veröffentlichung
+  dieses Pakets stehen aus.
+- Der gepinnte öffentliche Wan-Space meldet `SLEEPING` und SHA
+  `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`. Die lesende Abfrage hat
+  den Space nicht gestartet. Issue #2966 ist weiterhin offen ohne
+  Antwort. Die nächste GPU-Abnahme setzt weiterhin einen überprüfbaren
+  Nachweis der Auftragszuordnung, eine geeignete Spielermoderation und
+  eine gültige zeitlich begrenzte Testfreigabe voraus.
 
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 

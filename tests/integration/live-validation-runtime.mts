@@ -13,7 +13,7 @@ const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/
 const secret = 'workerd-only-live-validation-fixture-key-at-least-32';
 const contents = `
 import worker, {ServiceDurableObject} from './src/server/cloudflare/worker';
-import {generateAiVideo} from './src/ai/generation';
+import {AiPendingError,generateAiVideo,resumeAiVideo} from './src/ai/generation';
 import {validationConfig,ValidationLedger,parseValidationCampaign,VALIDATION_PAIR,digest} from './src/security/live-validation';
 import {buildVideoPrompt} from './src/shared/video-prompt';
 const images=${JSON.stringify(images)}, jobs=${JSON.stringify([jobA, jobB])};
@@ -35,7 +35,15 @@ export default {async fetch(request,env){
  if(path.startsWith('/run/')){
   const index=path.endsWith('b')?1:0,c=parseValidationCampaign(env.LIVE_VALIDATION_CAMPAIGN);
   const config={...validationConfig(env,c.room,{id:jobs[index],accountId:c.members[index].accountId}),HF_TOKEN:'personal-fixture-'+(index?'b':'a')};
-  try{return Response.json({url:await generateAiVideo(images[index],VALIDATION_PAIR[index].prompt,config,()=>{},async()=>{}, {resultTimeoutMs:1000})});}
+  let checkpoint;
+  const lifecycle={ resultTimeoutMs:1000, saveJob:async job=>{checkpoint=structuredClone(job);} };
+  try{
+   const url=await generateAiVideo(images[index],VALIDATION_PAIR[index].prompt,config,()=>{},async()=>{},lifecycle).catch(error=>{
+    if(index!==1 || !(error instanceof AiPendingError) || checkpoint?.status!=='submitting')throw error;
+    return resumeAiVideo(checkpoint,config,undefined,lifecycle);
+   });
+   return Response.json({url,eventId:checkpoint?.eventId});
+  }
   catch{return Response.json({rejected:true},{status:409});}
  }
  return worker.fetch(request,env);
@@ -46,6 +54,7 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' = 'evaluation';
 const allocations: string[] = [], joins: string[] = [];
+const queued = new Map<string, string>();
 runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, workers: [{ config: {
     name: 'bounded-generation-test', compatibilityDate: '2026-10-03', manifest: { mainModule: 'worker.js', modules: { 'worker.js': { type: 'esm', contents: bundle.outputFiles[0].text } } },
     exports: { TestServices: { type: 'durable-object', storage: 'sqlite' } },
@@ -68,14 +77,20 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     if (url.pathname === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
     if (url.pathname === '/gradio_api/upload') return Response.json(['/tmp/fixture/input.png']);
     if (url.pathname === '/gradio_api/queue/join') {
-        const body = await request.json() as { data: unknown[] }; joins.push(subject);
+        const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
         assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 50); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });
         if (claim.status !== 201) return Response.json({}, { status: 503 });
-        allocations.push(subject); return Response.json({ event_id: 'fixture-event' });
+        allocations.push(subject); queued.set(body.session_hash, subject);
+        if (mode === 'index-lag') return new Response(null, { status: 408 });
+        return Response.json({ event_id: `event-${subject}` });
     }
-    if (url.pathname === '/gradio_api/queue/data') return new Response('data: ' + JSON.stringify({ msg: 'process_completed', event_id: 'fixture-event', success: true, output: { data: [{ url: 'https://manuel2607-slopurself-wan22-validated.hf.space/private-videos/fixture.mp4' }] } }) + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    if (url.pathname === '/gradio_api/queue/data') {
+        assert.equal(request.method, 'GET');
+        assert.equal(queued.get(url.searchParams.get('session_hash')!), subject);
+        return new Response('data: ' + JSON.stringify({ msg: 'process_completed', event_id: `event-${subject}`, success: true, output: { data: [{ url: 'https://manuel2607-slopurself-wan22-validated.hf.space/private-videos/fixture.mp4' }] } }) + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
+    }
     throw Error('Unexpected simulated outbound path');
 } } } }] });
 try {
@@ -83,11 +98,15 @@ try {
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
     mode = 'drift'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
     mode = 'normal'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 200);
-    mode = 'index-lag'; assert.equal((await runtime.dispatchFetch('https://game.test/run/b')).status, 200);
+    mode = 'index-lag';
+    const recovered = await runtime.dispatchFetch('https://game.test/run/b');
+    assert.equal(recovered.status, 200);
+    assert.equal((await recovered.json() as { eventId: string }).eventId, 'event-fixture-b');
+    assert.deepEqual(joins, ['fixture-a', 'fixture-b'], 'A lost response must not call queue/join again');
     assert.deepEqual(allocations, ['fixture-a', 'fixture-b']);
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.deepEqual(allocations, ['fixture-a', 'fixture-b'], 'A replay can never allocate again, even with a newly signed permit');
     const config = await (await runtime.dispatchFetch('https://game.test/api/config')).json() as { generationBlocked: boolean };
     assert.equal(config.generationBlocked, true);
-    console.info('PASS: real workerd bounded generation flow binds two personal credentials, exact inputs, 50-step model pins and durable claims; evaluation/drift/replay rejected; all providers simulated, zero GPU calls.');
+    console.info('PASS: workerd binds two personal credentials, exact inputs, model pins and durable claims, and recovers a lost submission reply without rejoining. Providers simulated, zero GPU calls.');
 } finally { await runtime.dispose(); }

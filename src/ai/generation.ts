@@ -5,7 +5,7 @@ import { normalizeImage } from '../security/images';
 import { moderateInput, validatePrompt, type ModerationConfig } from '../security/moderation';
 import { approvedProvider, verifyProviderIdentity, verifyWanParameters, verifyPinnedProvider, ProviderTrustError, type ProviderIdentity } from './provider-trust';
 import { boundedJson } from '../server/body';
-import { GradioProviderError as AiProviderError, readQueueResult } from './gradio';
+import { GradioProviderError as AiProviderError, isGradioEventId, readQueueResult } from './gradio';
 import { logAiEvent, type AiTelemetry } from './telemetry';
 import type { AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
@@ -63,6 +63,7 @@ class AiHttpError extends Error {
     constructor(public status: number) { super(`Hugging Face HTTP ${status}`); }
 }
 const HF_SPACE_ROOT = /^https:\/\/[a-z0-9-]+\.hf\.space(?:\/--replicas\/[a-z0-9][a-z0-9-]{0,79})?$/;
+const GENERATED_SESSION_HASH = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const jobFields = (job: AiJob, lifecycle: AiLifecycle) => ({ ...lifecycle.context, provider: job.provider,
     steps: job.steps, durationSeconds: job.durationSeconds, elapsedMs: Math.max(0, Date.now() - job.submittedAt) });
 interface ApiParameter {
@@ -146,7 +147,7 @@ export function orderProviderValues(parameters: ApiParameter[], values: Record<s
 
 export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiProgress = () => {}, lifecycle: AiLifecycle = {}) {
     if (!HF_SPACE_ROOT.test(job.root) || !/^\/[a-zA-Z0-9_-]+$/.test(job.endpoint)
-        || (job.eventId && !/^[a-zA-Z0-9_-]{1,120}$/.test(job.eventId))
+        || (job.eventId && !isGradioEventId(job.eventId))
         || (job.sessionHash && !/^[a-zA-Z0-9_-]{1,120}$/.test(job.sessionHash))) throw new Error('Ungültiger gespeicherter KI-Auftrag.');
     if (job.status === 'complete' && job.videoUrl) return job.videoUrl;
     if (job.status === 'failed') throw new AiProviderError('Der KI-Provider hat die Generierung abgebrochen.');
@@ -154,8 +155,10 @@ export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiPr
         logAiEvent('expired', { ...jobFields(job, lifecycle), errorCode: 'status_unknown' });
         throw new AiExpiredError();
     }
-    // A lost POST response is ambiguous. Never issue another GPU job blindly.
-    if (!job.eventId) throw new AiPendingError(job);
+    // A lost POST response is ambiguous. Only query the unique, server-generated
+    // session saved before submission, using the job owner's HF credential.
+    if (!job.eventId && (job.status !== 'submitting' || !job.sessionHash
+        || !GENERATED_SESSION_HASH.test(job.sessionHash) || !config.HF_TOKEN || !job.providerIdentity)) throw new AiPendingError(job);
     const verify = async () => {
         if (config.AI_PROVIDER === 'mock') return;
         if (!job.providerIdentity) throw new ProviderTrustError();
@@ -176,11 +179,14 @@ export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiPr
             headers: personalHfHeaders(resultUrl, config.HF_TOKEN),
             signal: AbortSignal.timeout(lifecycle.resultTimeoutMs || 180_000)
         });
-        if (!response.ok) throw new AiHttpError(response.status);
-        const result = job.sessionHash ? await readQueueResult(response, job.eventId, progress) : parseServerSentResult(await response.text());
-        const videoUrl = extractVideoUrl(result, job.root);
+        if (!response.ok) { await response.body?.cancel(); throw new AiHttpError(response.status); }
+        const queued = job.sessionHash ? await readQueueResult(response, job.eventId, progress).catch(async error => {
+            if (error instanceof AiProviderError) await verify();
+            throw error;
+        }) : undefined;
+        const videoUrl = extractVideoUrl(queued ?? parseServerSentResult(await response.text()), job.root);
         await verify();
-        const completed: AiJob = { ...job, status: 'complete', videoUrl };
+        const completed: AiJob = { ...job, eventId: queued?.eventId ?? job.eventId, status: 'complete', videoUrl };
         await lifecycle.saveJob?.(completed);
         logAiEvent('completed', jobFields(completed, lifecycle));
         return videoUrl;
@@ -307,7 +313,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             // A malformed POST response is ambiguous, just like a lost one.
             // Keep the persisted submitting job; never bind an unusable ID or
             // blindly repeat the GPU submission.
-            if (typeof started?.event_id !== 'string' || !/^[a-zA-Z0-9_-]{1,120}$/.test(started.event_id)) throw new Error('Hugging Face hat keine gültige Event-ID geliefert.');
+            if (!isGradioEventId(started?.event_id)) throw new Error('Hugging Face hat keine gültige Event-ID geliefert.');
             job = { ...job, eventId: started.event_id, status: 'running' };
             await lifecycle.saveJob?.(job);
             logAiEvent('submitted', { ...jobFields(job, lifecycle), attempt });
@@ -316,7 +322,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         } catch (error) {
             if (error instanceof ProviderTrustError) throw error;
             if (error instanceof AiPendingError || error instanceof AiExpiredError) throw error;
-            if (job?.status === 'submitting' && !(error instanceof AiHttpError && error.status >= 400 && error.status < 500)) throw new AiPendingError(job);
+            if (job?.status === 'submitting') throw new AiPendingError(job);
             if (job?.status === 'running' && !(error instanceof AiProviderError)) throw new AiPendingError(job);
             if (job) await lifecycle.saveJob?.({ ...job, status: 'failed' });
             if (error instanceof AiProviderError) providerError = error;
