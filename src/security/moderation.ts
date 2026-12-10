@@ -24,7 +24,7 @@ export function moderationConfigured(config: ModerationConfig) {
     } catch { return false; }
 }
 export function generationReleaseHeld(config: ModerationConfig) {
-    return ['blocked', 'bounded-validation'].includes(config.AI_GENERATION_RELEASE ?? '');
+    return config.AI_GENERATION_RELEASE !== 'qualified';
 }
 export function generationSafetyReady(config: ModerationConfig) {
     if (config.AI_PROVIDER !== 'mock' && generationReleaseHeld(config) && !validationScope(config)) throw unavailable();

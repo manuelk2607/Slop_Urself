@@ -821,7 +821,7 @@ test('expired, staging and newly disabled private input jobs are cleaned without
         for (const mode of ['expired', 'staging', 'blocked']) {
             const calls: string[] = [];
             const services = { idFromName: () => ({}), get: () => ({ fetch: async (r: Request) => { calls.push(new URL(r.url).pathname); return Response.json({ ok: true }); } }) };
-            const f = await fixture('IDLE', { ...testModerationConfig, AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: mode === 'blocked' ? 'blocked' : undefined,
+            const f = await fixture('IDLE', { ...testModerationConfig, AI_PROVIDER: 'wan22', ...(mode === 'blocked' ? { AI_GENERATION_RELEASE: 'blocked' } : {}),
                 SERVICES: services as never });
             const worker = f.worker as any, room = worker.room as Room;
             room.players[0].accountId = 'account-a';

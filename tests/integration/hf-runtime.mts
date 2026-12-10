@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { Response } from 'miniflare';
 import { cloudflareRuntime } from '../support/cloudflare';
+import { testModerationConfig } from '../support/moderation-fixture';
 
 let generations = 0;
 let quotaStatus = 200, tokenExchanges = 0, quotaRequests = 0;
-const runtime = await cloudflareRuntime({ bindings: { AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast', AUTH_MODE: '', HF_TOKEN: 'central', HF_OAUTH_CLIENT_ID: 'test-public-client' },
+const runtime = await cloudflareRuntime({ bindings: { ...testModerationConfig, AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast', AUTH_MODE: '', HF_TOKEN: 'central', HF_OAUTH_CLIENT_ID: 'test-public-client' },
     outboundService: async request => {
         const url = new URL(request.url), token = request.headers.get('authorization')?.replace('Bearer ', '');
         assert.equal(url.hostname, 'huggingface.co');

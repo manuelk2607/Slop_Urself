@@ -53,6 +53,7 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
     MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' = 'evaluation';
+const retiredProducerRevision = '15a332bbb6bd6a389c6a2ec92867846509732f22';
 const allocations: string[] = [], joins: string[] = [];
 const queued = new Map<string, string>();
 runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, workers: [{ config: {
@@ -71,8 +72,12 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     const subject = authorization!.endsWith('-a') ? 'fixture-a' : 'fixture-b';
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({ base: 300, current: 300, resetsAt: null });
-    if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? 'b'.repeat(40) : VALIDATION_PRODUCER_REVISION }] });
-    if (url.hostname === 'huggingface.co') return Response.json({ host: 'https://manuel2607-slopurself-wan22-validated.hf.space', sha: ['drift','index-lag'].includes(mode) ? 'b'.repeat(40) : VALIDATION_PRODUCER_REVISION, runtime: { sha: VALIDATION_PRODUCER_REVISION } });
+    if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? retiredProducerRevision : VALIDATION_PRODUCER_REVISION }] });
+    if (url.hostname === 'huggingface.co') return Response.json({
+        host: 'https://manuel2607-slopurself-wan22-validated.hf.space',
+        sha: mode === 'normal' || mode === 'evaluation' ? VALIDATION_PRODUCER_REVISION : retiredProducerRevision,
+        runtime: { sha: mode === 'drift' ? retiredProducerRevision : VALIDATION_PRODUCER_REVISION }
+    });
     if (url.pathname === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } });
     if (url.pathname === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
     if (url.pathname === '/gradio_api/upload') return Response.json(['/tmp/fixture/input.png']);

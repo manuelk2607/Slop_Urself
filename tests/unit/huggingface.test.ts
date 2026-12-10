@@ -8,11 +8,12 @@ import { storedProfiles } from '../../src/auth/profiles';
 import { ServiceDurableObject } from '../../src/server/cloudflare/services';
 import { roomSnapshot, remainingVideosFor, type Room } from '../../src/game/rules';
 import { verifyHfRoster } from '../../src/auth/hf-roster';
+import { testModerationConfig } from '../support/moderation-fixture';
 
 function fixture() {
     const data = new Map<string, any>();
     const storage: HfStorage = { get: async key => structuredClone(data.get(key)), put: async (key, value) => { data.set(key, structuredClone(value)); }, delete: async key => data.delete(key) };
-    const config = { AUTH_COOKIE_SECRET: 'test-signing-key-with-at-least-32-characters', HF_OAUTH_CLIENT_ID: 'public-test-client',
+    const config = { ...testModerationConfig, AUTH_COOKIE_SECRET: 'test-signing-key-with-at-least-32-characters', HF_OAUTH_CLIENT_ID: 'public-test-client',
         HF_TOKEN: 'central', AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast', AI_IMAGE_PROFILE: 'bounded' as const };
     const tokens: Record<string, { id: string; name: string }> = { central: { id: 'self', name: 'owner' } };
     const seconds: Record<string, number> = { self: 300 };
@@ -311,7 +312,7 @@ test('slow HF status and capacity reads do not block another account or atomic q
                 return original(url, init);
             };
             const slow = post(path, { connection: a.hfConnectionId, accountId: a.accountId, players: 1, participants: [a] });
-            await startedRequest;
+            await Promise.race([startedRequest, slow.then(() => { throw new Error('Expected the request to reach the quota fixture.'); })]);
             try {
                 const independent = Promise.all([post('/quota/release', { code: 'TEST' }), post('/hf/status', { connection: b.hfConnectionId, accountId: b.accountId })]);
                 const result = await Promise.race([independent, new Promise<never>((_, reject) => setTimeout(() => reject(new Error('Unrelated operations were blocked.')), 1000))]);

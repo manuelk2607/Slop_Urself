@@ -1,5 +1,6 @@
 import type { ModerationConfig } from '../../src/security/moderation';
 export const testModerationConfig = {
+    AI_GENERATION_RELEASE: 'qualified',
     MODERATION_URL: 'https://moderation.test/validate', MODERATION_SECRET: 'isolated-test-moderation-secret-at-least-32',
     MODERATION_POLICY_VERSION: 'test-policy-v1', MODERATION_MODEL_VERSION: 'test-only-never-deploy'
 } satisfies ModerationConfig;

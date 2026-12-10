@@ -84,6 +84,26 @@
   Nachweis der Auftragszuordnung, eine geeignete Spielermoderation und
   eine gültige zeitlich begrenzte Testfreigabe voraus.
 
+## Gepinnter Wan-Testproducer und geschlossene Standardfreigabe, 10. Dezember 2026 (M01/M05)
+
+- Bisher erwartete die begrenzte Testfreigabe den alten Space-Commit
+  `15a332b`. Die neue feste Revision `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`
+  entspricht dem öffentlichen Git-Head und bytegenau allen neun Dateien
+  des geprüften Producer-Pakets im Repository. Die Modellrevision
+  `b8fff7315c768468a5333511427288870b2e9635` bleibt festgelegt.
+  workerd verweigert bereits den Upload, wenn der alte Git-Head oder ein
+  anderer Runtime-Pin zurückkehrt. Der Space wurde nur lesend geprüft.
+- Die Generierungssperre greift nun auch bei fehlendem oder ungültigem
+  Freigabewert. Das gilt bei eingerichteter Moderation ebenso für den
+  Producer-Claim. Der offiziell konfigurierte Testmodus benötigt weiterhin
+  eine gültige, beschränkte Kampagne. Die aktive produktive Konfiguration
+  wird weiterhin explizit mit `blocked` gebaut.
+- 295 App-Tests (ein optionaler Skip), Typprüfung, Build, Wrangler-Trockenlauf
+  und workerd-Prüfungen mit simulierten Anbietern bestanden. Ein früherer
+  Testlauf erwartete in den isolierten Quoten-Fixtures die bisher implizite
+  Freigabe. Die Fixtures geben den Testlauf jetzt ausdrücklich frei.
+  Keine Space-Konfigurationsänderung, kein GPU-Auftrag.
+
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 
 - Worker `010325c5-87b5-45dc-9ad7-bfde681c6f00` erneut über `/api/release`

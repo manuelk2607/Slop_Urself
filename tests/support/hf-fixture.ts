@@ -1,8 +1,9 @@
 import { HfConnections } from '../../src/auth/huggingface';
+import { testModerationConfig } from './moderation-fixture';
 
 // Several profiles intentionally use one HF identity to exercise shared-account reservation safety.
 export async function testHfPlayers(data: Map<string, unknown>, ids: string[], distinct = false) {
-    const config = { AUTH_COOKIE_SECRET: 'isolated-hf-fixture-key-at-least-32-characters', HF_OAUTH_CLIENT_ID: 'test-client' };
+    const config = { ...testModerationConfig, AUTH_COOKIE_SECRET: 'isolated-hf-fixture-key-at-least-32-characters', HF_OAUTH_CLIENT_ID: 'test-client' };
     const storage = { get: async <T>(key: string) => structuredClone(data.get(key)) as T | undefined,
         put: async (key: string, value: unknown) => { data.set(key, structuredClone(value)); }, delete: async (key: string) => data.delete(key) };
     const hf = new HfConnections(storage, config), original = globalThis.fetch;

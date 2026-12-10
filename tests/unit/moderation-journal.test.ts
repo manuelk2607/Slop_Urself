@@ -62,8 +62,12 @@ test('journal rejects invalid/capacity entries and removes expired data without 
     await journal.cleanup(); assert.deepEqual(state.data.get('moderation-checkpoints'), {});
 });
 
-test('explicit production release block wins even over a configured moderation service', () => {
-    assert.throws(() => generationSafetyReady({ ...testModerationConfig, AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'blocked' }));
+test('real generation stays blocked when the release setting is absent, misspelled or scoped', () => {
+    for (const AI_GENERATION_RELEASE of ['blocked', '', undefined, 'qualified ', 'true', 'bounded-validation']) {
+        assert.throws(() => generationSafetyReady({ ...testModerationConfig, AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE }));
+    }
+    assert.throws(() => generationSafetyReady({ AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'qualified' }));
+    generationSafetyReady({ ...testModerationConfig, AI_PROVIDER: 'wan22' });
     generationSafetyReady({ AI_PROVIDER: 'mock', AI_GENERATION_RELEASE: 'blocked' });
 });
 

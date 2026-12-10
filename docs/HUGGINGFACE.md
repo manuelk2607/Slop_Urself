@@ -224,9 +224,12 @@ Quellen: [HF OAuth](https://huggingface.co/docs/hub/oauth),
 ## Produktivbetrieb und begrenzte Prüfung
 
 Das Standarddeployment setzt `AI_GENERATION_RELEASE=blocked`. Eine eventuell
-noch vorhandene alte Kampagnenvariable wird dabei ignoriert. Ausschließlich
+noch vorhandene alte Kampagnenvariable wird dabei ignoriert. Ein fehlender
+oder unbekannter Freigabewert hält die Sperre ebenfalls aktiv. Ausschließlich
 ein separat freigegebener Testrelease im Modus `bounded-validation` kann eine
 aktuelle, auf zwei feste synthetische Eingaben beschränkte Kampagne auswerten.
 Die öffentliche Konfiguration meldet auch dann die allgemeine Sperre.
+Der geprüfte Space-Commit ist `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`.
+Bei einer abweichenden Space- oder Modellrevision stoppt die Prüfung.
 Bekannte reale ZeroGPU-Zuordnungslücke und Anbieterfrage:
 [Hugging Face #2966](https://github.com/huggingface/hub-docs/issues/2966).

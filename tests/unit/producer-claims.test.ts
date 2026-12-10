@@ -18,7 +18,10 @@ test('durable claim survives recreation without storing a raw permit, image, sub
 test('claim HTTP boundary rejects blocked inference, malformed signatures, unsupported methods and duplicate work',async()=>{
     let calls=0;const permit=await officialPermit(secret,'account-a',new Uint8Array([1]),'benign',1);
     const request=(body:unknown,method='POST')=>new Request('https://game.test/api/producer/claim',{method,...(method==='POST'?{headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{})});
-    assert.equal((await producerClaimResponse(request({permit}),{...enabled,AI_GENERATION_RELEASE:'blocked'},async()=>{calls++;})).status,503);assert.equal(calls,0);
+    for (const AI_GENERATION_RELEASE of ['blocked', undefined, 'true']) {
+        assert.equal((await producerClaimResponse(request({permit}),{...enabled,AI_GENERATION_RELEASE},async()=>{calls++;})).status,503);
+    }
+    assert.equal(calls,0);
     assert.equal((await producerClaimResponse(request({permit:'invalid'}),enabled,async()=>{calls++;})).status,503);assert.equal(calls,0);
     assert.equal((await producerClaimResponse(request({},'GET'),enabled,async()=>{})).status,405);
     assert.equal((await producerClaimResponse(request({permit}),enabled,async()=>{calls++;})).status,201);assert.equal(calls,1);
