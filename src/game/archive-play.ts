@@ -5,7 +5,11 @@ import type { Room } from './rules';
 export interface ArchiveClip { id: string; creatorId: string; creatorName: string; prompt: string; videoUrl: string }
 export const isArchiveGame = (room: Room) => gameOptions(room.options).mode !== 'classic';
 export function archiveCapacity(clips: ArchiveClip[], players: number): QuotaCapacity {
-    return { aiRoundLimit: Math.floor(clips.length / players), availableGenerations: clips.length, playerCount: players, quotaMode: 'archive' };
+    const aiRoundLimit = Math.floor(clips.length / players);
+    const error = aiRoundLimit > 0 ? undefined : clips.length === 0
+        ? 'Für diese Spielerliste gibt es keine gemeinsam zugänglichen Archivvideos.'
+        : `Für eine Runde braucht ihr ${players} Archivvideos, die alle abspielen dürfen. Die Anzahl verfügbarer Videos beträgt ${clips.length}.`;
+    return { aiRoundLimit, availableGenerations: clips.length, playerCount: players, quotaMode: 'archive', ...(error ? { error } : {}) };
 }
 export function prepareArchive(room: Room, clips: ArchiveClip[]) {
     const count = room.maxRounds * room.players.length;

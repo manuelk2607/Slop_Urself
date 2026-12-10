@@ -718,7 +718,7 @@ io.on('connection', (socket: Socket) => {
         if (room.state !== 'LOBBY' || room.hostId !== player.id || pendingStarts.has(room.code)) return;
         await refreshLobbyQuota(room);
         if (room.state !== 'LOBBY' || room.hostId !== player.id || pendingStarts.has(room.code)) return;
-        if (!room.quota?.aiRoundLimit) throw new Error('Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
+        if (!room.quota?.aiRoundLimit) throw new Error(room.quota?.error || 'Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
         room.maxRounds = maxRounds(payload.rounds, room.quota.aiRoundLimit); resetReady(room);
         broadcast(room);
         persistMembers(room);
@@ -736,7 +736,7 @@ io.on('connection', (socket: Socket) => {
             await verifyHfRoster(config, room.players, hf);
             if (gameOptions(room.options).sharedImage) await readSharedImage(imageStorage, room.sharedImage);
             await refreshLobbyQuota(room);
-            if (!room.maxRounds || roster !== room.players.map(p => p.id).join(',')) throw new Error('Das Kontingent oder die Spielerzahl hat sich geändert. Bitte prüfe die Rundenauswahl.');
+            if (!room.maxRounds || roster !== room.players.map(p => p.id).join(',')) throw new Error(room.quota?.error || 'Das Kontingent oder die Spielerzahl hat sich geändert. Bitte prüfe die Rundenauswahl.');
             if (isArchiveGame(room)) prepareArchive(room, await playableArchive(room));
             else await withBudget(() => budget.reserve(room.code, room.maxRounds, room.players.length, gameOptions(room.options).quality, room.players));
             if (rooms.get(room.code) !== room || room.hostId !== player.id || room.state !== 'LOBBY' || roster !== room.players.map(p => p.id).join(',') || startProblem(room)) { await withBudget(() => budget.release(room.code)); throw new Error(startProblem(room) || 'Die Spielerzahl hat sich geändert.'); }

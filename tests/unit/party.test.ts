@@ -34,6 +34,13 @@ test('unfinished guessing reviews expire without awarding unconfirmed bonus poin
     recordVote(r, r.players[1], { points: 4, guess: 'jump' }); assert.equal(finishVoting(r), false);
     assert.equal(r.state, 'GUESS_REVIEW'); assert.equal(closePhase(r), 'voted'); assert.equal(r.players[0].score, 4); assert.equal(r.players[1].score, 0);
 });
+test('archive capacity explains when the current roster cannot start a round', () => {
+    assert.match(archiveCapacity([], 2).error || '', /keine gemeinsam zugänglichen Archivvideos/);
+    const one = archiveCapacity(clips.slice(0, 1), 2);
+    assert.equal(one.aiRoundLimit, 0);
+    assert.match(one.error || '', /braucht ihr 2 Archivvideos/);
+    assert.equal(archiveCapacity(clips, 2).error, undefined);
+});
 test('archive voting includes the curator, hides queued prompts and never gives original creation points again', () => {
     const r = room('archive-vote'); assert.equal(archiveCapacity(clips, 2).aiRoundLimit, 1);
     prepareArchive(r, clips); assert.equal(r.archiveClips?.length, 2); startRounds(r); playArchiveVideo(r);

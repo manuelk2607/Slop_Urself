@@ -341,7 +341,7 @@ export class RoomDurableObject {
         if (validation) await service(this.env, '/security/validation/ready', { code: room.code, participants: room.players });
         if (gameOptions(room.options).sharedImage) await readSharedImage(this.state.storage, room.sharedImage);
         await this.refreshLobbyQuota();
-        if (!room.maxRounds) throw new Error('Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
+        if (!room.maxRounds) throw new Error(room.quota?.error || 'Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
         if (isArchiveGame(room)) prepareArchive(room, await this.playableArchive(room));
         else await service(this.env, '/quota/reserve', { code: room.code, rounds: room.maxRounds, players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players });
         const disconnected = room.players.some(p => ![...this.sockets].some(([socket, meta]) => meta.playerId === p.id && socket.readyState === 1));
@@ -373,7 +373,7 @@ export class RoomDurableObject {
         const room = this.room!;
         if (room.state !== 'LOBBY' || room.hostId !== player.id) return;
         await this.refreshLobbyQuota();
-        if (!room.quota?.aiRoundLimit) throw new Error('Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
+        if (!room.quota?.aiRoundLimit) throw new Error(room.quota?.error || 'Das KI-Kontingent reicht derzeit nicht für eine vollständige Runde mit allen Spielern.');
         room.maxRounds = maxRounds(payload.rounds, room.quota.aiRoundLimit); resetReady(room);
         await this.saveRoom();
         this.broadcastRoomUpdate();
