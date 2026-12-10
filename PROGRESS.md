@@ -16,7 +16,8 @@
   Anmeldung blieb die Worlds-Anmeldemaske mit einer simulierten aktiven
   Sitzung sichtbar. Eine erneute echte Anmeldung wurde dabei nicht durchgeführt.
   Die [GitHub-Testmatrix](https://github.com/manuelk2607/Slop_Urself/actions/runs/48404725819)
-  läuft separat. Rücknahmeversion `010325c5-87b5-45dc-9ad7-bfde681c6f00`.
+  ist vollständig grün (Chromium, WebKit auf macOS und CPU-Sicherheitsprüfungen).
+  Rücknahmeversion `010325c5-87b5-45dc-9ad7-bfde681c6f00`.
 
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 
