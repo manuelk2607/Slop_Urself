@@ -1,9 +1,9 @@
 export {};
 import { testModerationConfig, moderationFixture } from './moderation-fixture';
-import { testProviderConfig } from './provider-fixture';
-Object.assign(process.env, testModerationConfig, testProviderConfig);
+import { testControlledWan } from './provider-fixture';
+Object.assign(process.env, testModerationConfig, testControlledWan);
 
-// Replace only the quota endpoint. Generation requests fail instead of spending real GPU time.
+// Use only local quota and generation fixtures. Never submit to the real Wan Space.
 const extensions = process.env.TEST_EXTRA_ROUNDS === 'true';
 let seconds = extensions ? 300 : 185;
 const accounts = new Map<string, { seconds: number; remaining: number }>();
@@ -33,7 +33,7 @@ if (extensions) {
     require('../../dist/ai/generation.js').generateAiVideo = async (_image: string, _prompt: string, config: { HF_TOKEN?: string }, _progress: unknown, allowAttempt: (seconds: number) => Promise<void>) => {
         const account = accounts.get(config.HF_TOKEN || '');
         if (!account) throw new Error('Video did not use an individual test token');
-        await allowAttempt(70);
+        await allowAttempt(120);
         await new Promise(resolve => setTimeout(resolve, 100));
         account.seconds = Math.max(0, account.seconds - 20); account.remaining--;
         return '/assets/mock-video.mp4';

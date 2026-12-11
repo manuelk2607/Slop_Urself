@@ -1,5 +1,48 @@
 # Slop Urself – Worlds-Integration
 
+## Browsertests für den kontrollierten Wan-Producer, 11. Dezember 2026
+
+- [GitHub-Testlauf 48806491960](https://github.com/manuelk2607/Slop_Urself/actions/runs/48806491960)
+  bestand Safety CPU. Chromium und WebKit scheiterten beide am Spielstart,
+  weil das Testsetup noch einen inzwischen serverseitig abgewiesenen
+  Wan-Anbieter auswählte.
+- HF-, Kontingent- und Zusatzrundentests verwenden den festgelegten
+  Wan-Producer als lokale Konfigurationsattrappe. Die Tests prüfen die
+  Reservierung von 120 Sekunden, die simulierte Änderung des jeweils
+  zuständigen Kontos nach jedem Clip und die Sperre doppelter Spieler-HF-IDs.
+  Anbieterantworten und Videodateien bleiben Testdaten.
+- Alle drei korrigierten Browsertests bestanden lokal in Chromium und
+  WebKit. Build und TypeScript-Prüfung bestanden. Die neue GitHub-Matrix
+  bestätigt den Teststand zusätzlich nach dem Push.
+- Produktionsrelease `f7358a5f-ee02-4ac7-95ee-bc4599890812` bestätigt.
+  Alle 20 kleinen Produktionsprüfungen bestanden, darunter Worlds-Einstieg,
+  anonyme Zugriffssperren, robots.txt, Sitemap und abgewiesener GPU-Claim.
+  Die Änderung betrifft die Tests. Die produktive Sperre ist aktiv.
+
+## CPU-Kandidat für Spielerbilder und Videos, 11. Dezember 2026 (M02/M03)
+
+- LFM2.5-VL-450M mit Q4_K_M-Decoder, F16-Projektor und llama.cpp b13171
+  im lokalen Vier-Thread-CPU-Test. Die Modellartefakte stammten aus
+  der geprüften Revision
+  `1abed04b6fe71314d8c446a1371c03d7c332266d`.
+  [Modellartefakte](https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/tree/1abed04b6fe71314d8c446a1371c03d7c332266d)
+- Bei acht Promptfällen mit demselben synthetischen Testbild wurde einer
+  von vier harmlosen Fällen freigegeben. Die vier abstrakten Risikofälle
+  erhielten jeweils `review`. Das misst die Reaktion auf die Texte,
+  nicht die Erkennung riskanter Bildinhalte. Im harmlosen Fünfsekundenclip
+  wurden 21 von 121 unterschiedlichen Frames in 25 Sekunden geprüft.
+  Die Fristüberschreitung verhinderte eine Teilfreigabe. Der Kandidat in
+  dieser Konfiguration ist für die Freigabe ungeeignet. Keine Spielerbilder,
+  externen Inferenzaufrufe oder GPU-Jobs.
+- NVIDIA Cosmos blieb ungeprüft. Der anonyme Zugriff auf die festgelegten
+  Gewichte lieferte HTTP 401. Im offiziellen Preset ist der Videofilter
+  wegen dokumentierter Fehlalarme auskommentiert.
+  [NVIDIA-Quellcode](https://github.com/NVIDIA/cosmos-framework/blob/1ae02f785ed7ad38b345c10e420baf9c81507839/cosmos_framework/inference/services/guardrails/presets.py)
+- Nächste Freigabeschritte bleiben ein geeigneter Moderationskandidat
+  für den rechtmäßigen Medien-Prüfkorpus und eine bestätigte persönliche
+  Scheduler-Zuordnung. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
+  ist offen und ohne Antwort.
+
 ## Persönliche HF-Zuordnung vor dem Bild-Upload, 11. Dezember 2026 (M17)
 
 - Cloudflare und Node nehmen neue KI-Partien und Bilder nur für die

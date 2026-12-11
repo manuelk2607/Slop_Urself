@@ -10,8 +10,8 @@ import { artifactPath } from '../support/artifacts';
 const directory = await mkdtemp(join(tmpdir(), 'slop-hf-e2e-'));
 const base = 'http://127.0.0.1:3326';
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/support/hf-server.ts'], {
-    env: { ...process.env, PORT: '3326', DATABASE_URL: '', AUTH_MODE: '', AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast',
-        AI_IMAGE_PROFILE: 'bounded', AI_GPU_SECONDS_PER_ROUND: '0', HF_TOKEN: 'central', HF_OAUTH_CLIENT_ID: 'isolated-test-client', HF_OAUTH_ORIGIN: '',
+    env: { ...process.env, PORT: '3326', DATABASE_URL: '', AUTH_MODE: '',
+        AI_GPU_SECONDS_PER_ROUND: '0', HF_TOKEN: 'central', HF_OAUTH_CLIENT_ID: 'isolated-test-client', HF_OAUTH_ORIGIN: '',
         HF_OAUTH_ENCRYPTION_KEY: '', HF_LOCAL_STORAGE_DIR: directory, AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test',
         AWS_ENDPOINT_URL_S3: 'https://storage.test', AUTH_COOKIE_SECRET: 'isolated-hf-test-signing-key-at-least-32-characters' },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -71,11 +71,14 @@ try {
     await host.locator('#createRoomButton').click(); await host.locator('#screenRoomLobby').waitFor({ state: 'visible' });
     await guest.locator('#roomCodeInput').fill(await host.locator('#displayRoomCode').innerText());
     await guest.locator('#joinRoomButton').click(); await guest.locator('#screenRoomLobby').waitFor({ state: 'visible' });
-    await host.waitForFunction(() => document.getElementById('roomRoundLimitHint')?.textContent?.includes('3 Runden'));
-    await host.locator('#roomRoundCountInput').fill('3'); await host.locator('#roomRoundCountInput').dispatchEvent('change');
-    await guest.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).value === '3');
+    await host.waitForFunction(() => document.getElementById('roomRoundLimitHint')?.textContent?.includes('2 Runden'));
+    await host.locator('#roomRoundCountInput').fill('2'); await host.locator('#roomRoundCountInput').dispatchEvent('change');
+    await guest.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).value === '2');
     await host.locator('#startGameButton').click();
     const png = testImage(320, 240);
+    const quotaStatus = async (page: Page) => (await page.request.get(`${base}/api/hf`)).json();
+    const remaining = async () => Promise.all(pages.map(async page => (await quotaStatus(page)).remainingSeconds));
+    assert.deepEqual(await remaining(), [300, 300]);
     const upload = async (page: Page) => {
         await page.locator('#creatorControls').waitFor({ state: 'visible' });
         assert.equal(await page.locator('#hfAccountButton').isDisabled(), true);
@@ -88,20 +91,23 @@ try {
             return video.readyState >= 2 && video.duration >= 5 && video.currentTime > 0.3 && !video.error;
         })));
     };
-    for (let round = 1; round <= 3; round++) {
+    for (let round = 1; round <= 2; round++) {
         await upload(host);
+        assert.deepEqual(await remaining(), [300 - 70 * round, 300 - 70 * (round - 1)]);
         if (round === 1) { await host.reload(); await host.locator('#screenVoting').waitFor({ state: 'visible' }); }
         await guest.locator('[data-points="4"]').click(); await host.locator('#screenResult').waitFor({ state: 'visible' });
-        await host.locator('#nextRoundButton').click(); await upload(guest); await host.locator('[data-points="3"]').click();
-        if (round < 3) { await host.locator('#screenResult').waitFor({ state: 'visible' }); await host.locator('#nextRoundButton').click(); }
+        await host.locator('#nextRoundButton').click(); await upload(guest);
+        assert.deepEqual(await remaining(), [300 - 70 * round, 300 - 70 * round]);
+        await host.locator('[data-points="3"]').click();
+        if (round < 2) { await host.locator('#screenResult').waitFor({ state: 'visible' }); await host.locator('#nextRoundButton').click(); }
     }
     await Promise.all(pages.map(p => p.locator('#screenGameOver').waitFor({ state: 'visible' })));
-    assert.match(await host.locator('#winnerName').innerText(), /PersonalA.*12 Punkten/);
+    assert.match(await host.locator('#winnerName').innerText(), /PersonalA.*8 Punkten/);
     assert.equal(await guest.locator('#winnerName').innerText(), await host.locator('#winnerName').innerText());
     assert.deepEqual(await guest.locator('#finalScoreList li').allTextContents(), await host.locator('#finalScoreList li').allTextContents());
     for (const page of pages) {
-        const status = await (await page.request.get(`${base}/api/hf`)).json();
-        assert.equal(status.remainingSeconds, 90);
+        const status = await quotaStatus(page);
+        assert.equal(status.remainingSeconds, 160);
         assert.equal('token' in status, false);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
@@ -119,7 +125,7 @@ try {
     await alias.locator('#hfAccountButton').click(); await alias.locator('#hfConnectButton').click();
     await alias.locator('#hfDeviceCode').waitFor({ state: 'visible' });
     await alias.waitForEvent('load'); await alias.locator('#hfDialog').waitFor({ state: 'visible' });
-    await alias.waitForFunction(() => document.getElementById('hfStatus')?.textContent?.includes('90 / 300'));
+    await alias.waitForFunction(() => document.getElementById('hfStatus')?.textContent?.includes('160 / 300'));
     await alias.locator('#hfCloseButton').click();
     await alias.locator('#roomCodeInput').fill(await guest.locator('#displayRoomCode').innerText());
     await alias.locator('#joinRoomButton').click();
@@ -129,7 +135,7 @@ try {
     await alias.locator('#watchRoomButton').click(); await alias.locator('#screenRoomLobby').waitFor({ state: 'visible' });
     await alias.waitForFunction(() => !document.getElementById('spectatorRole')?.hidden);
     assert.deepEqual(errors, []);
-    console.log('PASS: separate OAuth sessions, six creator-token videos, reload/voting, duplicate-HF player rejected while spectator permitted; no real GPU usage.');
+    console.log('PASS: separate OAuth sessions, four simulated creator-token videos, reload/voting, duplicate-HF player rejected while spectator permitted; no real GPU usage.');
 } finally {
     await browser?.close(); server.kill('SIGTERM'); await exit;
     await rm(directory, { recursive: true, force: true });

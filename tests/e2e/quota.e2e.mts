@@ -11,7 +11,7 @@ const port = process.env.TEST_QUOTA_PORT || '3315';
 const base = `http://127.0.0.1:${port}`;
 const directory = await mkdtemp(join(tmpdir(), 'slop-quota-e2e-'));
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/support/quota-server.ts'], {
-    cwd: process.cwd(), env: { ...process.env, PORT: port, DATABASE_URL: '', AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22,wan22-fast', AI_IMAGE_PROFILE: 'bounded', AI_GPU_SECONDS_PER_ROUND: '0', HF_TOKEN: 'test', HF_OAUTH_CLIENT_ID: 'test-public-client', HF_OAUTH_ORIGIN: '', HF_LOCAL_STORAGE_DIR: directory, AUTH_COOKIE_SECRET: 'quota-test-secret-not-for-production-123456' }, stdio: ['pipe', 'pipe', 'pipe']
+    cwd: process.cwd(), env: { ...process.env, PORT: port, DATABASE_URL: '', AI_GPU_SECONDS_PER_ROUND: '0', HF_TOKEN: 'test', HF_OAUTH_CLIENT_ID: 'test-public-client', HF_OAUTH_ORIGIN: '', HF_LOCAL_STORAGE_DIR: directory, AUTH_COOKIE_SECRET: 'quota-test-secret-not-for-production-123456' }, stdio: ['pipe', 'pipe', 'pipe']
 });
 const exited = new Promise<void>(resolve => server.once('exit', () => resolve()));
 const ready = new Promise<void>((resolve, reject) => {
@@ -37,8 +37,8 @@ try {
     }
     const [host, guest, third] = pages;
     const config = await (await host.request.get(`${base}/api/config`)).json();
-    assert.equal(config.remainingGpuSeconds, 185); assert.equal(config.availableGenerations, 2); assert.equal(config.aiRoundLimit, 2);
-    assert.equal(config.gpuSecondsPerVideo, 79); assert.equal(config.sharedQuota, false); assert.equal(config.hfRequired, true);
+    assert.equal(config.remainingGpuSeconds, 185); assert.equal(config.availableGenerations, 1); assert.equal(config.aiRoundLimit, 1);
+    assert.equal(config.gpuSecondsPerVideo, 120); assert.equal(config.sharedQuota, false); assert.equal(config.hfRequired, true);
     assert.equal((await (await host.request.get(`${base}/api/config?players=2`)).json()).aiRoundLimit, 0, 'Only room membership can resolve all players’ personal budgets.');
     assert.equal((await host.request.get(`${base}/api/config?players=0`)).status(), 400);
     await host.locator('#createRoomButton').click();
@@ -50,13 +50,13 @@ try {
         await page.locator('#screenRoomLobby').waitFor({ state: 'visible' });
     };
     await join(guest);
-    await host.waitForFunction(() => document.getElementById('roomRoundLimitHint')?.innerText === 'Aktuell maximal 2 Runden.');
+    await host.waitForFunction(() => document.getElementById('roomRoundLimitHint')?.innerText === 'Aktuell maximal 1 Runde.');
     assert.equal(await host.locator('#startGameButton').isDisabled(), false);
     assert.equal(await host.locator('#roomRoundCountInput').inputValue(), '1');
-    assert.equal(await host.locator('#roomRoundLimitHint').innerText(), 'Aktuell maximal 2 Runden.');
+    assert.equal(await host.locator('#roomRoundLimitHint').innerText(), 'Aktuell maximal 1 Runde.');
     await host.locator('#roomRoundCountInput').fill('100');
     await host.locator('#roomRoundCountInput').blur();
-    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).value === '2');
+    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).value === '1');
     assert.equal(await guest.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await guest.screenshot({ path: artifactPath('slopurself-player-quota-mobile.png'), fullPage: true });
     await join(third);
@@ -68,29 +68,30 @@ try {
     await third.locator('#screenLobby').waitFor({ state: 'visible' });
     await host.waitForFunction(() => !(document.getElementById('startGameButton') as HTMLButtonElement).disabled);
     assert.equal(await host.locator('#roomRoundCountInput').inputValue(), '1');
-    assert.equal(await host.locator('#roomRoundCountInput').getAttribute('max'), '2');
+    assert.equal(await host.locator('#roomRoundCountInput').getAttribute('max'), '1');
     server.stdin.write('320\n');
-    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '4');
+    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '2');
     assert.equal(await guest.locator('#generationQuality').isDisabled(), true);
     await host.locator('#generationQuality').selectOption('quality');
-    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '2');
     await guest.waitForFunction(() => (document.getElementById('generationQuality') as HTMLSelectElement).value === 'quality');
+    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '2');
     await host.locator('#generationQuality').selectOption('economy');
-    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '4');
+    await guest.waitForFunction(() => (document.getElementById('generationQuality') as HTMLSelectElement).value === 'economy');
+    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '2');
     await host.locator('#generationQuality').selectOption('auto');
     await guest.waitForFunction(() => (document.getElementById('generationQuality') as HTMLSelectElement).value === 'auto');
     server.stdin.write('480\n');
     await join(third);
-    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '6');
+    await host.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).max === '4');
     await host.locator('#roomRoundCountInput').fill('2');
     await host.locator('#roomRoundCountInput').blur();
     await guest.waitForFunction(() => (document.getElementById('roomRoundCountInput') as HTMLInputElement).value === '2');
     await host.locator('#startGameButton').click();
     await Promise.all(pages.map(page => page.locator('#screenCreate').waitFor({ state: 'visible' })));
     const reserved = await (await host.request.get(`${base}/api/config`)).json();
-    assert.equal(reserved.reservedRounds, 2); assert.equal(reserved.availableGenerations, 4);
+    assert.equal(reserved.reservedRounds, 2); assert.equal(reserved.availableGenerations, 2);
     assert.deepEqual(errors, []);
-    console.log('PASS: distinct HF quotas use calibrated 79/126-second costs, a weak third player limits the room, reservations charge each owner only and host-only changes persist; no real AI or production DB calls.');
+    console.log('PASS: distinct HF quotas use the pinned 120-second recipe regardless of quality selection, a weak third player limits the room, reservations charge each owner only and host-only changes persist; no real AI or production DB calls.');
 } finally {
     await browser?.close();
     server.kill('SIGTERM');

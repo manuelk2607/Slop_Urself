@@ -1,8 +1,8 @@
 export {};
 
 import { testModerationConfig, moderationFixture } from './moderation-fixture';
-import { testProviderConfig } from './provider-fixture';
-Object.assign(process.env, testModerationConfig, testProviderConfig);
+import { testControlledWan } from './provider-fixture';
+Object.assign(process.env, testModerationConfig, testControlledWan);
 const seconds: Record<string, number> = { central: 75, 'hf-a': 300, 'hf-b': 300 };
 const original = globalThis.fetch;
 let devices = 0;
@@ -27,12 +27,13 @@ globalThis.fetch = async (input, options) => {
         if (url.endsWith('/zero-gpu/quota')) return Response.json({ base: 300, current: seconds[token], resetsAt: null, runs: { remaining: 8 } });
         throw new Error('No real HF requests allowed in personal quota tests');
     }
+    if (new URL(url).hostname.endsWith('.hf.space')) throw new Error('No real Wan requests allowed in personal quota tests');
     return original(input, options);
 };
 require('../../dist/ai/generation.js').generateAiVideo = async (_image: string, _prompt: string, config: { HF_TOKEN?: string }, _progress: unknown, allowAttempt: (seconds: number) => Promise<void>) => {
     const token = config.HF_TOKEN;
     if (!token || !['hf-a', 'hf-b'].includes(token)) throw new Error('Generation did not use its creator\'s personal HF token');
-    await allowAttempt(79);
+    await allowAttempt(120);
     seconds[token] -= 70;
     await new Promise(resolve => setTimeout(resolve, 50));
     return '/assets/mock-video.mp4';
