@@ -30,6 +30,22 @@
   identische Kopien, darunter die Sitemap. Eine Cloudflare-Ausschlussregel
   erfasst solche Dateinamen. Dazu prüft der Produktions-Smoke-Test nun
   auch die früheren doppelten URLs für Sitemap und Kontoskript.
+- Die Ausschlussregel aus `c828c17` bestand in einer lokalen
+  Wrangler-Instanz mit zwei gezielt abgelegten Kopien. In Produktion liefert
+  Worker `e6a7fafe-4b57-48bc-800c-f8cad85ac7b3` alle 20 Smoke-Checks
+  erfolgreich. Alle zehn früheren Kopien liefern 404, die regulären
+  Adressen 200. Cloudflare bestätigt 100 Prozent Traffic im Deployment
+  `5e016b05-9f2e-4627-b500-704547db9acc`. Saubere Rücknahmeversion
+  `57ee22ce-2eaa-41fd-9ab6-2c7cc2079e48`. Der GPU-Claim bleibt gesperrt,
+  die Kontopflicht aktiv. Keine Inferenz oder Datenbankänderung.
+- Der vollständige GitHub-Lauf für `192c29f` bestand mit Chromium samt
+  PostgreSQL, macOS WebKit und Safety CPU
+  [GitHub Actions](https://github.com/manuelk2607/Slop_Urself/actions/runs/48755955387).
+- Nächster KI-Abnahmeschritt bleibt eine überprüfbare Zuordnung der
+  Scheduler-Identität zum Auftraggeber. Bei belastbarer Zuordnung können
+  nach erneuter Prüfung der begrenzten Freigabe und des Restbudgets die
+  zwei genehmigten Motive getestet werden. Für reguläre Spielerbilder
+  und Videos fehlt weiterhin eine qualifizierte Moderation.
 
 ## Persönliche HF-Zugänge auf vorgesehene Empfänger begrenzt, 11. Dezember 2026 (M17)
 
