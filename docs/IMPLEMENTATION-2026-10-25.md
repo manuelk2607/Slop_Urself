@@ -4,6 +4,15 @@ Arbeitsbranch `codex/audit-remediation`. Historische Ausgangsbefunde bleiben in
 den beiden Auditberichten erhalten. Diese Datei dokumentiert die Implementierung;
 sie ist keine produktive Freigabe und erklärt nicht alle 54 Maßnahmen für erledigt.
 
+### Begrenzter Empfängerkreis für HF-Zugänge, 11. Dezember 2026
+
+M17: Der normale Authorization-Header wird ausschließlich an den Hub
+gesendet. Space-Aufrufe nutzen den von HF dokumentierten Proxy-Header.
+Nur drei geprüfte Routen der beiden kontrollierten Producer-Hosts
+erhalten zusätzlich den App-Header für die Kontoidentitätsprüfung. Die
+Arbeit ändert weder die ZeroGPU-Freigabe noch die Prüfanforderungen
+für die persönliche Kontingentzuordnung.
+
 ### Begrenzte Dekodierung vor der Ausgabemoderation, 11. Dezember 2026
 
 M03/M10: Die Formatprüfung liest Metadaten unter festen Decodergrenzen.

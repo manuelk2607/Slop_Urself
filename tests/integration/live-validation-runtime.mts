@@ -61,14 +61,19 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     exports: { TestServices: { type: 'durable-object', storage: 'sqlite' } },
     env: { ...Object.fromEntries(Object.entries(binding).map(([k, value]) => [k, { type: 'text' as const, value }])), SERVICES: { type: 'durable-object', worker: 'bounded-generation-test', exportName: 'TestServices' } }
 }, dev: { outboundService: { type: 'fetcher', handler: async request => {
-    const url = new URL(request.url), authorization = request.headers.get('authorization');
+    const url = new URL(request.url);
     if (url.hostname === 'isolated-fixture.trycloudflare.com') {
-        assert.equal(authorization, `Bearer ${secret}`); assert.equal(request.headers.get('x-live-validation'), campaign.id);
+        assert.equal(request.headers.get('authorization'), `Bearer ${secret}`); assert.equal(request.headers.get('x-live-validation'), campaign.id);
         return Response.json({ decision: 'allow', decodeComplete: true, digest: request.headers.get('x-content-sha256'), modelVersion: campaign.moderatorVersion,
             policyVersion: 'slop-content-2026-10-25-v1', validationScope: campaign.id, ...(mode === 'evaluation' ? { evaluationOnly: true } : {}) });
     }
     assert.ok(['huggingface.co', 'manuel2607-slopurself-wan22-validated.hf.space'].includes(url.hostname));
+    const isHub = url.hostname === 'huggingface.co';
+    const authorization = request.headers.get(isHub ? 'authorization' : 'x-hf-authorization');
     assert.ok(authorization === 'Bearer personal-fixture-a' || authorization === 'Bearer personal-fixture-b');
+    assert.equal(request.headers.get(isHub ? 'x-hf-authorization' : 'authorization'), null);
+    const needsApplicationCredential = ['/gradio_api/upload', '/gradio_api/queue/join'].includes(url.pathname);
+    assert.equal(request.headers.get('x-slop-hf-authorization'), needsApplicationCredential ? authorization : null);
     const subject = authorization!.endsWith('-a') ? 'fixture-a' : 'fixture-b';
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({ base: 300, current: 300, resetsAt: null });

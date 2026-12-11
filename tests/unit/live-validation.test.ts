@@ -103,9 +103,9 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
         if (url.endsWith('/health')) return Response.json({ scopedReady: true, validationScope: c.id, modelVersion: mode === 'moderator' ? 'b'.repeat(64) : c.moderatorVersion, qualifiedForGeneralUse: false });
         assert.ok(url.endsWith('/identity'));
         const headers = new Headers(options?.headers);
-        assert.ok(c.members.some(m => headers.get('authorization') === `Bearer isolated-${m.accountId}`));
-        assert.equal(headers.get('x-hf-authorization'), headers.get('authorization'));
-        assert.equal(headers.get('x-slop-hf-authorization'), headers.get('authorization'));
+        assert.equal(headers.get('authorization'), null);
+        assert.ok(c.members.some(m => headers.get('x-hf-authorization') === `Bearer isolated-${m.accountId}`));
+        assert.equal(headers.get('x-slop-hf-authorization'), headers.get('x-hf-authorization'));
         return Response.json({ personalIdentityVerified: true, proxySubjectMatches: true, proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
     });
     const request = () => new Request('https://internal/security/validation/ready', { method: 'POST', body: JSON.stringify({ code: c.room, participants: c.members.map((m, i) => ({ id: 'player-' + i, accountId: m.accountId, hfConnectionId: 'connection-' + i })) }) });

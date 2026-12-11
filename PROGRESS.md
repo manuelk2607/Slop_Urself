@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## Persönliche HF-Zugänge auf vorgesehene Empfänger begrenzt, 11. Dezember 2026 (M17)
+
+- Der Hub erhält den normalen Authorization-Header. Bei Space-Aufrufen
+  verwendet der Worker den von HF für persönliche ZeroGPU-Zuteilung
+  dokumentierten Proxy-Header. Nur die beiden kontrollierten Wan-Hosts
+  erhalten an Identitätsprüfung, Upload und Queue-Start zusätzlich den
+  vom Producer benötigten App-Header. Ergebnisabfragen erhalten nur den
+  Proxy-Header. Unsichere URLs und andere Domains erhalten keinen Zugang.
+  [Hugging-Face-Dokumentation](https://huggingface.co/docs/hub/spaces-agents#authentication-and-zerogpu)
+- Der offizielle HF-MCP-Code benutzt denselben Proxy-Header. Der Umweg
+  über MCP liefert hier keinen zusätzlichen Nachweis der Scheduler-
+  Identität. Inference Providers setzt für Gratis-Konten laut aktueller
+  Preisübersicht gekaufte Credits voraus. Die zwei Kontozuordnungen und
+  tatsächlichen Abbuchungen bleiben offen. Kein GPU-Auftrag.
+  [HF-MCP-Quellcode](https://github.com/huggingface/hf-mcp-server/blob/main/packages/mcp/src/space/utils/gradio-caller.ts)
+  [Preisübersicht](https://huggingface.co/docs/inference-providers/pricing#included-monthly-credits)
+- 295 App-Tests (ein optionaler Skip), Build, Typprüfung, Wrangler-
+  Trockenlauf und beide gezielten workerd-Prüfungen mit zwei simulierten
+  HF-Konten bestanden. Die Sperre und die unabhängigen Identitäts- und
+  Auftragsprüfungen bleiben wirksam.
+
 ## Begrenzte Video-Dekodierung im Moderationsdienst, 11. Dezember 2026 (M03/M10)
 
 - FFprobe dekodiert das Video nicht mehr vollständig vor der Formatprüfung.

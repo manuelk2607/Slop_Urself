@@ -43,7 +43,7 @@ test('experimental read-only resource routes retain the personal application cre
             assert.equal(endpoint.origin + endpoint.pathname, 'https://manuel2607-slopurself-wan22-validated.hf.space/identity');
             assert.equal(endpoint.searchParams.get('__sign'), transport === 'space-signed' ? jwt : null);
             const headers = new Headers(options.headers);
-            assert.equal(headers.get('authorization'), 'Bearer personal-a');
+            assert.equal(headers.get('authorization'), null);
             assert.equal(headers.get('x-slop-hf-authorization'), 'Bearer personal-a');
             if (transport === 'space-jwt') assert.equal(headers.get('x-hf-authorization'), `Bearer ${jwt}`);
             else if (transport === 'space-cookie') assert.equal(headers.get('cookie'), `__sign=${jwt}`);

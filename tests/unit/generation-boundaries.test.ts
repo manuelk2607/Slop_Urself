@@ -34,8 +34,14 @@ test('model drift before polling or after a result retains the existing job with
             if (drift === 'foreign') job.root = 'https://foreign.hf.space';
             globalThis.fetch = async (input, options) => {
                 const url = String(input); assert.equal(options?.redirect, 'manual'); assert.notEqual(options?.method, 'POST');
-                assert.equal((options?.headers as Record<string, string>).Authorization, 'Bearer personal-fixture');
-                if (url.includes('/api/spaces/')) return Response.json({ ...testProviderMetadata, host: root });
+                const headers = new Headers(options?.headers);
+                if (url.includes('/api/spaces/')) {
+                    assert.equal(headers.get('authorization'), 'Bearer personal-fixture');
+                    return Response.json({ ...testProviderMetadata, host: root });
+                }
+                assert.equal(headers.get('x-hf-authorization'), 'Bearer personal-fixture');
+                assert.equal(headers.get('authorization'), null);
+                assert.equal(headers.get('x-slop-hf-authorization'), null);
                 assert.ok(url.startsWith(root + '/'), 'Never contact the foreign saved host');
                 if (url.endsWith('/config')) { configs++; return Response.json(drift === 'before' || configs > 1 ? {} : testProviderSettings); }
                 resultReads++; return new Response('event: complete\ndata: ["video.mp4"]\n\n');
@@ -104,7 +110,9 @@ test('malformed replies and gateway timeouts recover by session without a second
                 }
                 assert.equal(url, `${root}/gradio_api/queue/data?session_hash=${sessionHash}`);
                 assert.equal(options?.method, undefined);
-                assert.equal((options?.headers as Record<string, string>).Authorization, 'Bearer personal-fixture');
+                const headers = new Headers(options?.headers);
+                assert.equal(headers.get('x-hf-authorization'), 'Bearer personal-fixture');
+                assert.equal(headers.get('authorization'), null);
                 polls++;
                 if (polls === 1) return new Response('data: {"msg":"unexpected_error","session_not_found":true,"success":false}\n\n');
                 return new Response('data: {"msg":"process_completed","event_id":"recovered-id","success":true,"output":{"data":["video.mp4"]}}\n\n');

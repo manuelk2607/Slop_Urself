@@ -9,7 +9,8 @@ test('read-only proxy probes keep caller transport and never equate identity wit
         assert.equal(url, 'https://manuel2607-slopurself-wan22-validated.hf.space/identity');
         assert.equal(options.redirect, 'manual'); assert.equal(options.method, undefined);
         const headers = new Headers(options.headers);
-        for (const name of ['authorization', 'x-hf-authorization', 'x-slop-hf-authorization']) assert.equal(headers.get(name), 'Bearer fixture-personal');
+        assert.equal(headers.get('authorization'), null);
+        for (const name of ['x-hf-authorization', 'x-slop-hf-authorization']) assert.equal(headers.get(name), 'Bearer fixture-personal');
         return Response.json({ ...identity, proxySubjectMatches: bound, unrelatedSecret: 'never-return-this', ...diagnostics });
     });
     assert.deepEqual(await probePersonalProxy('fixture-personal'), identity);
