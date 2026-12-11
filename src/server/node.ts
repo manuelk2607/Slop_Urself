@@ -33,7 +33,7 @@ import { preparedImageSize } from '../ai/images';
 import { normalizeImage } from '../security/images';
 import { generationSafetyReady, moderateInput, validatePrompt, blockedGenerationCapacity } from '../security/moderation';
 import { archiveRecovery } from '../ai/recovery';
-import { approvedProvider } from '../ai/provider-trust';
+import { requireControlledWan } from '../ai/official-producer';
 import { gameOptions } from '../game/options';
 import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo, checkArchiveContent, needsContentCheck } from '../game/archive-play';
 import { closePhase, syncPhase } from '../game/phases';
@@ -678,6 +678,7 @@ io.on('connection', (socket: Socket) => {
         if ((!['LOBBY', 'GAME_OVER'].includes(room.state) && !recovering) || room.hostId !== player.id || pendingStarts.has(room.code)) return;
         if (AI_PROVIDER !== 'mock') {
             generationSafetyReady(config);
+            requireControlledWan(config);
             if (!player.accountId || nodeInputs.has(room.code) || !gameOptions(room.options).sharedImage) throw new Error('Ein Bild wird bereits geprüft oder das Profil ist nicht bestätigt.');
             const phase = room.state, ballot = room.ballotId;
             const current = () => rooms.get(room.code) === room && room.hostId === player.id && room.players.includes(player)
@@ -729,6 +730,10 @@ io.on('connection', (socket: Socket) => {
         if (room.hostId !== player.id || room.state !== 'LOBBY') return;
         if (room.sharedImagePending) throw new Error('Das gemeinsame Bild wird noch geprüft.');
         if (startProblem(room)) throw new Error(startProblem(room));
+        if (AI_PROVIDER !== 'mock' && !isArchiveGame(room)) {
+            generationSafetyReady(config);
+            requireControlledWan(config);
+        }
         if (pendingStarts.has(room.code)) return;
         pendingStarts.add(room.code);
         const roster = room.players.map(p => p.id).join(',');
@@ -753,7 +758,7 @@ io.on('connection', (socket: Socket) => {
         if (isArchiveGame(room) || room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
         const prompt = validatePrompt(payload.prompt);
         generationSafetyReady(config);
-        if (AI_PROVIDER !== 'mock') approvedProvider(config);
+        if (AI_PROVIDER !== 'mock') requireControlledWan(config);
         const imageBase64 = await normalizeImage(gameOptions(room.options).sharedImage ? await readSharedImage(imageStorage, room.sharedImage) : payload.imageBase64);
         if (AI_PROVIDER !== 'mock') {
             if (!player.accountId || nodeInputs.has(room.code)) throw new Error('Ein Bild wird bereits geprüft oder das Profil ist nicht bestätigt.');

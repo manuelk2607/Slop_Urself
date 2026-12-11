@@ -52,7 +52,7 @@ const bundle = await build({ stdin: { contents, resolveDir: process.cwd(), sourc
 const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign),
     MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
-let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' = 'evaluation';
+let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
 const retiredProducerRevision = '15a332bbb6bd6a389c6a2ec92867846509732f22';
 const allocations: string[] = [], joins: string[] = [];
 let uploaded = false;
@@ -70,11 +70,14 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     }
     assert.ok(['huggingface.co', 'manuel2607-slopurself-wan22-validated.hf.space'].includes(url.hostname));
     const isHub = url.hostname === 'huggingface.co';
+    const replica = '/--replicas/wan-fixture';
+    const path = url.pathname.startsWith(replica + '/') ? url.pathname.slice(replica.length) : url.pathname;
     const authorization = request.headers.get(isHub ? 'authorization' : 'x-hf-authorization');
     assert.ok(authorization === 'Bearer personal-fixture-a' || authorization === 'Bearer personal-fixture-b');
     assert.equal(request.headers.get(isHub ? 'x-hf-authorization' : 'authorization'), null);
-    const needsApplicationCredential = ['/gradio_api/upload', '/gradio_api/queue/join'].includes(url.pathname);
+    const needsApplicationCredential = ['/identity', '/gradio_api/upload', '/gradio_api/queue/join'].includes(path);
     assert.equal(request.headers.get('x-slop-hf-authorization'), needsApplicationCredential ? authorization : null);
+    if (needsApplicationCredential) assert.ok(url.pathname.startsWith(replica + '/'));
     const subject = authorization!.endsWith('-a') ? 'fixture-a' : 'fixture-b';
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject, type: 'user', isPro: mode === 'paid-plan' });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({
@@ -86,10 +89,12 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         sha: mode === 'normal' || mode === 'evaluation' ? VALIDATION_PRODUCER_REVISION : retiredProducerRevision,
         runtime: { sha: mode === 'drift' ? retiredProducerRevision : VALIDATION_PRODUCER_REVISION }
     });
-    if (url.pathname === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } });
-    if (url.pathname === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
-    if (url.pathname === '/gradio_api/upload') { uploaded = true; return Response.json(['/tmp/fixture/input.png']); }
-    if (url.pathname === '/gradio_api/queue/join') {
+    if (path === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } }, { headers: { 'x-proxied-replica': 'wan-fixture' } });
+    if (path === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
+    if (path === '/identity') return Response.json({ personalIdentityVerified: true, proxySubjectMatches: mode !== 'proxy-unbound',
+        proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
+    if (path === '/gradio_api/upload') { uploaded = true; return Response.json(['/tmp/fixture/input.png']); }
+    if (path === '/gradio_api/queue/join') {
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
         assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 50); assert.equal(body.data[4], 5);
@@ -99,7 +104,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         if (mode === 'index-lag') return new Response(null, { status: 408 });
         return Response.json({ event_id: `event-${subject}` });
     }
-    if (url.pathname === '/gradio_api/queue/data') {
+    if (path === '/gradio_api/queue/data') {
         assert.equal(request.method, 'GET');
         assert.equal(queued.get(url.searchParams.get('session_hash')!), subject);
         return new Response('data: ' + JSON.stringify({ msg: 'process_completed', event_id: `event-${subject}`, success: true, output: { data: [{ url: 'https://manuel2607-slopurself-wan22-validated.hf.space/private-videos/fixture.mp4' }] } }) + '\n\n', { headers: { 'content-type': 'text/event-stream' } });
@@ -110,6 +115,10 @@ try {
     assert.equal((await runtime.dispatchFetch('https://game.test/seed')).status, 200);
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
     mode = 'drift'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
+    mode = 'proxy-unbound'; uploaded = false;
+    assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
+    assert.equal(uploaded, false, 'Never send image bytes when the producer cannot bind the caller');
+    assert.equal(joins.length, 0);
     mode = 'paid-plan'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
     mode = 'quota-spent-during-upload'; uploaded = false;
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);

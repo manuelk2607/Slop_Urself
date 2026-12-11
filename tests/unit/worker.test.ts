@@ -11,6 +11,7 @@ import { testHfPlayers, heldHfVideos } from '../support/hf-fixture';
 import { normalizeImage } from '../../src/security/images';
 import { testModerationConfig } from '../support/moderation-fixture';
 import { PendingInputs } from '../../src/security/pending-input';
+import { testControlledWan, testProviderConfig } from '../support/provider-fixture';
 
 class TestSocket {
     get readyState() { return this.closed ? 3 : 1; }
@@ -789,9 +790,8 @@ test('private input moderation survives Room recreation, starts budget only afte
             : Response.json({ digest, status: 'pending' }, { status: 202 });
     };
     try {
-        const f = await fixture('IDLE', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', AUTH_MODE: '',
+        const f = await fixture('IDLE', { ...testModerationConfig, ...testControlledWan, MODERATION_URL: 'https://moderation.test/jobs/validate', AUTH_MODE: '',
             AUTH_COOKIE_SECRET: 'fixture-owner-proof-at-least-32-characters', SERVICES: services as never,
-            WAN_SPACE_ID: 'fixture/producer', WAN_SPACE_REVISION: 'a'.repeat(40), WAN_MODEL_ID: 'fixture/model', WAN_MODEL_REVISION: 'b'.repeat(40),
             AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_ENDPOINT_URL_S3: 'https://storage.test' });
         const worker = f.worker as any, room = worker.room as Room;
         room.players.forEach(p => { p.accountId = `account-${p.id}`; });
@@ -852,7 +852,7 @@ test('approval arriving after the creator turn changes cannot restore private in
     };
     try {
         const services = { idFromName: () => ({}), get: () => ({ fetch: async (r: Request) => { calls.push(new URL(r.url).pathname); return Response.json({ ok: true }); } }) };
-        const f = await fixture('IDLE', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', SERVICES: services as never });
+        const f = await fixture('IDLE', { ...testModerationConfig, ...testControlledWan, MODERATION_URL: 'https://moderation.test/jobs/validate', SERVICES: services as never });
         const worker = f.worker as any, room = worker.room as Room; room.players[0].accountId = 'account-a';
         const input = await new PendingInputs(f.storage).create({ id: crypto.randomUUID(), code: room.code, creatorId: 'a', accountId: 'account-a', ballotId: room.ballotId, prompt: 'Safe pending prompt' }, testImageData(832, 624));
         room.state = 'GENERATING'; room.generationId = input.id; room.currentPrompt = input.prompt; await worker.saveRoom();
@@ -879,7 +879,7 @@ test('shared lobby images stay private until approval and survive recreation wit
             const body = await r.json() as { name?: string };
             return Response.json(path === '/profiles/find' ? { profile: { id: `account-${body.name}`, name: body.name } } : { aiRoundLimit: 5 });
         } }) };
-        const f = await fixture('LOBBY', { ...testModerationConfig, MODERATION_URL: 'https://moderation.test/jobs/validate', AI_PROVIDER: 'wan22', AUTH_MODE: '', SERVICES: services as never }, 1, { options: gameOptions({ sharedImage: true }) });
+        const f = await fixture('LOBBY', { ...testModerationConfig, ...testControlledWan, MODERATION_URL: 'https://moderation.test/jobs/validate', AUTH_MODE: '', SERVICES: services as never }, 1, { options: gameOptions({ sharedImage: true }) });
         const worker = f.worker as any, room = worker.room as Room; room.players[0].accountId = 'account-a';
         f.sockets[0].attachment.account = { id: 'account-a', name: 'a', identityProof: 'owner', expiresAt: Date.now() + 60_000 };
         await worker.setSharedImage(room.players[0], { imageBase64: testImageData(832, 624) }); await Promise.all(f.pending);
@@ -892,4 +892,15 @@ test('shared lobby images stay private until approval and survive recreation wit
         assert.ok([...f.data.keys()].some(key => key.startsWith('image:')), 'approved room reference retains its chunks');
         assert.ok(!calls.includes('/quota/begin')); assert.ok(!calls.includes('/archive/preflight'));
     } finally { globalThis.fetch = original; }
+});
+
+test('a configured third-party Wan revision cannot accept new room uploads', async () => {
+    const f = await fixture('IDLE', { ...testModerationConfig, ...testProviderConfig, AI_PROVIDER: 'wan22', AI_PROVIDER_CHAIN: 'wan22' });
+    const worker = f.worker as any, room = worker.room as Room;
+    await assert.rejects(worker.sendImage(room.players[0], {
+        imageBase64: testImageData(832, 624), prompt: 'The yellow ball bounces.'
+    }), /KI-Modell/);
+    assert.equal(room.state, 'IDLE');
+    assert.equal(f.data.has('pendingInput'), false);
+    assert.ok(![...f.data.keys()].some(key => key.startsWith('image:')));
 });

@@ -1,9 +1,17 @@
-import { ProviderTrustError } from './provider-trust';
+import { approvedProvider, ProviderTrustError } from './provider-trust';
 import type { ProviderConfig } from './providers';
+import { controlledSpaceOrigin } from './personal-headers';
 export const OFFICIAL_WAN_MODEL = { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } as const;
 export function requireOfficialRecipe(config: ProviderConfig & { WAN_PRODUCER_SECRET?: string }) {
     if (config.WAN_MODEL_ID !== OFFICIAL_WAN_MODEL.id || config.WAN_MODEL_REVISION !== OFFICIAL_WAN_MODEL.revision
         || !config.WAN_PRODUCER_SECRET || config.WAN_PRODUCER_SECRET.length < 32 || config.WAN_PRODUCER_SECRET.length > 4096) throw new ProviderTrustError();
+}
+export function requireControlledWan(config: ProviderConfig) {
+    const identity = approvedProvider(config);
+    const origin = controlledSpaceOrigin(identity.spaceId);
+    if (config.AI_PROVIDER_CHAIN !== 'wan22-official' || !origin) throw new ProviderTrustError();
+    requireOfficialRecipe(config);
+    return origin;
 }
 const hex = (bytes: ArrayBuffer) => Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
 export async function officialPermit(secret: string, subject: string, image: Uint8Array, prompt: string, seed: number, now = Date.now(), id: string = crypto.randomUUID()) {

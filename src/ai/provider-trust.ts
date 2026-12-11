@@ -46,8 +46,9 @@ export function verifyProviderIdentity(config: ProviderConfig, metadata: unknown
 export function verifyWanParameters(parameters: unknown, values: Record<string, unknown>) {
     if (!Array.isArray(parameters) || parameters.length > 64) throw new ProviderTrustError();
     const names = parameters.map(p => p && typeof p === 'object' ? (p as { parameter_name?: unknown }).parameter_name : undefined);
+    const required = Object.hasOwn(values, 'permit') ? Object.keys(values) : ['input_image', 'prompt', 'steps', 'duration_seconds'];
     // Never inherit an unknown default such as a model/LoRA selector. An API
     // change needs review even if the server still declares the same model.
     if (names.some(name => typeof name !== 'string' || !Object.hasOwn(values, name)) || new Set(names).size !== names.length
-        || ['input_image', 'prompt', 'steps', 'duration_seconds'].some(name => !names.includes(name))) throw new ProviderTrustError();
+        || required.some(name => !names.includes(name))) throw new ProviderTrustError();
 }

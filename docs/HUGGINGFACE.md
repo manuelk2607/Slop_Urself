@@ -232,5 +232,9 @@ Die öffentliche Konfiguration meldet auch dann die allgemeine Sperre.
 Der geprüfte Space-Commit ist `9f55453f5de659cdbdf72578b222ec4f8ef02036`.
 Er prüft das persönliche Gratiskontingent auch nach der Gradio-Wartezeit.
 Bei einer abweichenden Space- oder Modellrevision stoppt die Prüfung.
+Neue KI-Aufträge aus den Spielräumen benötigen ausdrücklich
+`AI_PROVIDER_CHAIN=wan22-official` und einen kontrollierten Space.
+Der Worker verlangt einen bestätigten persönlichen ZeroGPU-Kontext
+auf der ausgewählten Instanz, bevor er ein Bild zu Hugging Face hochlädt.
 Bekannte reale ZeroGPU-Zuordnungslücke und Anbieterfrage:
 [Hugging Face #2966](https://github.com/huggingface/hub-docs/issues/2966).

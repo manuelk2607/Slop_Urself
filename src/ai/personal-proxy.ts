@@ -1,5 +1,5 @@
 import { boundedJson } from '../server/body';
-import { personalHfHeaders } from './personal-headers';
+import { controlledSpaceOrigin, personalHfHeaders } from './personal-headers';
 import { personalSpaceAuthorization } from './space-authorization';
 
 const codes = new Set(['validation_scope_unavailable', 'producer_unreachable', 'producer_redirect', 'proxy_response_invalid', 'proxy_transport_invalid',
@@ -17,9 +17,13 @@ export function proxyTransport(value: unknown) {
     if (value === 'space-jwt' || value === 'space-cookie' || value === 'space-signed') return value;
     throw new Error('proxy_transport_invalid');
 }
-export async function probePersonalProxy(token: string, transport: ReturnType<typeof proxyTransport> = 'personal') {
-    let url = 'https://manuel2607-slopurself-wan22-validated.hf.space/identity';
+const validationRoot = controlledSpaceOrigin('Manuel2607/SlopUrself-Wan22-Validated')!;
+export async function probePersonalProxy(token: string, transport: ReturnType<typeof proxyTransport> = 'personal', root = validationRoot) {
+    if (!/^https:\/\/[a-z0-9-]+\.hf\.space(?:\/--replicas\/[a-z0-9][a-z0-9-]{0,79})?$/.test(root)
+        || transport !== 'personal' && root !== validationRoot) throw new Error('proxy_transport_invalid');
+    let url = `${root}/identity`;
     const headers = personalHfHeaders(url, token);
+    if (!headers['X-Slop-HF-Authorization']) throw new Error('personal_authorization_unavailable');
     if (transport !== 'personal') {
         const authorization = await personalSpaceAuthorization(token);
         if (transport === 'space-jwt') headers['X-HF-Authorization'] = authorization;

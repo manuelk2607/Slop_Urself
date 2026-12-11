@@ -30,7 +30,7 @@ import { operationFailure } from '../../security/diagnostics';
 import { releaseId } from '../../security/release';
 import type { GenerationStage } from '../../shared/generation';
 import { generationView } from '../../game/rules';
-import { approvedProvider } from '../../ai/provider-trust';
+import { requireControlledWan } from '../../ai/official-producer';
 import { validationConfig, validationScope, validationMember, validationInput, digest } from '../../security/live-validation';
 
 declare class WebSocketPair { 0: CloudflareWebSocket; 1: CloudflareWebSocket }
@@ -335,7 +335,12 @@ export class RoomDurableObject {
         if (room.state !== 'LOBBY' || room.hostId !== player.id) return;
         if (this.input?.shared) throw new Error('Das gemeinsame Bild wird noch geprüft.');
         if (startProblem(room)) throw new Error(startProblem(room));
-        const validation = validationScope(validationConfig(this.env, room.code)), options = gameOptions(room.options);
+        const config = validationConfig(this.env, room.code);
+        if (this.env.AI_PROVIDER !== 'mock' && !isArchiveGame(room)) {
+            generationSafetyReady(config);
+            requireControlledWan(config);
+        }
+        const validation = validationScope(config), options = gameOptions(room.options);
         if (validation && (room.players.length !== 2 || room.players.some(p => !validation.campaign.members.some(m => m.accountId === p.accountId)) || options.mode !== 'classic' || options.sharedImage || options.secretTasks || options.guessPrompt || options.phaseSeconds)) throw new Error('Nur die bestätigte klassische Zwei-Spieler-Prüfrunde ist freigegeben.');
         await service(this.env, '/hf/roster', { participants: room.players });
         if (validation) await service(this.env, '/security/validation/ready', { code: room.code, participants: room.players });
@@ -393,6 +398,7 @@ export class RoomDurableObject {
         if ((!['LOBBY', 'GAME_OVER'].includes(room.state) && !recovering) || room.hostId !== player.id) return;
         if (this.env.AI_PROVIDER !== 'mock') {
             generationSafetyReady(this.env);
+            requireControlledWan(this.env);
             if (!player.accountId || !gameOptions(room.options).sharedImage) throw new Error('Bitte bestätige Profil und Spielvariante.');
             const alarm = await this.state.storage.getAlarm(), cleanupAt = Date.now() + 360_000;
             if (alarm === null || alarm > cleanupAt) await this.state.storage.setAlarm(cleanupAt);
@@ -414,7 +420,7 @@ export class RoomDurableObject {
         const prompt = validatePrompt(payload.prompt);
         const config = validationConfig(this.env, room.code);
         generationSafetyReady(config);
-        if (this.env.AI_PROVIDER !== 'mock') approvedProvider(config);
+        if (this.env.AI_PROVIDER !== 'mock') requireControlledWan(config);
         const imageBase64 = await normalizeImage(gameOptions(room.options).sharedImage ? await readSharedImage(this.state.storage, room.sharedImage) : payload.imageBase64);
         await validationInput(config, player.accountId, imageBase64, prompt);
         if (this.env.AI_PROVIDER !== 'mock') {
@@ -473,6 +479,7 @@ export class RoomDurableObject {
         const work = (async () => {
             const config = validationConfig(this.env, room.code, { id: input.id, accountId: input.accountId });
             generationSafetyReady(config);
+            requireControlledWan(config);
             if (input.expiresAt <= Date.now()) throw new Error('Die Inhaltsprüfung ist abgelaufen. Bitte sende dein Bild erneut.');
             const image = await readSharedImage(this.state.storage, input.image);
             await moderateInput(image, input.shared ? '' : buildVideoPrompt(input.prompt), { ...config, moderationJournal: {

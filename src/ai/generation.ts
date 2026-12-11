@@ -9,9 +9,10 @@ import { GradioProviderError as AiProviderError, isGradioEventId, readQueueResul
 import { logAiEvent, type AiTelemetry } from './telemetry';
 import type { AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
-import { officialPermit, requireOfficialRecipe } from './official-producer';
+import { officialPermit, requireControlledWan } from './official-producer';
 import { validationScope, validationMember, validationInput } from '../security/live-validation';
 import { personalHfHeaders } from './personal-headers';
+import { probePersonalProxy } from './personal-proxy';
 export { buildVideoPrompt } from '../shared/video-prompt';
 import { Provider, ProviderConfig, DEFAULT_PROVIDER_CHAIN, parseProviderChain, videoDuration, providerName, providerSpace, providerEndpoint, providerSteps, providerGpuSeconds } from './providers';
 export { DEFAULT_PROVIDER_CHAIN, parseProviderChain } from './providers';
@@ -213,12 +214,9 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         await new Promise(resolve => setTimeout(resolve, 200));
         return '/assets/mock-video.mp4';
     }
-    approvedProvider(config);
     const official = parseProviderChain(config.AI_PROVIDER_CHAIN || config.AI_PROVIDER || DEFAULT_PROVIDER_CHAIN).includes('wan22-official');
-    if (official) {
-        requireOfficialRecipe(config);
-        if (parseProviderChain(config.AI_PROVIDER_CHAIN || config.AI_PROVIDER || DEFAULT_PROVIDER_CHAIN).length !== 1) throw new ProviderTrustError();
-    }
+    const controlledOrigin = official ? requireControlledWan(config) : undefined;
+    if (!official) approvedProvider(config);
     let subject: string | undefined;
     if (config.HF_TOKEN) {
         const response = await fetch('https://huggingface.co/api/whoami-v2', {
@@ -259,6 +257,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             stage = 'metadata';
             const metadata = await boundedJson(await get(`https://huggingface.co/api/spaces/${space}`), 512 * 1024) as { host?: string };
             if (!metadata.host || !/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(metadata.host)) throw new Error('Space ist nicht erreichbar.');
+            if (controlledOrigin && metadata.host !== controlledOrigin) throw new ProviderTrustError();
             let root = metadata.host;
             const endpoint = providerEndpoint(provider, config);
             stage = 'configuration';
@@ -284,6 +283,11 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             else throw new ProviderTrustError();
             // Validate before uploading, including the requested minimum duration.
             orderProviderValues(parameters, buildProviderValues(provider, prompt, null, config));
+            if (controlledOrigin) {
+                // Verify the exact executing replica before sharing an image.
+                const proof = await probePersonalProxy(config.HF_TOKEN!, 'personal', root).catch(() => { throw new ProviderTrustError(); });
+                if (!proof.proxySubjectMatches) throw new ProviderTrustError();
+            }
             await allowAttempt?.(needed);
             progress(`${providerName(provider)} erstellt das Video...`, 'preparing');
             const bytes = Uint8Array.from(atob(image.base64), char => char.charCodeAt(0));

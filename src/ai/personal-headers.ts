@@ -1,7 +1,12 @@
-const controlledHosts = new Set([
-    'manuel2607-slopurself-wan22-validated.hf.space',
-    'manuel2607-slopurself-wan22-gpu-test.hf.space'
+const controlledSpaces = new Map([
+    ['Manuel2607/SlopUrself-Wan22-Validated', 'manuel2607-slopurself-wan22-validated.hf.space'],
+    ['Manuel2607/SlopUrself-Wan22-GPU-Test', 'manuel2607-slopurself-wan22-gpu-test.hf.space']
 ]);
+const controlledHosts = new Set(controlledSpaces.values());
+export function controlledSpaceOrigin(spaceId: string) {
+    const host = controlledSpaces.get(spaceId);
+    return host ? `https://${host}` : undefined;
+}
 export function personalHfHeaders(url: string, token?: string): Record<string, string> {
     if (!token) return {};
     if (token.length > 4096 || /[\r\n]/.test(token)) throw new Error('Ungültiger persönlicher HF-Zugang.');

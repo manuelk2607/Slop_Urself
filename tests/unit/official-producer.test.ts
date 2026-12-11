@@ -2,11 +2,12 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
-import {officialPermit,OFFICIAL_WAN_MODEL,requireOfficialRecipe} from '../../src/ai/official-producer';
+import {officialPermit,OFFICIAL_WAN_MODEL,requireOfficialRecipe,requireControlledWan} from '../../src/ai/official-producer';
 import {providerGpuSeconds,providerSteps,qualityConfig,parseProviderChain} from '../../src/ai/providers';
 import {buildProviderValues,generateAiVideo} from '../../src/ai/generation';
 import {testImage} from '../support/images';
 import {testModerationConfig,moderationFixture} from '../support/moderation-fixture';
+import {verifyWanParameters,ProviderTrustError} from '../../src/ai/provider-trust';
 test('official provider is explicit, has a different recipe and cannot inherit old economy/fallback modes',()=>{
     const config={AI_PROVIDER_CHAIN:'wan22-official'};
     assert.equal(providerSteps('wan22-official'),50);assert.equal(providerGpuSeconds('wan22-official',config),120);
@@ -20,6 +21,11 @@ test('official provider is explicit, has a different recipe and cannot inherit o
     const values=buildProviderValues('wan22-official','The ball bounces.',null,config);
     assert.deepEqual(Object.keys(values),['input_image','prompt','seed','steps','duration_seconds','permit']);
     assert.equal(values.steps,50);assert.equal(values.duration_seconds,5);
+    const parameters = Object.keys(values).map(parameter_name => ({ parameter_name }));
+    assert.doesNotThrow(() => verifyWanParameters(parameters, values));
+    for (const omitted of ['seed', 'permit']) {
+        assert.throws(() => verifyWanParameters(parameters.filter(p => p.parameter_name !== omitted), values), ProviderTrustError);
+    }
 });
 test('actual Worker-compatible permit verifies in Python and is bound to personal identity and exact input',async()=>{
     const key='isolated-cross-runtime-fixture-secret-at-least-32',image=new Uint8Array([1,2,3]);
@@ -40,4 +46,14 @@ test('official recipe refuses a mixed chain before quota, upload or a generation
             WAN_MODEL_ID:OFFICIAL_WAN_MODEL.id,WAN_MODEL_REVISION:OFFICIAL_WAN_MODEL.revision,WAN_PRODUCER_SECRET:'a'.repeat(32),HF_TOKEN:'fixture-personal-token'}));
         assert.equal(external,0);
     }finally{globalThis.fetch=original;}
+});
+test('a configured Wan checkpoint is insufficient without an explicitly controlled Space and exclusive official chain', () => {
+    const config = { AI_PROVIDER_CHAIN: 'wan22-official', WAN_SPACE_ID: 'Manuel2607/SlopUrself-Wan22-GPU-Test',
+        WAN_SPACE_REVISION: 'a'.repeat(40), WAN_MODEL_ID: OFFICIAL_WAN_MODEL.id, WAN_MODEL_REVISION: OFFICIAL_WAN_MODEL.revision,
+        WAN_PRODUCER_SECRET: 'isolated-controlled-space-test-secret' };
+    assert.equal(requireControlledWan(config), 'https://manuel2607-slopurself-wan22-gpu-test.hf.space');
+    for (const change of [{ WAN_SPACE_ID: 'someone/Wan' }, { AI_PROVIDER_CHAIN: 'wan22-official,wan22' },
+        { AI_PROVIDER_CHAIN: 'wan22-fast' }, { AI_PROVIDER_CHAIN: undefined }, { WAN_SPACE_REVISION: 'main' }]) {
+        assert.throws(() => requireControlledWan({ ...config, ...change }));
+    }
 });

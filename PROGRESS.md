@@ -1,5 +1,23 @@
 # Slop Urself – Worlds-Integration
 
+## Persönliche HF-Zuordnung vor dem Bild-Upload, 11. Dezember 2026 (M17)
+
+- Cloudflare und Node nehmen neue KI-Partien und Bilder nur für die
+  ausdrücklich gewählte offizielle Wan-Kette mit einem kontrollierten
+  Space, festgelegten Modellversionen und Producer-Schlüssel an.
+  Der offizielle Endpunkt muss auch Seed und signiertes Permit verlangen.
+  Bestehende Jobs behalten den bisherigen Wiederaufnahmepfad.
+- Vor Bereitstellung des Bildes fragt der Worker mit dem Spielertoken
+  die Zuordnung auf genau der für den Auftrag ausgewählten HF-Instanz ab.
+  Eine unbestätigte Zuordnung oder ein fehlerhafter Identitätsnachweis
+  verhindert Upload, GPU-Reservierung des Versuchs und Queue-Einreichung.
+  Die Prüfung belegt keine tatsächlich abgerechnete Inferenz.
+- 298 App-Tests (ein optionaler Skip), Build, Typprüfung und Wrangler-
+  Trockenlauf bestanden. Zwei workerd-Prüfungen mit simulierten Anbietern
+  bestanden, einschließlich der abgewiesenen Zuordnung vor dem Upload
+  und der Wiederaufnahme eines bestehenden Auftrags. Lokales Klassikspiel
+  mit Mock-Videos bestand in Chromium und WebKit auf Node und workerd.
+
 ## Nachweis für die Ausgabemoderation, 11. Dezember 2026 (M02/M03)
 
 - Lokaler SmolVLM-Versuch mit einem unveränderten Modellcache, getrennten
