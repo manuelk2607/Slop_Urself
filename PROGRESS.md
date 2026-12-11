@@ -12,13 +12,25 @@
   ohne Restbudget vor Reservierung, Cloudflare-Claim und Inferenz ab.
   Ein bestehendes Testkonto bestand den neuen lesenden Python-Budgetcheck.
   Kein GPU-Auftrag und kein Nachweis tatsächlicher Abbuchung.
-- Der Cloudflare-Worker `e6a7fafe-4b57-48bc-800c-f8cad85ac7b3` und die
-  bisher geprüfte HF-Runtime bleiben für dieses reine Producer-Paket aktiv.
-  Die Änderung am Producer ist noch nicht auf dem Space installiert.
+- Producer-Anwendungscommit `6a3d642` liegt auf `main` und
+  `codex/worlds-audit-release`. GitHub Safety CPU bestand im
+  [Lauf 48802335749](https://github.com/manuelk2607/Slop_Urself/actions/runs/48802335749).
+  Hugging Face nahm die neue Source-Revision
+  `9f55453f5de659cdbdf72578b222ec4f8ef02036` an. Alle neun öffentlichen
+  Dateien wurden nach dem Upload gegen das geprüfte Paket verglichen.
+  Quelle und Runtime melden dieselbe Revision auf `zero-a10g`. Nativ
+  bestätigte `/healthz` die geladene Wan-Modellrevision
+  `b8fff7315c768468a5333511427288870b2e9635`, Vorbereitungsmodus und
+  deaktivierte Generierung. `/config` meldete keine Inferenzbereitschaft.
+  Anonyme Queue-Anfragen erhielten 401, der direkte Generierungsaufruf
+  404. Keine lokalen Modelldownloads und kein GPU-Auftrag.
+- Der begrenzte Cloudflare-Prüfpfad verwendet den neuen Pin. 296 App-Tests
+  (ein optionaler Skip), Build, Typprüfung, Wrangler-Trockenlauf und der
+  workerd-Test mit zwei simulierten persönlichen Konten bestanden.
   [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin
-  ohne Antwort. Bei belastbarer Zuordnung den geprüften Producer ausrollen,
-  seine neue Revision pinnen und die beiden genehmigten Testfälle mit separaten
-  Kontingentmessungen prüfen. Die allgemeine KI-Freigabe bleibt gesperrt.
+  ohne Antwort. Persönliche Scheduler-Zuordnung und
+  Moderation bleiben Voraussetzungen für echte Aufträge. Die allgemeine
+  KI-Freigabe bleibt gesperrt.
 
 ## Nur bestätigtes Gratisbudget für die begrenzte Wan-Abnahme, 11. Dezember 2026
 

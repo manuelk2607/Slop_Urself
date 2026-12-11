@@ -229,7 +229,8 @@ oder unbekannter Freigabewert hält die Sperre ebenfalls aktiv. Ausschließlich
 ein separat freigegebener Testrelease im Modus `bounded-validation` kann eine
 aktuelle, auf zwei feste synthetische Eingaben beschränkte Kampagne auswerten.
 Die öffentliche Konfiguration meldet auch dann die allgemeine Sperre.
-Der geprüfte Space-Commit ist `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`.
+Der geprüfte Space-Commit ist `9f55453f5de659cdbdf72578b222ec4f8ef02036`.
+Er prüft das persönliche Gratiskontingent auch nach der Gradio-Wartezeit.
 Bei einer abweichenden Space- oder Modellrevision stoppt die Prüfung.
 Bekannte reale ZeroGPU-Zuordnungslücke und Anbieterfrage:
 [Hugging Face #2966](https://github.com/huggingface/hub-docs/issues/2966).

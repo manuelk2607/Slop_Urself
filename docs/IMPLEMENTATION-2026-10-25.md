@@ -44,7 +44,7 @@ M01/M05/M31: Eine verlorene Bestätigung der Gradio-Queue wird anhand ihrer
 vorher gespeicherten Sitzung und mit dem ursprünglichen Spielerkonto
 wiederaufgenommen. Unklare Queue-Fehler führen nicht zu einer zweiten
 Einreichung. Die begrenzte Prüfung verwendet die bytegenau geprüfte
-Space-Revision `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`.
+Space-Revision `9f55453f5de659cdbdf72578b222ec4f8ef02036`.
 Unbekannte oder fehlende Freigabewerte sperren echte Aufträge standardmäßig.
 M02/M03 bleiben für Spielermedien offen. Persönliche ZeroGPU-Belastung und
 echte Wan-Ausgaben wurden nicht bestätigt. Tests, aktuelle Releases und
