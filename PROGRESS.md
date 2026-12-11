@@ -18,8 +18,27 @@
   [Preisübersicht](https://huggingface.co/docs/inference-providers/pricing#included-monthly-credits)
 - 295 App-Tests (ein optionaler Skip), Build, Typprüfung, Wrangler-
   Trockenlauf und beide gezielten workerd-Prüfungen mit zwei simulierten
-  HF-Konten bestanden. Die Sperre und die unabhängigen Identitäts- und
-  Auftragsprüfungen bleiben wirksam.
+  HF-Konten bestanden. Der HF-Browsertest mit zwei simulierten Konten,
+  sechs lokalen Clips und Wiederverbindung bestand in Chromium und WebKit.
+  CPU-Sicherheit einschließlich des Gradio-HTTP-Tests bestand in
+  [GitHub Actions](https://github.com/manuelk2607/Slop_Urself/actions/runs/48753707536).
+  Dort laufen die vollständigen Browserjobs noch.
+- `79e7796` liegt auf `main` und `codex/worlds-audit-release`. Worker
+  `57ee22ce-2eaa-41fd-9ab6-2c7cc2079e48` bedient 100 Prozent im Deployment
+  `d1e269d4-bb58-4717-8079-3015e5e7b447`. Rücknahmeversion
+  `a69cd7f5-3526-4049-bb7d-b2e576011fd9`. 18 externe Smoke-Checks bestanden.
+  Der unsignierte Worlds-Widerruf erhielt 400, der GPU-Claim 503.
+  Persönliche HF-Kontopflicht aktiv. Keine Datenmigration. Keine erneute
+  angemeldete Produktionspartie für dieses reine Serverpaket.
+- Der kontrollierte Space blieb beim lesenden Abruf auf `SLEEPING` mit
+  Git-SHA `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64` und gewünschter
+  Hardware `zero-a10g`. Nächster konkreter Nachweis ist eine CPU-
+  Identitätsprobe mit den beiden persönlichen Konten über den
+  dokumentierten Proxy-Header ohne parallelen Standardheader. Dazu
+  braucht es den geprüften laufenden Space und gültige Kontoverbindungen.
+  Ein abweichendes Scheduler-Subjekt wird weiterhin abgelehnt. Die
+  Moderation für Spielermedien und die gemessene Nutzung beider Konten
+  bleiben separate Freigabevoraussetzungen.
 
 ## Begrenzte Video-Dekodierung im Moderationsdienst, 11. Dezember 2026 (M03/M10)
 
@@ -39,6 +58,8 @@
   Die Moderations- und Gradio-Prüfungen im
   [GitHub-Testlauf 48752656374](https://github.com/manuelk2607/Slop_Urself/actions/runs/48752656374/job/149872036199)
   bestanden für `fff0e2b` auf `main` und `codex/worlds-audit-release`.
+  GitHub beendete dessen beiden Browserjobs beim neueren Push. Beide
+  Testsuiten laufen für den Nachfolgecommit mit demselben Moderationscode.
   Keine semantische Qualifikation, kein Deployment und kein GPU-Auftrag.
   Die Produktionssperre bleibt aktiv. Der nächste Live-Schritt hängt
   weiterhin von qualifizierter Spielermoderation und der nachweisbaren
