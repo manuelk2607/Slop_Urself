@@ -1,0 +1,2 @@
+# Exclude numbered copies created by folder synchronization.
+* [0-9]*.*

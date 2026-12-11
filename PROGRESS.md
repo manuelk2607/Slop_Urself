@@ -9,7 +9,7 @@
   Tarifmerkmale. Direkt vor der Queue-Einreichung prüft der Worker das
   kostenlose Restbudget des tatsächlichen Auftraggebers erneut.
 - Zulässig sind für diese begrenzte Abnahme ein persönliches Konto mit
-  `isPro=false`, 300 Sekunden Basisbudget, kein bestätigter Mehrverbrauch
+  `isPro=false`, 300 Sekunden Basisbudget, bestätigte null Sekunden Mehrverbrauch
   und mindestens 120 freie Sekunden sowie ein verfügbarer Run. Fehlende
   Angaben, falsche Identität, ein anderer Tarif oder verbrauchtes
   Kontingent sperren den Testauftrag. Diese Lesungen ersetzen keinen
@@ -22,6 +22,14 @@
   Mindestwert sinkt. Ein echtes Testkonto bestand die neue lesende
   120-Sekunden-Prüfung. Kein Queue- oder GPU-Aufruf an Hugging Face.
   Die persönliche ZeroGPU-Zuordnung und Spielermoderation bleiben offen.
+- `192c29f` liegt auf `main` und `codex/worlds-audit-release`. Der erste
+  Worker mit diesem Code war `ebc17b43-7061-4de8-ab23-c94d68b7019b`.
+  Alle 18 Produktionsprüfungen bestanden. Zehn zusätzliche nummerierte
+  Kopien bereits öffentlicher Dateien lieferten jedoch HTTP 200. Der
+  Bytevergleich mit den regulären Dateien bestätigte ausschließlich
+  identische Kopien, darunter die Sitemap. Eine Cloudflare-Ausschlussregel
+  erfasst solche Dateinamen. Dazu prüft der Produktions-Smoke-Test nun
+  auch die früheren doppelten URLs für Sitemap und Kontoskript.
 
 ## Persönliche HF-Zugänge auf vorgesehene Empfänger begrenzt, 11. Dezember 2026 (M17)
 
@@ -43,9 +51,9 @@
   Trockenlauf und beide gezielten workerd-Prüfungen mit zwei simulierten
   HF-Konten bestanden. Der HF-Browsertest mit zwei simulierten Konten,
   sechs lokalen Clips und Wiederverbindung bestand in Chromium und WebKit.
-  CPU-Sicherheit einschließlich des Gradio-HTTP-Tests bestand in
+  Chromium mit PostgreSQL, macOS WebKit und CPU-Sicherheit einschließlich
+  Gradio-HTTP-Test bestanden vollständig in
   [GitHub Actions](https://github.com/manuelk2607/Slop_Urself/actions/runs/48753707536).
-  Dort laufen die vollständigen Browserjobs noch.
 - `79e7796` liegt auf `main` und `codex/worlds-audit-release`. Worker
   `57ee22ce-2eaa-41fd-9ab6-2c7cc2079e48` bedient 100 Prozent im Deployment
   `d1e269d4-bb58-4717-8079-3015e5e7b447`. Rücknahmeversion

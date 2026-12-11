@@ -32,6 +32,10 @@ for (const agent of [undefined, 'Googlebot/2.1 (+http://www.google.com/bot.html)
     const xml = await sitemap.text(); assert.equal(XMLValidator.validate(xml), true);
     assert.equal(new XMLParser().parse(xml).urlset.url.loc, origin.origin + '/');
 }
+for (const path of ['/sitemap%203.xml', '/assets/worlds-account%203.js']) {
+    const duplicate = await get(path); assert.equal(duplicate.status, 404, path);
+    await duplicate.body?.cancel();
+}
 const config = await get('/api/config'); assert.equal(config.status, 200);
 const settings = await config.json() as { authEnabled?: boolean; hfRequired?: boolean; mockAi?: boolean; aiRoundLimit?: number; generationBlocked?: boolean; quotaMode?: string; worldsEnabled?: boolean; worldsTransition?: boolean };
 assert.equal(settings.authEnabled, true); assert.equal(settings.hfRequired, true); assert.equal(settings.mockAi, false);
