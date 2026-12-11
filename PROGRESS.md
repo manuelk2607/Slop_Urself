@@ -1,5 +1,25 @@
 # Slop Urself – Worlds-Integration
 
+## Gratisbudget nach der Gradio-Wartezeit, 11. Dezember 2026 (M17)
+
+- Der begrenzte öffentliche Wan-Producer prüft mit demselben persönlichen
+  Zugang den HF-Kontotyp und das Restbudget nach dem Warten in Gradio.
+  Mindestens 120 kostenlose Sekunden und ein weiterer Run sind erforderlich.
+  Bei Ablehnung bleiben das lokale Jobjournal und die dauerhafte GPU-Freigabe
+  unberührt. Ein durch das Permit bereits bestätigtes Bild wird dabei entfernt.
+- Alle 34 Producer-CPU-Tests mit installiertem Gradio bestanden. Der neue
+  Regressionstest weist einen vollständig vorbereiteten synthetischen Auftrag
+  ohne Restbudget vor Reservierung, Cloudflare-Claim und Inferenz ab.
+  Ein bestehendes Testkonto bestand den neuen lesenden Python-Budgetcheck.
+  Kein GPU-Auftrag und kein Nachweis tatsächlicher Abbuchung.
+- Der Cloudflare-Worker `e6a7fafe-4b57-48bc-800c-f8cad85ac7b3` und die
+  bisher geprüfte HF-Runtime bleiben für dieses reine Producer-Paket aktiv.
+  Die Änderung am Producer ist noch nicht auf dem Space installiert.
+  [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin
+  ohne Antwort. Bei belastbarer Zuordnung den geprüften Producer ausrollen,
+  seine neue Revision pinnen und die beiden genehmigten Testfälle mit separaten
+  Kontingentmessungen prüfen. Die allgemeine KI-Freigabe bleibt gesperrt.
+
 ## Nur bestätigtes Gratisbudget für die begrenzte Wan-Abnahme, 11. Dezember 2026
 
 - Hugging Face kann bei berechtigten Tarifen nach dem Tageslimit automatisch

@@ -195,6 +195,46 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(client.post('/gradio_api/call/generate_video',json={}).status_code,404)
                 self.assertEqual(client.post('/gradio_api/upload',files={'files':('a.png',b'fixture','image/png')}).status_code,401)
 
+    def test_waiting_public_job_with_depleted_budget_never_claims_or_allocates(self):
+        import app
+        import gradio as gr
+        from PIL import Image
+        from uuid import uuid4
+
+        spaces=types.SimpleNamespace(GPU=lambda **kwargs:lambda fn:fn)
+        with tempfile.TemporaryDirectory() as root:
+            env={'SPACE_ID':app.PUBLIC_VALIDATION_SPACE,'WAN_VALIDATION_ONLY':'yes',
+                'WAN_VALIDATION_SUBJECTS':'account-a,account-b','WAN_VALIDATION_CAMPAIGN_ID':str(uuid4()),
+                'WAN_VALIDATION_EXPIRES_AT':str(int(time.time())+600),'WAN_PREPARATION_ONLY':'no',
+                'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite',
+                'GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space',
+                'GRADIO_ANALYTICS_ENABLED':'False'}
+            upload=Path(root)/'uploads'
+            upload.mkdir()
+            image=upload/'image.png'
+            Image.new('RGB',(640,640),'yellow').save(image)
+            token,_=permit(imageSha256=hashlib.sha256(image.read_bytes()).hexdigest())
+            request=gr.Request(headers={'x-slop-hf-authorization':'Bearer personal-fixture'})
+            with (patch.dict(os.environ,env),patch.dict(sys.modules,{'spaces':spaces}),
+                    patch.object(app,'load_pipeline',return_value=object()),
+                    patch.object(app,'hf_subject',return_value='account-a') as identity,
+                    patch.object(app,'require_personal_gpu_context'),
+                    patch.object(app,'require_free_gpu_quota',side_effect=ValueError('Exhausted')) as quota,
+                    patch.object(app.JobLedger,'reserve') as reserve,
+                    patch.object(app,'claim_on_game') as claim,patch.object(app,'infer') as infer):
+                api,ready=app.build_app()
+                self.assertTrue(ready)
+                mounted=next(route.app for route in api.routes if hasattr(route.app,'get_blocks'))
+                generate=next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=='generate_video')
+                with self.assertRaises(gr.Error):
+                    generate({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,50,5,token,request)
+                identity.assert_called_once_with('Bearer personal-fixture',require_free_account=True)
+                quota.assert_called_once_with('Bearer personal-fixture')
+                reserve.assert_not_called()
+                claim.assert_not_called()
+                infer.assert_not_called()
+                self.assertFalse(image.exists())
+
     def test_real_http_private_media_range_and_durable_replay_fence_with_synthetic_encoder(self):
         import app
         import gradio as gr

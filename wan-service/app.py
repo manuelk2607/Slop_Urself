@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import time
 from contextlib import asynccontextmanager
-from urllib.request import Request, urlopen
+from urllib.request import Request
 from urllib.parse import urlencode
 from official import manifest, parameters, load_pipeline, infer
 from producer import write_video
@@ -19,6 +19,7 @@ from jobs import JobLedger, validate_permit, media_capability, validate_media_ca
 
 PUBLIC_VALIDATION_SPACE='Manuel2607/SlopUrself-Wan22-Validated'
 CONTROLLED_SPACES={'Manuel2607/SlopUrself-Wan22-GPU-Test',PUBLIC_VALIDATION_SPACE}
+GPU_DURATION_SECONDS = 120
 
 
 def personal_authorization(request):
@@ -44,7 +45,7 @@ def validation_subjects():
     return frozenset(subjects)
 
 
-def hf_subject(authorization,*,include_username=False):
+def personal_hub_json(authorization, path, limit):
     if not isinstance(authorization,str) or not authorization.startswith('Bearer ') or len(authorization)>4096 or re.search(r'[\r\n]',authorization):
         raise ValueError('Personal HF authorization required')
     # No redirect can receive a personal credential. Never fall back to HF_TOKEN.
@@ -52,25 +53,47 @@ def hf_subject(authorization,*,include_username=False):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             return None
-    request = Request('https://huggingface.co/api/whoami-v2', headers={'Authorization':authorization})
+    request = Request('https://huggingface.co'+path, headers={'Authorization':authorization})
     with urllib.request.build_opener(NoRedirect()).open(request,timeout=10) as response:
-        body = response.read(65537)
-    if len(body)>65536:
-        raise ValueError('Invalid identity response')
-    identity=json.loads(body)
-    subject=identity.get('id') if isinstance(identity,dict) else None
+        body = response.read(limit+1)
+    if len(body)>limit:
+        raise ValueError('Oversized HF response')
+    data=json.loads(body)
+    if not isinstance(data,dict):
+        raise ValueError('Invalid HF response')
+    return data
+
+
+def hf_subject(authorization,*,include_username=False,require_free_account=False):
+    identity=personal_hub_json(authorization,'/api/whoami-v2',65_536)
+    subject=identity.get('id')
     if not isinstance(subject,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',subject):
         raise ValueError('Invalid personal identity')
     allowed=validation_subjects()
     if allowed and subject not in allowed:raise ValueError('This HF account is not part of the approved validation')
     if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and os.environ.get('WAN_PREPARATION_ONLY')!='yes' and not validation_window():
         raise ValueError('The bounded validation window is not active')
+    if require_free_account and (identity.get('type')!='user' or identity.get('isPro') is not False):
+        raise ValueError('A personal free HF account is required')
     if include_username:
         name=identity.get('name')
         if not isinstance(name,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,128}',name):
             raise ValueError('Canonical personal HF name unavailable')
         return {'id':subject,'name':name}
     return subject
+
+
+def require_free_gpu_quota(authorization):
+    quota=personal_hub_json(authorization,'/api/spaces/zero-gpu/quota',16_384)
+    current=quota.get('current')
+    overquota=quota.get('overquotaUsed')
+    runs=quota.get('runs')
+    remaining=runs.get('remaining') if isinstance(runs,dict) else None
+    if (quota.get('base')!=300 or type(current) not in (int,float)
+            or not GPU_DURATION_SECONDS<=current<=300
+            or not (overquota is False or type(overquota) in (int,float) and overquota==0)
+            or type(remaining) is not int or remaining<1):
+        raise ValueError('No verified free ZeroGPU allowance for this job')
 
 
 def input_path(value, upload_root):
@@ -217,7 +240,7 @@ def build_app():
             'preparationOnly':preparation_only,'gpuCalls':0}),flush=True)
         # ZeroGPU rejects startup without a registered GPU function. Definition
         # alone allocates nothing. Preparation never routes a request to it.
-        @spaces.GPU(duration=120,size='large')
+        @spaces.GPU(duration=GPU_DURATION_SECONDS,size='large')
         def allocate(image,prompt,seed,steps,duration_seconds):
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
@@ -228,9 +251,11 @@ def build_app():
     def generate_video(input_image: dict, prompt: str, seed: int, steps: int, duration_seconds: float, permit: str, request: gr.Request):
         if preparation_only or not generation_available():
             raise gr.Error('Producer not ready; no GPU request started')
-        path=None;consumed=False
+        path=None;authorized_input=False
         try:
-            subject=hf_subject(personal_authorization(request))
+            authorization=personal_authorization(request)
+            bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+            subject=hf_subject(authorization,require_free_account=bounded_test)
             require_personal_gpu_context(request,subject)
             path=input_path(input_image,upload_root)
             data=path.read_bytes()
@@ -243,14 +268,19 @@ def build_app():
                 parameters(prompt,*decoded.size,seed,steps,duration_seconds)
                 decoded.load(); image=decoded.convert('RGB')
             job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
+            authorized_input=True
+            if bounded_test:
+                # The Worker checked before queueing. The caller's budget may
+                # have changed while waiting for this Gradio function to run.
+                require_free_gpu_quota(authorization)
+                if not validation_window():raise ValueError('Validation window expired before claiming')
             ledger.prune(output_root);ledger.reserve(job_id,subject)
-            consumed=True
             claim_on_game(permit)
-            if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and not validation_window():raise ValueError('Validation window expired before allocation')
+            if bounded_test and not validation_window():raise ValueError('Validation window expired before allocation')
         except Exception:
             raise gr.Error('Producer authorization or input validation failed; no GPU request started') from None
         finally:
-            if consumed and path is not None:
+            if authorized_input and path is not None:
                 path.unlink(missing_ok=True)
         try:
             frames=gpu(image,prompt,seed,steps,duration_seconds)

@@ -14,7 +14,7 @@ import official
 from jobs import JobLedger, validate_permit, media_capability, validate_media_capability
 from jobs import validation_window
 from jobs import validate_proxy_token, proxy_user_format, proxy_actor_relation
-from app import input_path, hf_subject, validation_subjects, PUBLIC_VALIDATION_SPACE, personal_authorization
+from app import input_path, hf_subject, validation_subjects, PUBLIC_VALIDATION_SPACE, personal_authorization, require_free_gpu_quota
 
 SECRET='cpu-test-producer-key-not-for-production-1234'
 
@@ -97,6 +97,32 @@ class OfficialTests(unittest.TestCase):
             response.read.return_value=json.dumps({'id':'foreign-account','name':'account-a'}).encode()
             with self.assertRaises(ValueError):hf_subject('Bearer personal-test-access')
             self.assertEqual(opener.open.call_args.args[0].full_url,'https://huggingface.co/api/whoami-v2')
+
+    def test_validation_budget_uses_same_personal_hub_credential_and_fails_closed(self):
+        from unittest.mock import MagicMock
+        token='Bearer fixture-personal'
+        opener=MagicMock()
+        response=opener.open.return_value.__enter__.return_value
+        profile={'id':'account-a','type':'user','isPro':False}
+        quota={'base':300,'current':120,'runs':{'remaining':1},'overquotaUsed':0}
+        with patch('urllib.request.build_opener',return_value=opener) as build:
+            response.read.return_value=json.dumps(profile).encode()
+            self.assertEqual(hf_subject(token,require_free_account=True),'account-a')
+            for change in ({'isPro':True},{'isPro':None},{'type':'org'}):
+                response.read.return_value=json.dumps({**profile,**change}).encode()
+                with self.assertRaises(ValueError):hf_subject(token,require_free_account=True)
+            for change in ({},{'overquotaUsed':False}):
+                response.read.return_value=json.dumps({**quota,**change}).encode()
+                require_free_gpu_quota(token)
+            for change in ({'current':119},{'current':301},{'current':float('nan')},{'base':150},
+                    {'runs':{'remaining':0}},{'runs':{'remaining':True}},{'runs':None},
+                    {'overquotaUsed':None},{'overquotaUsed':True},{'overquotaUsed':1}):
+                response.read.return_value=json.dumps({**quota,**change}).encode()
+                with self.assertRaises(ValueError):require_free_gpu_quota(token)
+            request=opener.open.call_args.args[0]
+            self.assertEqual(request.full_url,'https://huggingface.co/api/spaces/zero-gpu/quota')
+            self.assertEqual(request.get_header('Authorization'),token)
+            self.assertIsNone(build.call_args.args[0].redirect_request(None,None,None,None,None,'https://elsewhere.test/'))
 
     def test_official_manifest_has_license_exact_recipe_and_complete_artifacts(self):
         lock=official.manifest()

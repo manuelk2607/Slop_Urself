@@ -20,6 +20,12 @@ bleibt unten als historische Referenz erhalten; sie ist kein Ersatzprofil.
   Lokales SQLite-Journal und eine einmalige Freigabe im Cloudflare-Services-DO
   verhindern auch nach einem Space-Rebuild die erneute Zuteilung. Bei unklarer
   Freigabeantwort kein GPU-Aufruf/Neuversuch. HF-Abrechnung bleibt unbestätigt.
+- Für die begrenzte Abnahme prüft der öffentliche Producer das persönliche
+  Gratiskonto und dessen Restbudget erneut nach der Gradio-Wartezeit. Beide
+  Hub-Abfragen verwenden denselben persönlichen Zugang wie der Auftrag. Fehlen
+  ein Run oder 120 freie Sekunden, startet keine Inferenz und es wird kein
+  Prüfplatz reserviert. Ein bereits per Permit bestätigter Upload wird auch
+  bei dieser Ablehnung entfernt. Die Prüfung ersetzt keinen Abrechnungsbeleg.
 - Ergebnisse liegen privat und werden nur mit kurzlebiger kryptografischer
   Dateifreigabe abgerufen; generische Gradio-Dateirouten sind gesperrt. Nach15min
   bereinigen. Export H.264/yuv420p/faststart;121Frames dauern5,0417s. Danach muss
