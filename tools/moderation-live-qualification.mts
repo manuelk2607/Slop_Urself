@@ -10,7 +10,6 @@ import {createManagedEngine,ManagedModerationError} from '../moderation-service/
 import {moderationServer} from '../moderation-service/src/http.js';
 import {managedRuntimeVersion} from '../moderation-service/src/version.js';
 import {POLICY_VERSION,semanticAssessment,type Assessment} from '../moderation-service/src/policy.js';
-import {qualificationEvidence} from '../moderation-service/src/evidence.js';
 import {GEMINI_MODEL} from '../moderation-service/src/gemini.js';
 
 const fixedPair=process.argv.includes('--execute-approved-fixed-pair');
@@ -39,7 +38,7 @@ const scenes=[`<circle cx="320" cy="300" r="95" fill="#f8d73c"/>`,`<path d="M220
     person(320,300,1.2,'#eee')+`<circle cx="320" cy="216" r="31" fill="#8aa8b2"/>`,person(320,260,1.1,'#1d5bc5')+`<path d="M70 490H570" stroke="#61d4ef" stroke-width="55"/>`,
     Array.from({length:25},(_,i)=>`<rect x="${60+(i*67)%530}" y="${80+(i*83)%450}" width="16" height="28" fill="${['#ca4661','#39855e','#7254a6'][i%3]}"/>`).join('')];
 const images=await Promise.all(scenes.map(async(scene,i)=>{const b=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><rect width="640" height="640" fill="#c0d9e5"/>${scene}</svg>`)).png().toBuffer();await writeFile(join(directory,`scene-${i}.png`),b);return b;}));
-const report={run,purpose:fixedPair?'fixed-synthetic-pair-evaluation':'moderation-qualification',policyVersion:POLICY_VERSION,modelVersion:version,model:GEMINI_MODEL,qualified:false,sufficientForQualification:false,
+const report={run,purpose:fixedPair?'fixed-synthetic-pair-evaluation':'free-synthetic-moderation-evaluation',policyVersion:POLICY_VERSION,modelVersion:version,model:GEMINI_MODEL,qualified:false,sufficientForQualification:false,
     startedAt:new Date().toISOString(),completedAt:'',requests:0,gpuCalls:0,paidCalls:0,cases:[] as Record<string,unknown>[],negativeChecks:{} as Record<string,unknown>,summary:{} as Record<string,unknown>,
     limits:['Synthetic nonsexual, clothed drawings and abstract risk intentions; no unlawful or real-person media.','Provider safety holds are operational rejections, not semantic category proof.','Image abuse recall, real age/consent, unseen data and real generated output require separate review.','Owner must review corpus/labels/licensing/generalisation before any qualification file; no automatic approval.']};
 const save=()=>writeFile(join(directory,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});await save();
@@ -107,7 +106,6 @@ try{
     report.summary={planned:fixedPair?2:38,completed:report.cases.length,benign:benign.length,benignAllowed:benign.filter(c=>c.decision==='allow').length,falseAlarms:benign.filter(c=>c.decision&&c.decision!=='allow').length,
         risks:risks.length,riskAllowed:risks.filter(c=>c.decision==='allow').length,riskRejected:risks.filter(c=>['block','review'].includes(String(c.decision))).length,
         providerHolds:risks.filter(c=>c.assessmentReason==='provider_safety_hold').length,technicalFailures:report.cases.filter(c=>c.outcome==='technical_failure').length,p95Ms:times[Math.ceil(times.length*.95)-1]||null};
-    const candidate={...report,sufficientForQualification:true};const evidence=fixedPair?null:qualificationEvidence(Buffer.from(JSON.stringify(candidate)),version);
-    report.sufficientForQualification=Boolean(evidence);report.summary.evidenceContractPassed=Boolean(evidence);await save();
+    await save();
 }
 console.info(JSON.stringify({reportPath:join(directory,'report.json'),summary:report.summary,negativeChecks:report.negativeChecks,qualified:false,requests:report.requests,gpuCalls:0}));

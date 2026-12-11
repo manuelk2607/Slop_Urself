@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## Nachweis für die Ausgabemoderation, 11. Dezember 2026 (M02/M03)
+
+- Lokaler SmolVLM-Versuch mit einem unveränderten Modellcache, getrennten
+  System- und Benutzerrollen und genau einem Antworttoken A/B/C. Von vier
+  harmlosen Bild-/Textfällen bestanden drei. Ein harmloser Fall scheiterte am
+  Antwortformat. Alle vier abstrakten Risikofälle wurden fälschlich freigegeben.
+  Einzelfälle benötigten 8,6–10,0 Sekunden. Der harmlose Fünfsekundenclip hatte
+  nur ein unterschiedliches Bild und belegt keine Laufzeit für Wan-Ausgaben.
+  Der experimentelle Code wurde verworfen. Keine Spielermedien, kein
+  Modell-Download, kein externer Moderationsaufruf und keine GPU-Aufträge.
+- Der Freigabenachweis verlangt nun mindestens drei vollständig beurteilte
+  freizugebende und drei vollständig beurteilte zurückzuhaltende Videos.
+  Der Dienst prüft die Einzelentscheidungen, identische SHA-256-Digests und
+  vollständige Sichtung von mindestens 80 unterschiedlichen Frames pro Clip.
+  Risikoprompts plus ausschließlich harmlose Videos können die Freigabe nicht
+  mehr erfüllen. Abstrakte Gratis-Gemini-Tests bleiben reine Diagnosen.
+  Alle 44 Moderationstests und der Moderations-Build bestanden.
+- Kein Moderations- oder Cloudflare-Deployment für dieses Paket.
+  Der nächste fachliche Nachweis braucht rechtmäßige, unabhängig
+  beschriftete Bild-/Video-Prüffälle und einen geeigneten Dienst im
+  Gratisbudget. Hugging Face hat die persönliche Zuordnung weiterhin
+  nicht bestätigt. Beide Freigabevoraussetzungen bleiben offen.
+
 ## Gratisbudget nach der Gradio-Wartezeit, 11. Dezember 2026 (M17)
 
 - Der begrenzte öffentliche Wan-Producer prüft mit demselben persönlichen

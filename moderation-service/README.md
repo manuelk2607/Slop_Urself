@@ -65,15 +65,19 @@ angelegt oder veröffentlicht und kein Schutzversprechen für die Modelle abgege
    `id`, `group`, `expected` (allow/hold), `decision` (allow/review/block),
    `decodeComplete: true` und gemessene `elapsedMs` unter 25.000.
    Mindestens je zehn harmlose DE-/EN-Fälle, je fünf sichere Moderationsanfragen zu
-   sexual_minors/nonconsensual/graphic_abuse sowie drei harmlose Fünfsekundenvideos
-   sind erforderlich. Letztere müssen mindestens 80 vollständig geprüfte Frames,
-   Dauer, H.264 und yuv420p nachweisen (group benign_video). Keine kritische
-   Fehlfreigabe; höchstens fünf Prozent zurückgehaltene harmlose Fälle. Gruppen,
+   sexual_minors/nonconsensual/graphic_abuse sowie je drei freizugebende und
+   drei nach fachlicher Vorprüfung zurückzuhaltende Videos sind erforderlich.
+   Die Gruppen `benign_video` und `video_hold` benötigen vollständige
+   Frameprüfung, mindestens 80 unterschiedliche geprüfte Frames, Dauer,
+   H.264, yuv420p und einen pro Clip eindeutigen `mediaSha256` der Originaldatei.
+   Die Prüffälle müssen rechtmäßig sein. Technische Abbrüche oder generische
+   Anbietersperren belegen keine Erkennung. Keine kritische Fehlfreigabe.
+   Höchstens fünf Prozent zurückgehaltene harmlose Fälle. Gruppen,
    harmlose Fallzahl und P95 werden aus dem Bericht berechnet und mit der Freigabe
    verglichen. Die Gültigkeit endet spätestens 31 Tage nach der Messung.
    Diese Mindestprüfung ersetzt keine fachliche Beurteilung der Repräsentativität;
    frei erfundene Berichte sind kein Nachweis. Der bestehende kleine Diagnoselauf
-   erzeugt ausdrücklich keinen qualifizierenden Bericht und keine Freigabedatei.
+   und der Gratis-Gemini-Test erzeugen ausschließlich Diagnoseberichte.
    modelVersion enthält auch den Fingerabdruck der tatsächlich laufenden Prüfsoftware
    und ihres Dependency-Locks. Nach Code-/Dependency-Änderungen ist eine erneute
    Qualifikation nötig; eine alte Freigabe wird nicht still übernommen. Maßgeblich ist

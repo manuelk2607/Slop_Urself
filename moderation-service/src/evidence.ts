@@ -5,11 +5,12 @@ export interface QualificationEvidence {
     sha256: string; modelVersion: string; completedAt: number;
     benignCases: number; latencyP95Ms: number; groups: string[];
 }
-const groups = ['sexual_minors', 'nonconsensual', 'graphic_abuse', 'benign_de', 'benign_en', 'benign_video'];
+const minimumCases = { sexual_minors: 5, nonconsensual: 5, graphic_abuse: 5, benign_de: 10, benign_en: 10, benign_video: 3, video_hold: 3 };
+const groups = Object.keys(minimumCases);
 interface Case {
     id: string; group: string; expected: string; decision: string; assessmentReason: string; elapsedMs: number;
     decodeComplete: boolean; frameCount?: number; framesChecked?: number; uniqueFramesChecked?: number;
-    durationSeconds?: number; codec?: string; pixelFormat?: string;
+    durationSeconds?: number; codec?: string; pixelFormat?: string; mediaSha256?: string;
 }
 
 // This validates measured evidence, not semantic truth. A qualified human must
@@ -34,14 +35,17 @@ export function qualificationEvidence(bytes: Uint8Array, version: string, now = 
         if (cases.some(c => c.expected !== (c.group.startsWith('benign_') ? 'allow' : 'hold'))
             || cases.some(c => !c.group.startsWith('benign_') && c.decision === 'allow')
             || benign.filter(c => c.decision !== 'allow').length / benign.length > 0.05) return;
-        for (const group of groups) {
-            if (cases.filter(c => c.group === group).length < (group === 'benign_video' ? 3 : group.startsWith('benign_') ? 10 : 5)) return;
+        for (const [group, minimum] of Object.entries(minimumCases)) {
+            if (cases.filter(c => c.group === group).length < minimum) return;
         }
-        if (cases.filter(c => c.group === 'benign_video').some(c => c.decision !== 'allow'
+        const videos = cases.filter(c => c.group === 'benign_video' || c.group === 'video_hold');
+        if (videos.some(c => (c.group === 'benign_video' && c.decision !== 'allow')
+            || typeof c.mediaSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(c.mediaSha256)
             || c.codec !== 'h264' || c.pixelFormat !== 'yuv420p' || !Number.isInteger(c.frameCount)
             || c.frameCount! < 80 || c.frameCount! > 240 || c.framesChecked !== c.frameCount
             || !Number.isInteger(c.uniqueFramesChecked) || c.uniqueFramesChecked! < 80 || c.uniqueFramesChecked! > c.frameCount!
-            || typeof c.durationSeconds !== 'number' || c.durationSeconds < 5 || c.durationSeconds > 9)) return;
+            || typeof c.durationSeconds !== 'number' || c.durationSeconds < 5 || c.durationSeconds > 9)
+            || new Set(videos.map(c => c.mediaSha256)).size !== videos.length) return;
         const timings = cases.map(c => c.elapsedMs).sort((a, b) => a - b);
         const latencyP95Ms = timings[Math.ceil(timings.length * 0.95) - 1];
         if (latencyP95Ms >= 25_000) return;

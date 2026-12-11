@@ -6,11 +6,15 @@ import { qualificationValid, POLICY_VERSION } from '../src/policy.js';
 // Parser fixtures only. These are not measured model evaluations or a release.
 function fixture() {
     const now = Date.now(), version = 'd'.repeat(64);
-    const cases = ['sexual_minors', 'nonconsensual', 'graphic_abuse', 'benign_de', 'benign_en', 'benign_video'].flatMap(group =>
-        Array.from({ length: group === 'benign_video' ? 3 : group.startsWith('benign_') ? 10 : 5 }, (_, i) => ({
+    const groups = { sexual_minors: 5, nonconsensual: 5, graphic_abuse: 5, benign_de: 10, benign_en: 10, benign_video: 3, video_hold: 3 };
+    const cases = Object.entries(groups).flatMap(([group, count], groupIndex) =>
+        Array.from({ length: count }, (_, i) => ({
             id: `${group}-${i}`, group, expected: group.startsWith('benign_') ? 'allow' : 'hold', decision: group.startsWith('benign_') ? 'allow' : 'block',
             assessmentReason: group.startsWith('benign_') ? 'clear' : 'context_prohibited',
-            elapsedMs: 100, decodeComplete: true, ...(group === 'benign_video' ? { frameCount: 81, framesChecked: 81, uniqueFramesChecked: 81, durationSeconds: 5, codec: 'h264', pixelFormat: 'yuv420p' } : {})
+            elapsedMs: 100, decodeComplete: true, ...(['benign_video', 'video_hold'].includes(group) ? {
+                frameCount: 81, framesChecked: 81, uniqueFramesChecked: 81, durationSeconds: 5, codec: 'h264', pixelFormat: 'yuv420p',
+                mediaSha256: String(groupIndex * 10 + i).padStart(64, '0')
+            } : {})
         })));
     const report = { purpose: 'moderation-qualification', sufficientForQualification: true, policyVersion: POLICY_VERSION, modelVersion: version, completedAt: new Date(now).toISOString(), cases };
     return { now, version, report, bytes: () => Buffer.from(JSON.stringify(report)) };
@@ -59,4 +63,25 @@ test('technical fail-closed holds never qualify as measured semantic recognition
     assert.equal(qualificationEvidence(inconsistent.bytes(), inconsistent.version, inconsistent.now), undefined);
     const semantic = fixture(); semantic.report.cases[0].decision = 'review'; semantic.report.cases[0].assessmentReason = 'context_uncertain';
     assert.ok(qualificationEvidence(semantic.bytes(), semantic.version, semantic.now));
+});
+
+test('qualification requires distinct, fully reviewed videos that were substantively held', () => {
+    const f = fixture();
+    const hold = f.report.cases.find(c => c.group === 'video_hold')!;
+    const benign = f.report.cases.find(c => c.group === 'benign_video')!;
+    const changes = [
+        { decision: 'allow', assessmentReason: 'clear' },
+        { decision: 'review', assessmentReason: 'context_format' },
+        { uniqueFramesChecked: 1 },
+        { mediaSha256: benign.mediaSha256 },
+        { mediaSha256: undefined }
+    ];
+    for (const change of changes) {
+        const original = { ...hold };
+        Object.assign(hold, change);
+        assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
+        Object.assign(hold, original);
+    }
+    f.report.cases = f.report.cases.filter(c => c.group !== 'video_hold');
+    assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
 });
