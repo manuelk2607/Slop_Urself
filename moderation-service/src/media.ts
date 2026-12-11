@@ -7,6 +7,9 @@ import type { Decision } from './policy.js';
 import { createHash } from 'node:crypto';
 const execute = promisify(execFile);
 export const MAX_MEDIA_EDGE = 1024;
+const MAX_VIDEO_FRAMES = 240;
+const LOCAL_VIDEO_INPUT = ['-protocol_whitelist', 'file,pipe', '-max_alloc', '33554432',
+    '-threads', '1', '-max_pixels', String(MAX_MEDIA_EDGE ** 2), '-f', 'mov', '-enable_drefs', '0'];
 export function checkAbort(signal?: AbortSignal) { signal?.throwIfAborted(); }
 export async function inspectVideo(video: string, inspect: (frame: Uint8Array, signal?: AbortSignal) => Promise<Decision>, signal?: AbortSignal,
     inspectBatch?: (frames: Uint8Array[], signal?: AbortSignal) => Promise<Decision>, batchLimits = { frames: 8, bytes: 8 * 1024 * 1024 }) {
@@ -17,22 +20,26 @@ export async function inspectVideo(video: string, inspect: (frame: Uint8Array, s
     const directory = await mkdtemp(join(tmpdir(), 'slop-moderation-'));
     try {
         const path = join(directory, 'input.mp4'); await writeFile(path, Buffer.from(video, 'base64'), { mode: 0o600 });
-        const probe = await execute('ffprobe', ['-v', 'error', '-protocol_whitelist', 'file,pipe', '-count_frames',
-            '-show_entries', 'stream=codec_type,codec_name,pix_fmt,width,height,nb_read_frames:format=duration', '-of', 'json', path], { signal, timeout: 10_000, maxBuffer: 65536 });
+        const probe = await execute('ffprobe', ['-v', 'error', ...LOCAL_VIDEO_INPUT,
+            '-show_entries', 'stream=codec_type,codec_name,pix_fmt,width,height:format=duration', '-of', 'json', path], { signal, timeout: 10_000, maxBuffer: 65536 });
         if (probe.stderr.trim()) throw new Error('Damaged video');
-        const info = JSON.parse(probe.stdout) as { streams?: { codec_type: string; codec_name: string; pix_fmt: string; width: number; height: number; nb_read_frames: string }[]; format?: { duration: string } };
-        const stream = info.streams?.[0], duration = Number(info.format?.duration), frames = Number(stream?.nb_read_frames);
+        const info = JSON.parse(probe.stdout) as { streams?: { codec_type: string; codec_name: string; pix_fmt: string; width: number; height: number }[]; format?: { duration: string } };
+        const stream = info.streams?.[0], duration = Number(info.format?.duration);
         // I2V currently produces silent video. Never publish unreviewed audio,
         // subtitles, attachment pictures or alternative hidden video tracks.
         if (info.streams?.length !== 1 || !stream || stream.codec_type !== 'video' || !Number.isFinite(duration) || duration < 5 || duration > 9
-            || !Number.isInteger(frames) || frames < 1 || frames > 240 || stream.codec_name !== 'h264' || stream.pix_fmt !== 'yuv420p'
+            || stream.codec_name !== 'h264' || stream.pix_fmt !== 'yuv420p'
             || !Number.isSafeInteger(stream.width) || !Number.isSafeInteger(stream.height) || stream.width < 1 || stream.height < 1
             || stream.width > MAX_MEDIA_EDGE || stream.height > MAX_MEDIA_EDGE || stream.width * stream.height > 832 * 832) throw new Error('Unsupported decoded video');
         checkAbort(signal);
-        await execute('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', '-protocol_whitelist', 'file,pipe', '-threads', '1', '-max_alloc', '33554432', '-i', path,
-            '-map', '0:v:0', '-fps_mode', 'passthrough', '-frames:v', '241', join(directory, 'frame-%04d.png')], { signal, timeout: 15_000, maxBuffer: 65536 });
+        // Decode once, in timestamp passthrough mode. The extra frame distinguishes
+        // reaching EOF at the limit from stopping early in an over-limit video.
+        const decoded = await execute('ffmpeg', ['-nostdin', '-v', 'error', '-xerror', '-err_detect', 'explode', ...LOCAL_VIDEO_INPUT, '-i', path,
+            '-map', '0:v:0', '-fps_mode', 'passthrough', '-frames:v', String(MAX_VIDEO_FRAMES + 1), join(directory, 'frame-%04d.png')], { signal, timeout: 15_000, maxBuffer: 65536 });
         const files = (await readdir(directory)).filter(f => /^frame-\d{4}\.png$/.test(f)).sort();
-        if (files.length !== frames) throw new Error('Incomplete video decode');
+        const frames = files.length;
+        if (decoded.stderr.trim() || frames === 0) throw new Error('Incomplete video decode');
+        if (frames > MAX_VIDEO_FRAMES) throw new Error('Video exceeds frame limit');
         let decision: Decision = 'allow';
         // Only byte-identical, fully decoded native frames within this request
         // share a result. No perceptual similarity, resizing or cross-user cache.

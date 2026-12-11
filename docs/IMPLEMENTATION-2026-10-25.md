@@ -4,6 +4,15 @@ Arbeitsbranch `codex/audit-remediation`. Historische Ausgangsbefunde bleiben in
 den beiden Auditberichten erhalten. Diese Datei dokumentiert die Implementierung;
 sie ist keine produktive Freigabe und erklärt nicht alle 54 Maßnahmen für erledigt.
 
+### Begrenzte Dekodierung vor der Ausgabemoderation, 11. Dezember 2026
+
+M03/M10: Die Formatprüfung liest Metadaten unter festen Decodergrenzen.
+Danach dekodiert FFmpeg das lokale MP4 einmal vollständig. Das 241. Bild
+erkennt einen überlangen Frame-Stream vor jedem Klassifizierungsaufruf.
+Kein Frame-Sampling. Build und vollständige technische Tests des Dienstes
+bestanden. Die Qualifikation der Inhaltsentscheidung für Spielermedien
+steht weiterhin aus.
+
 ### Produktionsabnahme und Generierungsgrenzen, 10. Dezember 2026
 
 M08/M09/M11/M22: In der produktiven Zwei-Spieler-Archivpartie bestätigten zwei

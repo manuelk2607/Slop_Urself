@@ -1,5 +1,22 @@
 # Slop Urself – Worlds-Integration
 
+## Begrenzte Video-Dekodierung im Moderationsdienst, 11. Dezember 2026 (M03/M10)
+
+- FFprobe dekodiert das Video nicht mehr vollständig vor der Formatprüfung.
+  Beide Medienwerkzeuge verwenden eine feste MOV/MP4-Eingabe ohne externe
+  Medienreferenzen und begrenzen Dekoder-Threads, Bildpixel und einzelne
+  Speicherblöcke. Nach der Prüfung von Spur, Codec und Abmessungen liest
+  FFmpeg alle Frames im Originaltakt bis EOF. Bei Frame 241 bricht die
+  Prüfung ab, ohne einen Frame zur Klassifizierung freizugeben.
+- TypeScript-Build und 43 Tests des Moderationsdienstes mit FFmpeg 9.0.2
+  bestanden. Die neue Grenzfallprüfung akzeptiert 240 vollständig
+  dekodierte Frames und bestätigt, dass bei 241 Frames kein Modellaufruf
+  erfolgt. Der Dienst erzeugt einen neuen Qualifikationsfingerabdruck.
+  Keine semantische Qualifikation, kein Deployment und kein GPU-Auftrag.
+  Die Produktionssperre bleibt aktiv. Der nächste Live-Schritt hängt
+  weiterhin von qualifizierter Spielermoderation und der nachweisbaren
+  persönlichen ZeroGPU-Zuordnung ab.
+
 ## Bewusste Anmeldung, 9. Dezember 2026
 
 - Neue Worlds-Anmeldungen fordern die Anmeldemaske mit `prompt=login` und

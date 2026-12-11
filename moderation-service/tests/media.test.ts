@@ -46,3 +46,30 @@ test('only exact repeated decoded frames reuse a verdict, scoped to one complete
         }
     } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('the bounded decode accepts 240 frames and rejects an additional frame before any assessment', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'slop-frame-limit-'));
+    try {
+        let calls = 0;
+        const inspect = async () => {
+            calls++;
+            return 'allow' as const;
+        };
+        for (const frames of [240, 241]) {
+            const path = join(directory, `clip-${frames}.mp4`);
+            await execute('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i', 'color=c=yellow:s=160x96:r=48',
+                '-frames:v', String(frames), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path]);
+            const video = (await readFile(path)).toString('base64');
+            calls = 0;
+            if (frames === 240) {
+                const result = await inspectVideo(video, inspect);
+                assert.equal(result.frameCount, 240);
+                assert.equal(result.framesChecked, 240);
+                assert.equal(calls, 1, 'Only byte-identical frames share their verdict');
+            } else {
+                await assert.rejects(inspectVideo(video, inspect), /Video exceeds frame limit/);
+                assert.equal(calls, 0);
+            }
+        }
+    } finally { await rm(directory, { recursive: true, force: true }); }
+});
