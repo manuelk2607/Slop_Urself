@@ -16,10 +16,18 @@
   zusätzliche isolierte workerd-Probe lieferte HTTP 503 nach simuliertem
   Speichern und bestätigte einen einzigen PUT, die erfolgreiche
   Wiederaufnahme und die Ablehnung gleich langer abweichender Bytes.
-- Für den nächsten Rollout braucht Wrangler eine gültige Cloudflare-Anmeldung.
-  Das produktive Release bleibt bis dahin `f7358a5f-ee02-4ac7-95ee-bc4599890812`.
+- Die Codecommits `681fbeb` und `0e98ae7` liegen auf `main` und
+  `codex/worlds-audit-release`. [GitHub-Testlauf 48880641569](https://github.com/manuelk2607/Slop_Urself/actions/runs/48880641569).
+- Cloudflare bestätigt 100 Prozent Traffic für Worker
+  `e37d31e8-9ab9-4f0a-afc1-2d1e2065b667` im Deployment
+  `ee44a9df-c561-462f-8de6-0d0afae60347`. Rücknahmeversion
+  `f7358a5f-ee02-4ac7-95ee-bc4599890812`. Alle 20 Produktionsprüfungen
+  bestanden, einschließlich Worlds-Einstieg, Zugriffssperren und abgewiesenem
+  GPU-Claim. Keine produktive Speicherprobe, Live-Inferenz oder Datenänderung.
+- Die nächste KI-Abnahme braucht einen geeigneten Moderationsdienst und
+  belegte persönliche Scheduler-Zuordnung.
   [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin
-  ohne Antwort. Keine Live-Inferenz oder Änderung an Produktionsdaten.
+  ohne Antwort.
 
 ## Browsertests für den kontrollierten Wan-Producer, 11. Dezember 2026
 
