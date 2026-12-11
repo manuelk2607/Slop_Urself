@@ -5,7 +5,8 @@ import { PlayerQuotaBudget, type BudgetPlayer } from '../../ai/player-quota';
 import { HfConnections, HfOAuthError, HfRequiredError, requirePlayerHf } from '../../auth/huggingface';
 import type { Account } from '../../auth/session';
 import { cloudflareAuth } from './profiles';
-import { generationQuality } from '../../ai/providers';
+import { generationQuality, providerGpuSeconds } from '../../ai/providers';
+import { requireFreeValidationBudget } from '../../ai/quota';
 import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, type ArchiveArtifact } from '../../storage/archive';
 import { ArchiveStatusCache } from '../archive';
 import { takeRateLimit, type RateBuckets, type RateRule } from '../../security/rate-limit';
@@ -106,6 +107,7 @@ export class ServiceDurableObject {
                 for (const player of data.participants) {
                     const member = validationMember(scope, player.accountId), credential = await this.hf.credential(player.hfConnectionId, player.accountId);
                     if (credential.subject !== member.subject) throw new HfRequiredError();
+                    await requireFreeValidationBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
                     const identity = await probePersonalProxy(credential.token);
                     if (identity.personalIdentityVerified !== true || identity.proxySubjectMatches !== true) throw new Error('Persönliche ZeroGPU-Zuordnung nicht bestätigt.');
                 }

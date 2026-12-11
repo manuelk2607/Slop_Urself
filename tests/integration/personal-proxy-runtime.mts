@@ -47,6 +47,12 @@ const runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false 
         return Response.json({ token, accessToken: `Bearer ${token}`, exp: expiry });
     }
     if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: VALIDATION_PRODUCER_REVISION }] });
+    if (url.pathname === '/api/whoami-v2') {
+        const index = ['Bearer fixture-personal-0', 'Bearer fixture-personal-1'].indexOf(request.headers.get('authorization') || '');
+        assert.ok(index >= 0);
+        return Response.json({ id: campaign.members[index].subject, isPro: false, type: 'user' });
+    }
+    if (url.pathname.endsWith('/zero-gpu/quota')) return Response.json({ base: 300, current: 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 } });
     if (url.hostname === 'huggingface.co') return Response.json({ host: 'https://manuel2607-slopurself-wan22-validated.hf.space', sha: VALIDATION_PRODUCER_REVISION, runtime: { sha: VALIDATION_PRODUCER_REVISION } });
     if (url.pathname === '/config') return Response.json({ slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
     if (url.hostname === 'fixture.trycloudflare.com') return Response.json({ scopedReady: true, qualifiedForGeneralUse: false, validationScope: campaign.id, modelVersion: campaign.moderatorVersion });
@@ -72,11 +78,13 @@ try {
         const result = await (await runtime.dispatchFetch(`https://test/proxy/${slot}?transport=${transport}`)).json() as { proxySubjectMatches: boolean; credentialRoute: string };
         assert.equal(result.proxySubjectMatches, true); assert.equal(result.credentialRoute, transport);
     }
+    assert.ok(requests.every(url => !url.includes('/zero-gpu/quota')), 'Direct identity probes do not need billing reads');
     assert.equal((await runtime.dispatchFetch('https://test/ready')).status, 200);
+    assert.equal(requests.filter(url => url.endsWith('/zero-gpu/quota')).length, 2, 'Readiness reads each player’s free quota');
     mode = 'unbound'; assert.equal((await runtime.dispatchFetch('https://test/ready')).status, 503);
     mode = 'redirect';
     const denied = await (await runtime.dispatchFetch('https://test/proxy/a')).json() as { probeFailed: boolean; phase: string; code: string };
     assert.equal(denied.probeFailed, true); assert.equal(denied.phase, 'producer'); assert.equal(denied.code, 'producer_redirect');
-    assert.ok(requests.every(url => !/never-forward|queue|schedule|upload|quota/.test(url)));
+    assert.ok(requests.every(url => !/never-forward|queue|schedule|upload/.test(url)));
     console.info('PASS: actual workerd rejects error redirect mode; manual Services/proxy/readiness calls succeed, preserve two personal credentials and reject redirects/unbound callers without GPU calls. All external providers simulated.');
 } finally { await runtime.dispose(); }

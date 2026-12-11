@@ -1,4 +1,4 @@
-import { fetchGpuQuota } from './quota';
+import { fetchGpuQuota, requireFreeValidationBudget } from './quota';
 import { preparedImageSize } from './images';
 import { validateImage } from './image-input';
 import { normalizeImage } from '../security/images';
@@ -301,6 +301,11 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             if (validation) values.seed = validationMember(validation, validation.accountId).seed;
             if (provider === 'wan22-official') values.permit = await officialPermit(config.WAN_PRODUCER_SECRET!, subject!, bytes, String(values.prompt), Number(values.seed), Date.now(), validation?.jobId);
             const data = orderProviderValues(parameters, values);
+            if (validation) {
+                // A fresh quota check after the upload minimizes the window in
+                // which usage elsewhere could invalidate a free test reservation.
+                await requireFreeValidationBudget(config.HF_TOKEN!, validationMember(validation, validation.accountId).subject, needed);
+            }
             job = { provider, providerIdentity, root, endpoint, submittedAt: Date.now(), status: 'submitting',
                 ...(queue ? { sessionHash: crypto.randomUUID() } : {}),
                 seed: Number(data[parameters.findIndex(p => p.parameter_name === 'seed')]) || 0,

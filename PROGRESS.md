@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## Nur bestätigtes Gratisbudget für die begrenzte Wan-Abnahme, 11. Dezember 2026
+
+- Hugging Face kann bei berechtigten Tarifen nach dem Tageslimit automatisch
+  zuvor gekauftes Guthaben verwenden. Die Freigabe der zwei Testvideos gilt
+  ausschließlich für persönliche Gratis-Konten. Die Bereitschaftsprüfung
+  prüft beide Konten anhand des gebundenen HF-Subjekts und der bestätigten
+  Tarifmerkmale. Direkt vor der Queue-Einreichung prüft der Worker das
+  kostenlose Restbudget des tatsächlichen Auftraggebers erneut.
+- Zulässig sind für diese begrenzte Abnahme ein persönliches Konto mit
+  `isPro=false`, 300 Sekunden Basisbudget, kein bestätigter Mehrverbrauch
+  und mindestens 120 freie Sekunden sowie ein verfügbarer Run. Fehlende
+  Angaben, falsche Identität, ein anderer Tarif oder verbrauchtes
+  Kontingent sperren den Testauftrag. Diese Lesungen ersetzen keinen
+  Abrechnungsbeleg nach einer echten Inferenz.
+  [HF-ZeroGPU-Bedingungen](https://huggingface.co/docs/hub/spaces-zerogpu#extending-quota-with-credits)
+- 296 App-Tests (ein optionaler Skip), Build, Typprüfung und Wrangler-
+  Trockenlauf bestanden. Zwei workerd-Prüfungen mit simulierten Anbietern
+  bestanden. Der Test verhindert eine GPU-Einreichung bei einem bezahlten
+  Konto oder wenn das Kontingent erst während des Uploads unter den
+  Mindestwert sinkt. Ein echtes Testkonto bestand die neue lesende
+  120-Sekunden-Prüfung. Kein Queue- oder GPU-Aufruf an Hugging Face.
+  Die persönliche ZeroGPU-Zuordnung und Spielermoderation bleiben offen.
+
 ## Persönliche HF-Zugänge auf vorgesehene Empfänger begrenzt, 11. Dezember 2026 (M17)
 
 - Der Hub erhält den normalen Authorization-Header. Bei Space-Aufrufen

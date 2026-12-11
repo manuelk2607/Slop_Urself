@@ -4,6 +4,15 @@ Arbeitsbranch `codex/audit-remediation`. Historische Ausgangsbefunde bleiben in
 den beiden Auditberichten erhalten. Diese Datei dokumentiert die Implementierung;
 sie ist keine produktive Freigabe und erklärt nicht alle 54 Maßnahmen für erledigt.
 
+### Schutz vor bezahltem Mehrverbrauch bei der Wan-Abnahme, 11. Dezember 2026
+
+M17/M31: Die begrenzte Abnahme prüft den persönlichen Gratis-Tarif und
+das verfügbare Kontingent für beide genehmigten Konten. Der Worker liest
+das Budget des Auftragsinhabers nach dem Upload erneut und reicht bei
+unvollständigen oder unzulässigen Tarifdaten sowie bei zu wenig Gratisbudget
+keinen Auftrag ein. Die öffentliche Generierungsfreigabe und der Nachweis
+tatsächlicher Kontoabbuchungen stehen weiterhin aus.
+
 ### Begrenzter Empfängerkreis für HF-Zugänge, 11. Dezember 2026
 
 M17: Der normale Authorization-Header wird ausschließlich an den Hub

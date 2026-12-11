@@ -1,6 +1,39 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fetchGpuQuota, QuotaBudget, type Reservation } from '../../src/ai/quota';
+import { fetchGpuQuota, requireFreeValidationBudget, QuotaBudget, type Reservation } from '../../src/ai/quota';
+
+test('a bounded test requires an identified free personal account and an unused paid allowance', async t => {
+    const account = { id: 'fixture-a', type: 'user', isPro: false };
+    const daily = { base: 300, current: 120, resetsAt: null, runs: { remaining: 1 }, overquotaUsed: 0 };
+    let profile: unknown = account, quota: unknown = daily;
+    const paths: string[] = [];
+    t.mock.method(globalThis, 'fetch', async (input: string, options?: RequestInit) => {
+        const url = new URL(input);
+        assert.equal(url.origin, 'https://huggingface.co');
+        assert.equal(new Headers(options?.headers).get('authorization'), 'Bearer own-fixture');
+        assert.equal(options?.redirect, 'manual');
+        assert.equal(options?.method ?? 'GET', 'GET');
+        paths.push(url.pathname);
+        return Response.json(url.pathname === '/api/whoami-v2' ? profile : quota);
+    });
+    const check = () => requireFreeValidationBudget('own-fixture', account.id, 120);
+    await check();
+    assert.deepEqual(paths, ['/api/whoami-v2', '/api/spaces/zero-gpu/quota']);
+    for (profile of [null, { ...account, id: 'fixture-b' }, { ...account, type: 'org' },
+        { ...account, isPro: true }, { ...account, isPro: undefined }]) {
+        paths.length = 0;
+        await assert.rejects(check, /bestätigtes persönliches HF-Gratisbudget/);
+        assert.deepEqual(paths, ['/api/whoami-v2']);
+    }
+    profile = account;
+    for (quota of [{ ...daily, base: 2400 }, { ...daily, base: 120 }, { ...daily, current: 320 },
+        { ...daily, overquotaUsed: 1 }, { ...daily, overquotaUsed: undefined }, { ...daily, runs: undefined }]) {
+        await assert.rejects(check, /bestätigtes persönliches HF-Gratisbudget/);
+    }
+    for (quota of [{ ...daily, current: 119 }, { ...daily, runs: { remaining: 0 } }]) {
+        await assert.rejects(check, /reicht für den Testauftrag nicht aus/);
+    }
+});
 
 test('fresh real HF quota with a null daily-run reset is accepted without inventing a reset time', async () => {
     const original = globalThis.fetch;
