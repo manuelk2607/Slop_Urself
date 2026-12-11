@@ -17,6 +17,16 @@
   bestanden, einschließlich der abgewiesenen Zuordnung vor dem Upload
   und der Wiederaufnahme eines bestehenden Auftrags. Lokales Klassikspiel
   mit Mock-Videos bestand in Chromium und WebKit auf Node und workerd.
+- `09b88df` liegt auf beiden Branches. Worker
+  `f7358a5f-ee02-4ac7-95ee-bc4599890812` bedient 100 Prozent im Deployment
+  `f67e9023-e17a-4b4b-88c1-c15da81ce38e`. Rücknahmeversion
+  `5f5b1a63-a88c-44b0-8de9-05f64e6b6c23`. Alle 20 Produktionsprüfungen
+  bestanden. Die KI-Sperre und persönliche HF-Kontopflicht sind aktiv.
+  Keine Inferenz, Datenbankänderung oder erneute angemeldete Live-Partie.
+  [GitHub-Testlauf 48806491960](https://github.com/manuelk2607/Slop_Urself/actions/runs/48806491960).
+- Die offene HF-Antwort und geeignete Spielermedienmoderation bleiben
+  Voraussetzungen. Ein weiterer identischer Proxy-Lesetest wird durch
+  diese Worker-Änderung nicht zum Abrechnungsnachweis.
 
 ## Nachweis für die Ausgabemoderation, 11. Dezember 2026 (M02/M03)
 
