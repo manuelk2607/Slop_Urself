@@ -75,8 +75,8 @@
   Wrangler-Trockenlauf bestanden. workerd hat den angenommenen Auftrag
   nach HTTP 408 über dasselbe Konto und dieselbe Sitzung abgerufen.
   Die HF-Antworten waren simuliert und der zweite GPU-POST blieb aus.
-  Kein Videoauftrag an Hugging Face. GitHub-Matrix und Veröffentlichung
-  dieses Pakets stehen aus.
+  Kein Videoauftrag an Hugging Face. Der Commit `e1623ad` ist Teil des
+  veröffentlichten Pakets im folgenden Abschnitt.
 - Der gepinnte öffentliche Wan-Space meldet `SLEEPING` und SHA
   `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`. Die lesende Abfrage hat
   den Space nicht gestartet. Issue #2966 ist weiterhin offen ohne
@@ -99,10 +99,29 @@
   eine gültige, beschränkte Kampagne. Die aktive produktive Konfiguration
   wird weiterhin explizit mit `blocked` gebaut.
 - 295 App-Tests (ein optionaler Skip), Typprüfung, Build, Wrangler-Trockenlauf
-  und workerd-Prüfungen mit simulierten Anbietern bestanden. Ein früherer
-  Testlauf erwartete in den isolierten Quoten-Fixtures die bisher implizite
-  Freigabe. Die Fixtures geben den Testlauf jetzt ausdrücklich frei.
-  Keine Space-Konfigurationsänderung, kein GPU-Auftrag.
+  sowie workerd-Prüfungen mit simulierten Anbietern bestanden. HF-Verbindung,
+  Kontingente und Rundenverlängerung bestanden in Chromium und WebKit
+  mit den explizit gewählten vorhandenen Binärdateien. Ein früherer
+  Testlauf erwartete die bisher implizite Freigabe in den Quoten-Fixtures.
+  Die Fixtures geben den isolierten Test jetzt ausdrücklich frei.
+- `e1623ad` und `bbc6407` liegen auf `main` und
+  `codex/worlds-audit-release`. Worker
+  `a69cd7f5-3526-4049-bb7d-b2e576011fd9` läuft zu 100 Prozent im Deployment
+  `8e9f1dba-3353-46b9-8908-b24270248d0c`. Rücknahmeversion
+  `ff428ec1-f536-4605-b87f-35071de2b602`. 18 externe Smoke-Checks bestanden,
+  der Worlds-Widerrufsempfänger verweigert unsignierte Anfragen und der
+  GPU-Claim bleibt bei HTTP 503. Keine Space-Konfigurationsänderung,
+  keine Datenmigration und kein GPU-Auftrag. Im
+  [GitHub-Testlauf 48660622027](https://github.com/manuelk2607/Slop_Urself/actions/runs/48660622027)
+  bestanden Chromium mit PostgreSQL, macOS WebKit und CPU-Sicherheit
+  einschließlich des echten Gradio-HTTP-Tests. Der erste WebKit-Versuch
+  wartete beim Bestätigen der Ratepunkte im Mock-Spiel vergeblich auf die
+  Ergebnisansicht. Der gezielte lokale WebKit-Test und der vollständig
+  wiederholte GitHub-Job bestanden ohne Codeänderung.
+- Nächster KI-Abnahmeschritt: Sobald eine belastbare Zuordnung des
+  Scheduler-Subjekts verfügbar ist, diese ohne GPU-Aufruf mit zwei
+  getrennten HF-Konten prüfen. Eine gültige Abnahmefreigabe und geeignete
+  Moderation bleiben Voraussetzungen für die anschließenden echten Aufträge.
 
 ## Stand der produktiven Abnahme, 9. Dezember 2026
 

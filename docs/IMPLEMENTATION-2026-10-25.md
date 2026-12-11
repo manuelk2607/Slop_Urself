@@ -4,6 +4,25 @@ Arbeitsbranch `codex/audit-remediation`. Historische Ausgangsbefunde bleiben in
 den beiden Auditberichten erhalten. Diese Datei dokumentiert die Implementierung;
 sie ist keine produktive Freigabe und erklärt nicht alle 54 Maßnahmen für erledigt.
 
+### Produktionsabnahme und Generierungsgrenzen, 10. Dezember 2026
+
+M08/M09/M11/M22: In der produktiven Zwei-Spieler-Archivpartie bestätigten zwei
+getrennte Worlds-Profile mit persönlichen HF-Verbindungen die Wiederaufnahme,
+Wiedergabe zweier synthetischer Clips in Safari und im Codex-Browser,
+Abstimmung und Endwertung.
+Die Archivpartie veränderte keine dauerhaften Spielpunkte. Die Abnahmedaten
+wurden entfernt. Die Lobby erklärt fehlende gemeinsam zugängliche Clips.
+
+M01/M05/M31: Eine verlorene Bestätigung der Gradio-Queue wird anhand ihrer
+vorher gespeicherten Sitzung und mit dem ursprünglichen Spielerkonto
+wiederaufgenommen. Unklare Queue-Fehler führen nicht zu einer zweiten
+Einreichung. Die begrenzte Prüfung verwendet die bytegenau geprüfte
+Space-Revision `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64`.
+Unbekannte oder fehlende Freigabewerte sperren echte Aufträge standardmäßig.
+M02/M03 bleiben für Spielermedien offen. Persönliche ZeroGPU-Belastung und
+echte Wan-Ausgaben wurden nicht bestätigt. Tests, aktuelle Releases und
+konkrete Blocker stehen in [PROGRESS.md](../PROGRESS.md).
+
 ### Begrenzter Spiel-Prüfpfad nach konkreter Betreiberfreigabe, 2.11.
 
 M01/M02/M03/M17/M31/M32:genau die zwei vom Nutzer betrachteten synthetischen
