@@ -67,6 +67,27 @@ export async function downloadVideo(url: string) {
     throw new Error('Zu viele Weiterleitungen der Videoquelle.');
 }
 
+async function matchesStoredVideo(config: ArchiveConfig, key: string, expected: Uint8Array) {
+    const response = await client(config).fetch(endpoint(config, key), {
+        redirect: 'manual', signal: AbortSignal.timeout(30_000)
+    });
+    try {
+        if (response.status !== 200 || !response.body) return false;
+        const reader = response.body.getReader();
+        try {
+            let offset = 0;
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) return offset === expected.length;
+                if (offset + value.length > expected.length) return false;
+                for (const byte of value) {
+                    if (expected[offset++] !== byte) return false;
+                }
+            }
+        } finally { reader.releaseLock(); }
+    } finally { await response.body?.cancel(); }
+}
+
 // Called under the global service queue, including deletion before the new upload.
 export function archiveRoomHint(url: string) {
     return /^\/api\/videos\/videos\/\d{13}-([a-z0-9]{4})-[a-f0-9-]{36}\.mp4$/.exec(url)?.[1].toUpperCase();
@@ -87,10 +108,12 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
         stage = 'inventory';
         const objects = await listArchive(config);
         const remaining = new Set(objects.map(object => `/api/videos/${object.key}`));
-        if (!validationScope(config)) await reconcile?.([...remaining]);
         const existing = objects.find(object => object.key === key);
+        if (existing && (existing.size !== bytes.length || !await matchesStoredVideo(config, key, bytes))) {
+            throw new Error('Gespeichertes Video stimmt nicht mit der geprüften Datei überein.');
+        }
+        if (!validationScope(config)) await reconcile?.([...remaining]);
         if (existing) {
-            if (existing.size !== bytes.length) throw new Error('Widersprüchlicher Speicherauftrag.');
             logAiEvent('archive_recovered', { ...context, stage });
             return `/api/videos/${key}`;
         }

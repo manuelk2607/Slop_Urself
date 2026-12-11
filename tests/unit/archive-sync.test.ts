@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { archiveVideo } from '../../src/storage/archive';
 import { archiveStatus } from '../../src/server/archive';
 import type { GameRepository } from '../../src/database/repository';
+import { moderationFixture, testModerationConfig } from '../support/moderation-fixture';
 
 const config = { AI_PROVIDER: 'mock', AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', AWS_ENDPOINT_URL_S3: 'https://storage.test', VIDEO_ARCHIVE_MB: '20' };
 const oldKey = 'videos/1234567890123-old.mp4';
@@ -13,19 +14,35 @@ test('a lost PUT response retries the same artifact without duplicate objects or
     const bytes = Uint8Array.from([0,0,0,16,102,116,121,112,109,112,52,50,0,0,0,0]);
     const artifact = { generationId: 'a'.repeat(8) + '-aaaa-aaaa-aaaa-' + 'a'.repeat(12), submittedAt: 1792000000000 };
     const key = `videos/${artifact.submittedAt}-abcd-${artifact.generationId}.mp4`;
-    let stored = false, puts = 0, deletes = 0;
+    const moderated = { ...config, ...testModerationConfig, AI_PROVIDER: 'wan22-official' };
+    let stored: Uint8Array | undefined, checks = 0, puts = 0, deletes = 0;
     globalThis.fetch = async (input, init) => {
+        const verdict = moderationFixture(input, init);
+        if (verdict) { checks++; return verdict; }
         const r = input instanceof Request ? input : new Request(input, init);
         if (r.url.includes('.hf.space')) return new Response(bytes);
         if (r.url.includes('list-type')) return new Response(`<ListBucketResult><IsTruncated>false</IsTruncated>${stored ? `<Contents><Key>${key}</Key><Size>${bytes.length}</Size><LastModified>2026-10-25</LastModified></Contents>` : ''}</ListBucketResult>`);
-        if (r.method === 'PUT') { stored = true; puts++; throw new Error('Reply lost after successful storage'); }
+        if (r.method === 'PUT') { stored = new Uint8Array(await r.arrayBuffer()); puts++; throw new Error('Reply lost after successful storage'); }
+        if (r.method === 'GET' && r.url.endsWith(key)) return new Response(new ReadableStream({
+            start(controller) { controller.enqueue(stored!.slice(0, 7)); controller.enqueue(stored!.slice(7)); controller.close(); }
+        }));
         if (r.method === 'DELETE') deletes++;
         throw new Error('Unexpected storage call');
     };
     try {
-        await assert.rejects(archiveVideo('https://demo.hf.space/video.mp4', config, [], undefined, 'ABCD', artifact));
-        assert.equal(await archiveVideo('https://demo.hf.space/video.mp4', config, [], undefined, 'ABCD', artifact), `/api/videos/${key}`);
+        await assert.rejects(archiveVideo('https://demo.hf.space/video.mp4', moderated, [], undefined, 'ABCD', artifact));
+        assert.equal(await archiveVideo('https://demo.hf.space/video.mp4', moderated, [], undefined, 'ABCD', artifact), `/api/videos/${key}`);
         assert.equal(puts, 1); assert.equal(deletes, 0);
+        const originalStored = stored!;
+        const modified = originalStored.slice(); modified[modified.length - 1] = 1;
+        for (const invalid of [modified, originalStored.slice(0, -1), Uint8Array.from([...originalStored, 0])]) {
+            stored = invalid;
+            let reconciled = false;
+            await assert.rejects(archiveVideo('https://demo.hf.space/video.mp4', moderated, [], async () => { reconciled = true; }, 'ABCD', artifact),
+                /stimmt nicht mit der geprüften Datei überein/);
+            assert.equal(reconciled, false);
+        }
+        assert.equal(checks, 5); assert.equal(puts, 1); assert.equal(deletes, 0);
     } finally { globalThis.fetch = original; }
 });
 

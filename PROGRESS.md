@@ -1,5 +1,22 @@
 # Slop Urself – Worlds-Integration
 
+## Archiv-Wiederaufnahme prüft die gespeicherten Videobytes, 11. Dezember 2026 (M03/M31)
+
+- Nach einer verlorenen Speicherbestätigung gleicht der Server vorhandene
+  Archivobjekte per begrenztem Stream mit der erneut moderierten Videodatei
+  ab. Nur bytegleiche Objekte werden weiterverwendet. Gleich lange
+  Abweichungen sowie gekürzte und verlängerte Streams bleiben gesperrt.
+  Der Vergleich erfolgt vor der Archivabstimmung und löst weder
+  Überschreiben noch Löschen aus.
+- Die Regression prüft die erneute Moderation und Wiederaufnahme nach
+  verlorener PUT-Antwort mit simulierter Ausgabe und simuliertem Speicher.
+  298 App-Tests bestanden (ein optionaler Skip). Build, Typprüfung,
+  Wrangler-Trockenlauf und beide workerd-Prüfungen bestanden.
+- Für den nächsten Rollout braucht Wrangler eine gültige Cloudflare-Anmeldung.
+  Das produktive Release bleibt bis dahin `f7358a5f-ee02-4ac7-95ee-bc4599890812`.
+  [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin
+  ohne Antwort. Keine Live-Inferenz oder Änderung an Produktionsdaten.
+
 ## Browsertests für den kontrollierten Wan-Producer, 11. Dezember 2026
 
 - [GitHub-Testlauf 48806491960](https://github.com/manuelk2607/Slop_Urself/actions/runs/48806491960)
