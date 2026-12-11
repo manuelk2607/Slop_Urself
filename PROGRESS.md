@@ -11,7 +11,13 @@
 - TypeScript-Build und 43 Tests des Moderationsdienstes mit FFmpeg 9.0.2
   bestanden. Die neue Grenzfallprüfung akzeptiert 240 vollständig
   dekodierte Frames und bestätigt, dass bei 241 Frames kein Modellaufruf
-  erfolgt. Der Dienst erzeugt einen neuen Qualifikationsfingerabdruck.
+  erfolgt. Drei synthetische Clips in den Wan-Ausgabegrößen ergaben
+  dieselben 81 bzw. 121 geprüften Frames und rund 19–24 Prozent weniger
+  Verarbeitungszeit ohne Modellinferenz (zwei Messungen pro Version und
+  Clip). Der Dienst erzeugt einen neuen Qualifikationsfingerabdruck.
+  Die Moderations- und Gradio-Prüfungen im
+  [GitHub-Testlauf 48752656374](https://github.com/manuelk2607/Slop_Urself/actions/runs/48752656374/job/149872036199)
+  bestanden für `fff0e2b` auf `main` und `codex/worlds-audit-release`.
   Keine semantische Qualifikation, kein Deployment und kein GPU-Auftrag.
   Die Produktionssperre bleibt aktiv. Der nächste Live-Schritt hängt
   weiterhin von qualifizierter Spielermoderation und der nachweisbaren
