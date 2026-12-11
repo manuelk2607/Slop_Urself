@@ -26,7 +26,16 @@
   404. Keine lokalen Modelldownloads und kein GPU-Auftrag.
 - Der begrenzte Cloudflare-Prüfpfad verwendet den neuen Pin. 296 App-Tests
   (ein optionaler Skip), Build, Typprüfung, Wrangler-Trockenlauf und der
-  workerd-Test mit zwei simulierten persönlichen Konten bestanden.
+  workerd-Test mit zwei simulierten persönlichen Konten bestanden. Pin
+  `88f556e` liegt auf beiden Branches. Worker
+  `5f5b1a63-a88c-44b0-8de9-05f64e6b6c23` bedient 100 Prozent im Deployment
+  `ea5562fe-0a20-4e4c-8505-03a882acd2ae`. Rücknahmeversion
+  `e6a7fafe-4b57-48bc-800c-f8cad85ac7b3`; sie lässt den Prüfraum aufgrund
+  des alten Pins bis zur erneuten Veröffentlichung gesperrt.
+  Alle 20 Produktionsprüfungen bestanden. Produktions-Claims bleiben
+  gesperrt, die persönliche HF-Verbindung bleibt Pflicht. Keine
+  Datenbankänderung und keine erneute angemeldete Produktionspartie
+  für die Änderung des Prüfpins.
   [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin
   ohne Antwort. Persönliche Scheduler-Zuordnung und
   Moderation bleiben Voraussetzungen für echte Aufträge. Die allgemeine
