@@ -6,12 +6,16 @@
   Archivobjekte per begrenztem Stream mit der erneut moderierten Videodatei
   ab. Nur bytegleiche Objekte werden weiterverwendet. Gleich lange
   Abweichungen sowie gekürzte und verlängerte Streams bleiben gesperrt.
-  Der Vergleich erfolgt vor der Archivabstimmung und löst weder
-  Überschreiben noch Löschen aus.
+  Der Vergleich läuft vor der Archivabstimmung. Bei einem Gateway-Fehler
+  sendet der S3-Client den PUT nicht erneut. Die Wiederaufnahme prüft
+  zuerst den vorhandenen Speicherstand.
 - Die Regression prüft die erneute Moderation und Wiederaufnahme nach
   verlorener PUT-Antwort mit simulierter Ausgabe und simuliertem Speicher.
   298 App-Tests bestanden (ein optionaler Skip). Build, Typprüfung,
-  Wrangler-Trockenlauf und beide workerd-Prüfungen bestanden.
+  Wrangler-Trockenlauf und beide workerd-Prüfungen bestanden. Eine
+  zusätzliche isolierte workerd-Probe lieferte HTTP 503 nach simuliertem
+  Speichern und bestätigte einen einzigen PUT, die erfolgreiche
+  Wiederaufnahme und die Ablehnung gleich langer abweichender Bytes.
 - Für den nächsten Rollout braucht Wrangler eine gültige Cloudflare-Anmeldung.
   Das produktive Release bleibt bis dahin `f7358a5f-ee02-4ac7-95ee-bc4599890812`.
   [HF #2966](https://github.com/huggingface/hub-docs/issues/2966) ist weiterhin

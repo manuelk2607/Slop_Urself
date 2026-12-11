@@ -22,7 +22,12 @@ test('a lost PUT response retries the same artifact without duplicate objects or
         const r = input instanceof Request ? input : new Request(input, init);
         if (r.url.includes('.hf.space')) return new Response(bytes);
         if (r.url.includes('list-type')) return new Response(`<ListBucketResult><IsTruncated>false</IsTruncated>${stored ? `<Contents><Key>${key}</Key><Size>${bytes.length}</Size><LastModified>2026-10-25</LastModified></Contents>` : ''}</ListBucketResult>`);
-        if (r.method === 'PUT') { stored = new Uint8Array(await r.arrayBuffer()); puts++; throw new Error('Reply lost after successful storage'); }
+        if (r.method === 'PUT') {
+            assert.equal(r.redirect, 'manual');
+            stored = new Uint8Array(await r.arrayBuffer()); puts++;
+            // The upstream write succeeded but the caller received a gateway error.
+            return new Response(null, { status: 503 });
+        }
         if (r.method === 'GET' && r.url.endsWith(key)) return new Response(new ReadableStream({
             start(controller) { controller.enqueue(stored!.slice(0, 7)); controller.enqueue(stored!.slice(7)); controller.close(); }
         }));

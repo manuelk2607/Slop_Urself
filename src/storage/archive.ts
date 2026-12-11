@@ -14,7 +14,7 @@ export const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
 export const archiveLimit = (config: ArchiveConfig) => Math.max(20, Math.min(1024, Number(config.VIDEO_ARCHIVE_MB) || 512)) * 1024 * 1024;
 export const archiveEnabled = (config: ArchiveConfig) => Boolean(config.AWS_ACCESS_KEY_ID && config.AWS_SECRET_ACCESS_KEY && config.AWS_ENDPOINT_URL_S3);
 const validKey = (key: string) => /^videos\/\d{13}-[a-z0-9-]+\.mp4$/.test(key);
-const client = (config: ArchiveConfig) => new AwsClient({ accessKeyId: config.AWS_ACCESS_KEY_ID!, secretAccessKey: config.AWS_SECRET_ACCESS_KEY!, service: 's3', region: config.AWS_REGION || 'eu-central-1' });
+const client = (config: ArchiveConfig, retries?: number) => new AwsClient({ accessKeyId: config.AWS_ACCESS_KEY_ID!, secretAccessKey: config.AWS_SECRET_ACCESS_KEY!, service: 's3', region: config.AWS_REGION || 'eu-central-1', retries });
 const endpoint = (config: ArchiveConfig, key = '') => `${config.AWS_ENDPOINT_URL_S3!.replace(/\/$/, '')}/${config.VIDEO_BUCKET || 'slopurself-videos'}/${key}`;
 
 export async function listArchive(config: ArchiveConfig): Promise<ArchivedObject[]> {
@@ -128,7 +128,11 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
             remaining.delete(`/api/videos/${old.key}`);
             await reconcile?.([...remaining]);
         }
-        const response = await client(config).fetch(endpoint(config, key), { method: 'PUT', body: bytes, headers: { 'content-type': 'video/mp4', 'cache-control': 'private, max-age=300' }, signal: AbortSignal.timeout(30_000) });
+        // A failed response can follow a successful write. Let the next
+        // recovery check the object before it decides whether to write again.
+        const response = await client(config, 0).fetch(endpoint(config, key), { method: 'PUT', body: bytes,
+            headers: { 'content-type': 'video/mp4', 'cache-control': 'private, max-age=300' },
+            redirect: 'manual', signal: AbortSignal.timeout(30_000) });
         if (!response.ok) throw new Error('Video konnte nicht dauerhaft gespeichert werden.');
         logAiEvent('archived', { ...context, stage });
         return `/api/videos/${key}`;
