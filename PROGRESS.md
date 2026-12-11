@@ -30,15 +30,24 @@
   Der unsignierte Worlds-Widerruf erhielt 400, der GPU-Claim 503.
   Persönliche HF-Kontopflicht aktiv. Keine Datenmigration. Keine erneute
   angemeldete Produktionspartie für dieses reine Serverpaket.
-- Der kontrollierte Space blieb beim lesenden Abruf auf `SLEEPING` mit
-  Git-SHA `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64` und gewünschter
-  Hardware `zero-a10g`. Nächster konkreter Nachweis ist eine CPU-
-  Identitätsprobe mit den beiden persönlichen Konten über den
-  dokumentierten Proxy-Header ohne parallelen Standardheader. Dazu
-  braucht es den geprüften laufenden Space und gültige Kontoverbindungen.
-  Ein abweichendes Scheduler-Subjekt wird weiterhin abgelehnt. Die
-  Moderation für Spielermedien und die gemessene Nutzung beider Konten
-  bleiben separate Freigabevoraussetzungen.
+- Live-Probe mit einem der vorhandenen HF-Testkonten über den dokumentierten
+  Proxy-Header ohne parallelen Standardheader. Die erste lesende Anfrage
+  weckte den Space, erreichte ihn während `APP_STARTING` aber noch nicht.
+  Nach `RUNNING` stimmten Git- und Runtime-Revision
+  `e9b94015d34dd53af8c8b51a6ab6ec0cbdc4af64` sowie Hardware `zero-a10g`.
+  Die Gesundheitsschnittstelle bestätigte `modelLoaded=true`, gepinnte
+  Modellrevision, Vorbereitungsmodus und gesperrte Generierung.
+  Die Leseprobe ergab `personalIdentityVerified=true`,
+  `proxySubjectMatches=false`, `proxyActorRelation=opaque-unrelated`
+  und `proxyBindingFailure=actor_mismatch`. Kein Queue- oder GPU-Aufruf.
+  Der dokumentierte Transport allein löst die Zuordnung im aktuellen
+  Producer somit auch ohne Standardheader nicht. Weitere identische
+  Einzelproben liefern dafür keinen neuen Nachweis.
+- Nächster Live-Schritt nach belegbarer Zuordnung oder einem konkret
+  unterstützten alternativen Übergabeverfahren: Beide HF-Konten separat
+  verifizieren, geeignete Moderation und begrenzte Abnahmefreigabe
+  bestätigen und erst dann je einen Auftrag mit Vor-/Nachmessungen
+  durchführen. Die Rückfrage an HF ist offen und ohne Antwort.
 
 ## Begrenzte Video-Dekodierung im Moderationsdienst, 11. Dezember 2026 (M03/M10)
 
