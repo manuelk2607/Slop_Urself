@@ -12,8 +12,10 @@
   zuständigen Kontos nach jedem Clip und die Sperre doppelter Spieler-HF-IDs.
   Anbieterantworten und Videodateien bleiben Testdaten.
 - Alle drei korrigierten Browsertests bestanden lokal in Chromium und
-  WebKit. Build und TypeScript-Prüfung bestanden. Die neue GitHub-Matrix
-  bestätigt den Teststand zusätzlich nach dem Push.
+  WebKit. Build und TypeScript-Prüfung bestanden. Commit `95a7f34` liegt auf
+  `main` und `codex/worlds-audit-release`. Die vollständige
+  [GitHub-Matrix 48876817182](https://github.com/manuelk2607/Slop_Urself/actions/runs/48876817182)
+  bestand mit Chromium und PostgreSQL 17, WebKit auf macOS und Safety CPU.
 - Produktionsrelease `f7358a5f-ee02-4ac7-95ee-bc4599890812` bestätigt.
   Alle 20 kleinen Produktionsprüfungen bestanden, darunter Worlds-Einstieg,
   anonyme Zugriffssperren, robots.txt, Sitemap und abgewiesener GPU-Claim.
