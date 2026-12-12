@@ -1,5 +1,37 @@
 # Slop Urself – Worlds-Integration
 
+## Temporäre Medien am Wan-Producer, 12. Dezember 2026 (M02/M03/M31)
+
+- Ein inaktiver oder abgelaufener Producer weist Uploads vor dem Einlesen des
+  Multipart-Bodys ab. Ein aktiver Producer überprüft den persönlichen
+  ZeroGPU-Kontext bereits vor dem Speichern des Bildes. Die spätere Prüfung
+  am Scheduler, die Moderation und die öffentliche Generierungssperre bleiben
+  erforderlich. Die registrierte CPU-Identitätsprobe bleibt erreichbar.
+- Der Producer räumt beim Start und im laufenden Betrieb jede Minute Medien
+  außerhalb der 15-minütigen Aufbewahrungsfrist auf. Das schließt abgebrochene
+  Uploads und MP4-Dateien ohne bestätigtes Job-Ergebnis ein. Freigegebene
+  Bilder verschwinden bereits bei der Verarbeitung. Auftragswiederholungen
+  bleiben auch nach der Medienlöschung gesperrt.
+- 37 Producer-Tests bestanden. Die Gradio-HTTP-Prüfung deckt den gespeicherten
+  Upload mit passender Testidentität, die Zurückweisung fremder Kontexte, die
+  Sperre nach Ablauf sowie die Löschung bei Start und im Leerlauf ab.
+  Spiel-Build und Typprüfung bestanden. `63f4b0d` ist über Merge `212e1d6`
+  auf `main` und `codex/worlds-audit-release`. [GitHub-Testlauf 49002654947](https://github.com/manuelk2607/Slop_Urself/actions/runs/49002654947)
+- Neun Paketdateien im bestehenden Gratis-Test-Space bytegenau bestätigt.
+  Laufende Revision `6d790dfc6c01d0ab680b3669538881ac40628aa9` auf
+  `zero-a10g` meldet das festgelegte Wan-Modell geladen im Vorbereitungsmodus.
+  Der echte Upload-Endpunkt weist den leeren Probeaufruf mit HTTP 503 und
+  `generation_unavailable` ab. Kein Bild und kein GPU-Auftrag übermittelt.
+  Der produktive Worker `e26e8536-465b-48da-b319-1df0502b1b26` bestand
+  20 öffentliche Prüfungen und weist GPU-Freigaben weiter ab. Für diese
+  Producer-Änderung war kein Cloudflare-Deployment nötig.
+- Weiter offen sind wirksame Moderation für Spielermedien und der Nachweis
+  der persönlichen ZeroGPU-Abbuchung. Der Shieldstral-Download ist nach
+  Wiederaufnahme weiterhin unvollständig. Ohne vollständige Prüfsummen
+  wurde das Modell nicht ausgeführt. Nächster Schritt ist eine abgeschlossene
+  Messung der Moderation mit legalen und unabhängig bewerteten Fällen sowie
+  eine überprüfbare Zuordnung des konkreten Scheduler-Auftrags.
+
 ## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
 
 Die Worlds-Anmeldung übernimmt die zentrale Sprache für die bereits
