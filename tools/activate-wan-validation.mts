@@ -19,8 +19,11 @@ if (meta.private !== false || main !== VALIDATION_PRODUCER_REVISION || meta.runt
     || meta.runtime.hardware?.current !== 'zero-a10g' || meta.runtime.hardware.requested !== 'zero-a10g') throw Error('Exact reviewed free public runtime required');
 const health = await fetch('https://manuel2607-slopurself-wan22-validated.hf.space/healthz', { redirect: 'error', signal: AbortSignal.timeout(15_000) });
 if (!health.ok) throw Error('Producer readiness unavailable');
-const h = await health.json() as { modelLoaded?: boolean; preparationOnly?: boolean; generationAvailable?: boolean };
+const h = await health.json() as { modelLoaded?: boolean; preparationOnly?: boolean; generationAvailable?: boolean;
+    gpuBudget?: { size?: string; decoratorSeconds?: number; quotaSeconds?: number } };
 if (!h.modelLoaded || !h.preparationOnly || h.generationAvailable) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
+if (h.gpuBudget?.size !== 'large' || h.gpuBudget.quotaSeconds !== 120
+    || ![80, 120].includes(h.gpuBudget.decoratorSeconds ?? 0)) throw Error('The active runtime has no verified reservation within the approved 120 ZeroGPU seconds');
 const config = await fetch('https://slopurself.maki26.workers.dev/api/config', { redirect: 'error', signal: AbortSignal.timeout(15_000) });
 if (!config.ok || (await config.json() as { generationBlocked?: boolean }).generationBlocked !== true) throw Error('Global game release must remain blocked');
 // A local exclusive receipt also stops an interrupted command being blindly

@@ -14,7 +14,8 @@ import official
 from jobs import JobLedger, validate_permit, media_capability, validate_media_capability
 from jobs import validation_window
 from jobs import validate_proxy_token, proxy_user_format, proxy_actor_relation
-from app import input_path, hf_subject, validation_subjects, PUBLIC_VALIDATION_SPACE, personal_authorization, require_free_gpu_quota
+from app import (input_path, hf_subject, validation_subjects, PUBLIC_VALIDATION_SPACE, personal_authorization,
+                 require_free_gpu_quota, budgeted_gpu_duration, runtime_gpu_budget)
 
 SECRET='cpu-test-producer-key-not-for-production-1234'
 
@@ -113,16 +114,44 @@ class OfficialTests(unittest.TestCase):
                 with self.assertRaises(ValueError):hf_subject(token,require_free_account=True)
             for change in ({},{'overquotaUsed':False}):
                 response.read.return_value=json.dumps({**quota,**change}).encode()
-                require_free_gpu_quota(token)
+                require_free_gpu_quota(token,120)
             for change in ({'current':119},{'current':301},{'current':float('nan')},{'base':150},
                     {'runs':{'remaining':0}},{'runs':{'remaining':True}},{'runs':None},
                     {'overquotaUsed':None},{'overquotaUsed':True},{'overquotaUsed':1}):
                 response.read.return_value=json.dumps({**quota,**change}).encode()
-                with self.assertRaises(ValueError):require_free_gpu_quota(token)
+                with self.assertRaises(ValueError):require_free_gpu_quota(token,120)
+            for value in (0,121,True,None):
+                with self.assertRaises(ValueError):require_free_gpu_quota(token,value)
             request=opener.open.call_args.args[0]
             self.assertEqual(request.full_url,'https://huggingface.co/api/spaces/zero-gpu/quota')
             self.assertEqual(request.get_header('Authorization'),token)
             self.assertIsNone(build.call_args.args[0].redirect_request(None,None,None,None,None,'https://elsewhere.test/'))
+
+    def test_quota_budget_preserves_the_limit_after_sdk_hardware_scaling(self):
+        def sdk(factor):
+            def cost(duration, size):
+                self.assertEqual(size,'large')
+                return duration.seconds * factor
+            return cost
+        self.assertEqual(budgeted_gpu_duration(sdk(1)),(120,120))
+        self.assertEqual(budgeted_gpu_duration(sdk(1.5)),(80,120))
+        self.assertEqual(budgeted_gpu_duration(sdk(1.5),5),(3,4))
+        for value in (0,2,float('nan'),float('inf')):
+            with self.assertRaises(ValueError):budgeted_gpu_duration(sdk(value))
+        with self.assertRaises(ValueError):budgeted_gpu_duration(lambda duration,size:1.5 if duration.seconds==1 else 180)
+
+    def test_native_quota_support_rejects_non_zerogpu_and_an_expensive_retry_default(self):
+        import sys
+        from types import SimpleNamespace
+        zero=SimpleNamespace(default_gpu_size=lambda:None,zerogpu_mode_enabled=lambda:True)
+        client=SimpleNamespace(get_duration_seconds=lambda duration,size:duration.seconds*1.5)
+        with patch.dict(os.environ,{'SYSTEM':'spaces'}),patch.dict(sys.modules,{'spaces.zero':zero,'spaces.zero.client':client}):
+            self.assertEqual(runtime_gpu_budget(),(80,120))
+            zero.default_gpu_size=lambda:'xlarge'
+            with self.assertRaises(ValueError):runtime_gpu_budget()
+            zero.default_gpu_size=lambda:None
+            zero.zerogpu_mode_enabled=lambda:False
+            with self.assertRaises(ValueError):runtime_gpu_budget()
 
     def test_official_manifest_has_license_exact_recipe_and_complete_artifacts(self):
         lock=official.manifest()

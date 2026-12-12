@@ -12,6 +12,7 @@ import re
 import sqlite3
 import time
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from urllib.request import Request
 from urllib.parse import urlencode
 from official import manifest, parameters, load_pipeline, infer
@@ -22,7 +23,8 @@ from jobs import (JobLedger, MEDIA_TTL_SECONDS, ProxyObservation, prune_orphan_v
 
 PUBLIC_VALIDATION_SPACE='Manuel2607/SlopUrself-Wan22-Validated'
 CONTROLLED_SPACES={'Manuel2607/SlopUrself-Wan22-GPU-Test',PUBLIC_VALIDATION_SPACE}
-GPU_DURATION_SECONDS = 120
+GPU_QUOTA_LIMIT_SECONDS = 120
+GPU_SIZE = 'large'
 MEDIA_SWEEP_SECONDS = 60
 
 
@@ -87,14 +89,41 @@ def hf_subject(authorization,*,include_username=False,require_free_account=False
     return subject
 
 
-def require_free_gpu_quota(authorization):
+def budgeted_gpu_duration(charge, limit=GPU_QUOTA_LIMIT_SECONDS):
+    # spaces 0.52.1 multiplies large-GPU duration by a driver-dependent
+    # factor before rounding the value sent to the scheduler.
+    multiplier = charge(timedelta(seconds=1), GPU_SIZE)
+    if type(multiplier) not in (int,float) or multiplier not in (1,1.5):
+        raise ValueError('Unreviewed ZeroGPU duration factor')
+    runtime = int(limit // multiplier)
+    billed = round(charge(timedelta(seconds=runtime), GPU_SIZE))
+    if not 0 < runtime <= billed <= limit or billed!=round(runtime*multiplier):
+        raise ValueError('ZeroGPU request exceeds its quota limit')
+    return runtime,billed
+
+
+def runtime_gpu_budget():
+    if os.environ.get('SYSTEM')!='spaces':
+        return GPU_QUOTA_LIMIT_SECONDS,GPU_QUOTA_LIMIT_SECONDS
+    from spaces.zero import default_gpu_size, zerogpu_mode_enabled
+    from spaces.zero.client import get_duration_seconds
+    # The pinned SDK can retry the same task after a queue disconnect without
+    # its original size argument. Its default must also remain a large GPU.
+    if not zerogpu_mode_enabled() or default_gpu_size() not in (None,GPU_SIZE):
+        raise ValueError('The ZeroGPU default may exceed the approved large-GPU budget')
+    return budgeted_gpu_duration(get_duration_seconds)
+
+
+def require_free_gpu_quota(authorization, required_seconds):
+    if type(required_seconds) is not int or not 1<=required_seconds<=GPU_QUOTA_LIMIT_SECONDS:
+        raise ValueError('No verified ZeroGPU reservation size')
     quota=personal_hub_json(authorization,'/api/spaces/zero-gpu/quota',16_384)
     current=quota.get('current')
     overquota=quota.get('overquotaUsed')
     runs=quota.get('runs')
     remaining=runs.get('remaining') if isinstance(runs,dict) else None
     if (quota.get('base')!=300 or type(current) not in (int,float)
-            or not GPU_DURATION_SECONDS<=current<=300
+            or not required_seconds<=current<=300
             or not (overquota is False or type(overquota) in (int,float) and overquota==0)
             or type(remaining) is not int or remaining<1):
         raise ValueError('No verified free ZeroGPU allowance for this job')
@@ -222,7 +251,7 @@ def build_app():
     upload_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     output_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     ledger=JobLedger(os.environ.get('WAN_JOB_DB','/tmp/slop-wan/jobs.sqlite'))
-    gpu=None;registered_gpu=None;model_loaded=False
+    gpu=None;registered_gpu=None;gpu_budget=None;model_loaded=False
     preparation_only=os.environ.get('WAN_PREPARATION_ONLY')=='yes'
     browser_preflight=(
         os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
@@ -238,6 +267,7 @@ def build_app():
         if not re.fullmatch(r'[a-z0-9-]+\.hf\.space',os.environ.get('SPACE_HOST','')):
             raise ValueError('Expected explicit HF Space host before model loading')
         import spaces
+        gpu_budget=runtime_gpu_budget()
         directory=os.environ.get('WAN_MODEL_DIRECTORY','models/official')
         if os.environ.get('WAN_PREPARE_PUBLIC_WEIGHTS')=='yes':
             from prepare_official import prepare_on_space
@@ -248,13 +278,22 @@ def build_app():
             'preparationOnly':preparation_only,'gpuCalls':0}),flush=True)
         # ZeroGPU rejects startup without a registered GPU function. Definition
         # alone allocates nothing. Preparation never routes a request to it.
-        @spaces.GPU(duration=GPU_DURATION_SECONDS,size='large')
+        @spaces.GPU(duration=gpu_budget[0],size=GPU_SIZE)
         def allocate(image,prompt,seed,steps,duration_seconds):
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
         if not preparation_only:gpu=allocate
+    def verified_gpu_budget():
+        try:
+            if gpu_budget is not None and runtime_gpu_budget()==gpu_budget:
+                return gpu_budget
+        except (ValueError,TypeError,ImportError,ArithmeticError):
+            pass
+        return None
+
     def generation_available():
-        return gpu is not None and (os.environ.get('SPACE_ID')!=PUBLIC_VALIDATION_SPACE or validation_window())
+        return (gpu is not None and verified_gpu_budget() is not None
+                and (os.environ.get('SPACE_ID')!=PUBLIC_VALIDATION_SPACE or validation_window()))
     # Typed request must be injected by Gradio rather than becoming an API input.
     def generate_video(input_image: dict, prompt: str, seed: int, steps: int, duration_seconds: float, permit: str, request: gr.Request):
         if preparation_only or not generation_available():
@@ -280,11 +319,11 @@ def build_app():
             if bounded_test:
                 # The Worker checked before queueing. The caller's budget may
                 # have changed while waiting for this Gradio function to run.
-                require_free_gpu_quota(authorization)
+                require_free_gpu_quota(authorization,gpu_budget[1])
                 if not validation_window():raise ValueError('Validation window expired before claiming')
             ledger.prune(output_root);ledger.reserve(job_id,subject)
             claim_on_game(permit)
-            if bounded_test and not validation_window():raise ValueError('Validation window expired before allocation')
+            if not generation_available():raise ValueError('Validation window or quota budget changed before allocation')
         except Exception:
             raise gr.Error('Producer authorization or input validation failed; no GPU request started') from None
         finally:
@@ -387,8 +426,10 @@ def build_app():
 
     @app.get('/healthz')
     def health():
+        budget=verified_gpu_budget()
         return JSONResponse({'modelLoaded':model_loaded,'preparationOnly':preparation_only,
             'generationAvailable':generation_available(),'browserPreflightAvailable':browser_preflight,
+            'gpuBudget': {'decoratorSeconds':budget[0],'quotaSeconds':budget[1],'size':GPU_SIZE} if budget else None,
             'revision':lock['revision'] if model_loaded else None},
             headers={'cache-control':'no-store'})
     @app.get('/identity')

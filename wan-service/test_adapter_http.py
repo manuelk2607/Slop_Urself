@@ -215,6 +215,7 @@ class AdapterTests(unittest.TestCase):
                 health=client.get('/healthz').json()
                 self.assertTrue(health['modelLoaded']);self.assertTrue(health['preparationOnly'])
                 self.assertFalse(health['generationAvailable']);self.assertNotIn('slop_model',client.get('/config').json())
+                self.assertEqual(health['gpuBudget'],{'decoratorSeconds':120,'quotaSeconds':120,'size':'large'})
 
     def test_expired_public_window_hides_readiness_and_rejects_before_identity_or_gpu(self):
         import app,uuid
@@ -231,6 +232,12 @@ class AdapterTests(unittest.TestCase):
             function=next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=='generate_video')
             with TestClient(api) as client:
                 self.assertTrue(client.get('/healthz').json()['generationAvailable'])
+                with patch.object(app,'runtime_gpu_budget',return_value=(80,120)):
+                    health=client.get('/healthz').json()
+                    self.assertFalse(health['generationAvailable']);self.assertIsNone(health['gpuBudget'])
+                    self.assertEqual(client.post('/gradio_api/upload').status_code,503)
+                    with self.assertRaises(gr.Error):function({},'The ball bounces.',1,50,5,'invalid',gr.Request())
+                    infer.assert_not_called();identity.assert_not_called()
                 with patch.dict(os.environ,{'WAN_VALIDATION_EXPIRES_AT':'1'}):
                     self.assertFalse(client.get('/healthz').json()['generationAvailable'])
                     self.assertNotIn('slop_model',client.get('/config').json())
@@ -350,7 +357,7 @@ class AdapterTests(unittest.TestCase):
                 with self.assertRaises(gr.Error):
                     generate({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,50,5,token,request)
                 identity.assert_called_once_with('Bearer personal-fixture',require_free_account=True)
-                quota.assert_called_once_with('Bearer personal-fixture')
+                quota.assert_called_once_with('Bearer personal-fixture',120)
                 reserve.assert_not_called()
                 claim.assert_not_called()
                 infer.assert_not_called()

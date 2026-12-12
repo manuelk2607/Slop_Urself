@@ -47,6 +47,12 @@ encoded files. Uploaded inputs are removed earlier once a valid job consumes
 them. The retention checks do not reset the replay fence or affect the game's
 separate archive. A stopped process resumes cleanup on its next start.
 
+`/healthz` reports the explicit `large` reservation, where `decoratorSeconds`
+is the input to the pinned SDK and `quotaSeconds` is its normalized scheduler
+request. The approved video window caps the latter at 120 seconds. Hosting
+profiles, scheduler defaults and SDK factors that cannot satisfy this cap
+keep the video route closed. Readiness does not prove a quota debit.
+
 The clean public validation copy additionally requires exactly two fixed HF
 subjects. Inference activation needs a canonical campaign UUID and an explicit
 expiry no more than six hours away. Expiry hides readiness and rejects before
