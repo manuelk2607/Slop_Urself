@@ -1,4 +1,4 @@
-import {messages,normalizeLocale,localeKey,type Locale} from '../i18n/worlds';
+import {messages,normalizeLocale,localeKey,savedLocale,type Locale} from '../i18n/worlds';
 import {rememberWorldsInvitation,takeWorldsInvitation} from './room-invitation';
 interface Account { id: string; name: string; identityProof?: 'owner' | 'pending' }
 interface AuthUI {
@@ -104,6 +104,7 @@ export async function initializeAccount(ui: AuthUI) {
         document.getElementById('worldsAccount')!.hidden = !config.worldsEnabled;
         if(config.worldsEnabled){
             let locale=normalizeLocale(navigator.language)??'de';try{locale=normalizeLocale(localStorage.getItem(localeKey))??locale;}catch{}
+            locale=savedLocale(document.cookie)??locale;
             worldsEnabled=true;worldsLocale=locale;
             const hubLink=document.querySelector<HTMLAnchorElement>('#worldsHubLink');
             if(hubLink)hubLink.href=locale==='en'?'https://worlds-hub.maki26.workers.dev/en/':'https://worlds-hub.maki26.workers.dev/';
