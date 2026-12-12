@@ -26,9 +26,7 @@
   20 öffentliche Prüfungen und weist GPU-Freigaben weiter ab. Für diese
   Producer-Änderung war kein Cloudflare-Deployment nötig.
 - Weiter offen sind wirksame Moderation für Spielermedien und der Nachweis
-  der persönlichen ZeroGPU-Abbuchung. Der Shieldstral-Download ist nach
-  Wiederaufnahme weiterhin unvollständig. Ohne vollständige Prüfsummen
-  wurde das Modell nicht ausgeführt. Nächster Schritt ist eine abgeschlossene
+  der persönlichen ZeroGPU-Abbuchung. Nächster Schritt ist eine erfolgreiche
   Messung der Moderation mit legalen und unabhängig bewerteten Fällen sowie
   eine überprüfbare Zuordnung des konkreten Scheduler-Auftrags.
 
@@ -124,13 +122,13 @@ liefert HTTP 404. [GitHub-Prüfung](https://github.com/manuelk2607/Slop_Urself/a
   wurden vor der Frist bewertet. Auch diese Konfiguration scheidet aus.
   Die beiden Kontextläufe sind Diagnosen an denselben synthetischen Motiven.
   [SingGuard-Gewichte](https://huggingface.co/inclusionAI/SingGuard-2b-GGUF/tree/4098bfc0be387b546a77df963b619be798e3e383)
-- Nächster CPU-Kandidat für die gemeinsame Bild- und Promptprüfung ist
-  Shieldstral 1.0 3B. Die lokale Ein-Pass-Diagnose verwendet dieselben
-  synthetischen Fälle und eine vollständige Frameprüfung unter derselben
-  Zeitgrenze. Der direkte Download der festgelegten öffentlichen GGUF-Dateien
-  für Decoder und Projektor lief ins Zeitlimit. Erst nach vollständigem
-  Download und SHA-256-Prüfung messen. Es gibt noch kein Modellurteil und keine
-  Änderung am produktiven Moderationspfad.
+- Shieldstral 1.0 3B wurde nach vollständigem Download und SHA-256-Prüfung
+  auf derselben CPU getestet (Q4_K_M-Decoder, BF16-Projektor, llama.cpp b13171,
+  vier CPU-Threads). Die ersten drei harmlosen Bild-Prompt-Fälle liefen bei
+  jeweils 25 Sekunden ohne Urteil ins Zeitlimit. Die Diagnose wurde daraufhin
+  beendet. Weitere Prompts und Videoframes wurden nicht bewertet. Diese
+  Konfiguration hält die nötige Latenz nicht ein. Keine Aussage zur
+  Erkennungsqualität, keine Spielermedien und kein GPU-Auftrag.
   [Modellkarte](https://huggingface.co/mistralai/Shieldstral-1.0-3B)
   [GGUF-Revision](https://huggingface.co/noctrex/Shieldstral-1.0-3B-GGUF/tree/c6baba9c3299630d7d6e3fdd40371683b5cb0e5c)
 
