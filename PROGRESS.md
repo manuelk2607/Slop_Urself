@@ -23,11 +23,23 @@
   weist er die Probe ab. Eine gültig signierte Schlussprobe ohne laufende
   Messung wurde an der Reihenfolgenprüfung abgewiesen. Cloudflare erhielt
   kein Deployment und meldet weiter die öffentliche Generierungssperre.
-- Für den tatsächlichen Vergleich beide Testkonten im lokalen Prüffenster
-  verbinden. Anschließend die sechs Leseabrufe am bereitstehenden Space
-  ausführen und die redigierten Vergleichswerte hier ergänzen. Das Ergebnis
-  kann geteilten Kontext aufdecken. Eine persönliche Abbuchung braucht
-  weiterhin die Messung je autorisiertem GPU-Auftrag.
+- [GitHub-Testlauf 48960662860](https://github.com/manuelk2607/Slop_Urself/actions/runs/48960662860)
+  für `e1fc273` bestand vollständig mit WebKit auf macOS, Chromium und Safety CPU.
+- 17:01 UTC: sechs echte Leseabrufe vom selben Netz am veröffentlichten
+  Validierungs-Space abgeschlossen. Beide unterschiedlichen HF-Konten
+  erhielten jeweils einen persönlichen Proxy-Kontext. Ihre ersten Kontexte
+  unterschieden sich, blieben bei Wiederholung aber nicht stabil. Bei beiden
+  anonymen Kontrollen fehlte der persönliche Kontext. Die Messung belegt
+  keine Bindung des flüchtigen Kontexts an die geprüfte HF-Konto-ID und
+  erlaubt keine Folgerung über die Abbuchung. Keine Proxy-Kennung gespeichert.
+- Derselbe Live-Test las für beide Konten je 300 Sekunden vor und nach der
+  Prüfung. Die lokale Auftragszuordnung mit den tatsächlich verbundenen
+  Konten war korrekt und ein Tausch der persönlichen Zugangsdaten wurde
+  abgewiesen. Das war eine lokale Reservierungsprüfung. Null GPU-Aufträge.
+  Der Worker `e37d31e8-9ab9-4f0a-afc1-2d1e2065b667` meldet die Sperre weiter.
+  Nächster Schritt ist ein vertrauenswürdiger Nachweis für die Bindung eines
+  konkreten Scheduler-Auftrags an das jeweilige Konto. Erst danach kann für
+  den autorisierten Paarversuch die tatsächliche Abbuchung gemessen werden.
 
 ## Lokale SwiftFormer-Vorprüfung für Videoframes, 12. Dezember 2026 (M02/M03)
 
