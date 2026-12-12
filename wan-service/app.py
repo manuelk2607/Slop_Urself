@@ -5,12 +5,15 @@ CPU validation, personal HF identity and the signed moderated-input permit run
 before the private @spaces.GPU function. Unknown jobs are never resubmitted.
 """
 import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
+import threading
 import time
+import uuid
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from urllib.request import Request
@@ -24,6 +27,7 @@ from jobs import (JobLedger, MEDIA_TTL_SECONDS, ProxyObservation, prune_orphan_v
 PUBLIC_VALIDATION_SPACE='Manuel2607/SlopUrself-Wan22-Validated'
 CONTROLLED_SPACES={'Manuel2607/SlopUrself-Wan22-GPU-Test',PUBLIC_VALIDATION_SPACE}
 GPU_QUOTA_LIMIT_SECONDS = 120
+QUOTA_PROBE_LIMIT_SECONDS = 5
 GPU_SIZE = 'large'
 MEDIA_SWEEP_SECONDS = 60
 
@@ -102,16 +106,16 @@ def budgeted_gpu_duration(charge, limit=GPU_QUOTA_LIMIT_SECONDS):
     return runtime,billed
 
 
-def runtime_gpu_budget():
+def runtime_gpu_budget(limit=GPU_QUOTA_LIMIT_SECONDS):
     if os.environ.get('SYSTEM')!='spaces':
-        return GPU_QUOTA_LIMIT_SECONDS,GPU_QUOTA_LIMIT_SECONDS
+        return limit,limit
     from spaces.zero import default_gpu_size, zerogpu_mode_enabled
     from spaces.zero.client import get_duration_seconds
     # The pinned SDK can retry the same task after a queue disconnect without
     # its original size argument. Its default must also remain a large GPU.
     if not zerogpu_mode_enabled() or default_gpu_size() not in (None,GPU_SIZE):
         raise ValueError('The ZeroGPU default may exceed the approved large-GPU budget')
-    return budgeted_gpu_duration(get_duration_seconds)
+    return budgeted_gpu_duration(get_duration_seconds,limit)
 
 
 def require_free_gpu_quota(authorization, required_seconds):
@@ -178,6 +182,62 @@ def require_personal_gpu_context(request,subject):
 def scheduler_proxy_token():
     from spaces.zero import context
     return context.get().headers.get('x-ip-token')
+
+
+class QuotaProbe:
+    """Two signed, bodyless, one-shot allocations for the approved test subjects."""
+
+    def __init__(self, secret, budget, allocate):
+        self.secret = secret.encode()
+        self.budget = budget
+        self.allocate = allocate
+        self.challenge = uuid.uuid4().hex
+        self.lock = threading.Lock()
+        self.used_subjects = set()
+        self.used_slots = set()
+
+    def run(self, request):
+        authorization = personal_authorization(request)
+        if request.headers.get('x-hf-authorization') != authorization or request.headers.get('cookie'):
+            raise ValueError('The same personal HF authorization is required on both headers')
+        if request.headers.get('content-length', '0') != '0' or request.headers.get('transfer-encoding'):
+            raise ValueError('A quota probe must not carry a request body')
+        proof = request.headers.get('x-slop-quota-probe', '')
+        match = re.fullmatch(r'([a-f0-9]{32})\.([0-9]{10})\.([AB])\.([a-f0-9]{64})', proof)
+        if not match:
+            raise ValueError('Signed test grant required')
+        challenge, expires, slot, signature = match.groups()
+        fingerprint = hashlib.sha256(authorization.encode()).hexdigest()
+        payload = f'zero-gpu-quota-probe-v1:{challenge}.{expires}.{slot}.{fingerprint}'
+        expected = hmac.new(self.secret, payload.encode(), 'sha256').hexdigest()
+        if challenge != self.challenge or not time.time() < int(expires) <= time.time()+120 or not hmac.compare_digest(expected,signature):
+            raise ValueError('Test grant rejected')
+
+        subject = hf_subject(authorization,require_free_account=True)
+        proxy_token = request.headers.get('x-ip-token')
+        proxy_payload = validate_proxy_token(proxy_token)
+        if (proxy_user_format(proxy_payload) in {'anonymous-label','role-label','credential-like','other','empty'}
+                or scheduler_proxy_token() != proxy_token):
+            raise ValueError('Personal native ZeroGPU request context unavailable')
+        require_free_gpu_quota(authorization, self.budget[1])
+        with self.lock:
+            if (subject in self.used_subjects or slot in self.used_slots or time.time() >= int(expires)
+                    or runtime_gpu_budget(QUOTA_PROBE_LIMIT_SECONDS) != self.budget):
+                raise ValueError('Test grant consumed, expired or no longer within budget')
+            self.used_subjects.add(subject)
+            self.used_slots.add(slot)
+        # This is an empirical billing probe for the two consenting accounts.
+        # Its opaque scheduler actor cannot authorize the normal video path.
+        job = {'jobId':f'{challenge}.{slot}','quotaSeconds':self.budget[1]}
+        print(json.dumps({'event':'quota_probe_dispatched',**job}),flush=True)
+        try:
+            if self.allocate() is not True:
+                raise RuntimeError('GPU probe was not confirmed')
+        except Exception:
+            print(json.dumps({'event':'quota_probe_unknown',**job}),flush=True)
+            raise RuntimeError('GPU probe was not confirmed') from None
+        print(json.dumps({'event':'quota_probe_allocated',**job}),flush=True)
+        return {**job,'allocated':True}
 
 
 def browser_context_evidence(request, actual_request, scheduler_token, profile):
@@ -251,7 +311,7 @@ def build_app():
     upload_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     output_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     ledger=JobLedger(os.environ.get('WAN_JOB_DB','/tmp/slop-wan/jobs.sqlite'))
-    gpu=None;registered_gpu=None;gpu_budget=None;model_loaded=False
+    gpu=None;registered_gpu=None;gpu_budget=None;model_loaded=False;quota_probe=None
     preparation_only=os.environ.get('WAN_PREPARATION_ONLY')=='yes'
     browser_preflight=(
         os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
@@ -283,6 +343,18 @@ def build_app():
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
         if not preparation_only:gpu=allocate
+        if preparation_only and os.environ.get('SYSTEM')=='spaces' and os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE:
+            probe_budget=runtime_gpu_budget(QUOTA_PROBE_LIMIT_SECONDS)
+
+            @spaces.GPU(duration=probe_budget[0],size=GPU_SIZE)
+            def measure_allocation():
+                import torch
+                torch.ones(1,device='cuda').add_(1)
+                torch.cuda.synchronize()
+                time.sleep(1)
+                return True
+
+            quota_probe=QuotaProbe(secret,probe_budget,measure_allocation)
     def verified_gpu_budget():
         try:
             if gpu_budget is not None and runtime_gpu_budget()==gpu_budget:
@@ -423,6 +495,21 @@ def build_app():
                 return JSONResponse(observations.record(grant, payload, subject), headers={'cache-control':'no-store'})
             except Exception:
                 return JSONResponse({'error':'observation_rejected', 'stage':stage, 'gpuCalls':0}, status_code=403, headers={'cache-control':'no-store'})
+
+    if quota_probe is not None:
+        @app.get('/identity/quota-probe')
+        def quota_challenge():
+            return JSONResponse({'challenge':quota_probe.challenge,'quotaSeconds':quota_probe.budget[1]},
+                headers={'cache-control':'no-store'})
+
+        @app.post('/identity/quota-probe')
+        def measure_quota(request: HttpRequest):
+            try:
+                return JSONResponse(quota_probe.run(request),headers={'cache-control':'no-store'})
+            except ValueError:
+                return JSONResponse({'error':'quota_probe_rejected'},status_code=403,headers={'cache-control':'no-store'})
+            except Exception:
+                return JSONResponse({'error':'quota_probe_unknown'},status_code=503,headers={'cache-control':'no-store'})
 
     @app.get('/healthz')
     def health():

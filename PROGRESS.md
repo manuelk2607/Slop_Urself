@@ -1,5 +1,31 @@
 # Slop Urself – Worlds-Integration
 
+## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
+
+- Commit `5ef1bf0` begrenzt die effektive Wan-Zeit auch nach der Skalierung
+  durch das ZeroGPU-SDK. Der kostenlose Test-Space läuft auf Revision
+  `f8e12625252364c3b048210fd6693a344b43d3a4`. Der Live-Endpunkt bestätigte
+  das gepinnte, geladene Modell, `large`, 80 Sekunden am SDK und 120
+  normalisierte Kontingentsekunden. Der leere Uploadversuch ergab HTTP 503.
+  Der produktive Worker `e26e8536-465b-48da-b319-1df0502b1b26` meldete
+  weiterhin die Generierungssperre.
+- Der Betreiber hat kostenlose GPU-Prüfungen freigegeben. Der neue
+  Messpfad führt je Testkonto höchstens einen CUDA-Test in der
+  Vorbereitungsumgebung aus, ohne Bild, Prompt oder Video. Die signierte
+  Freigabe bindet Prozess, persönliche Zugangsdaten, Slot und Frist. Die
+  zwei unabhängigen HF-Zeit- und Laufzähler werden vor und nach jedem
+  Aufruf geprüft. Ein unklarer Auftragsstatus beendet die Messung. Die
+  Ergebnisse können die Videofreigabe nicht umschalten.
+- Der erste GitHub-Lauf für `5ef1bf0` bestand Chromium und Safety CPU;
+  WebKit endete beim Neun-Stimmen-Abgleich im Zehnspieler-Test. Der gezielte
+  lokale WebKit-Test bestand auf Node und workerd. Der fehlgeschlagene
+  GitHub-Job wurde erneut gestartet.
+  [GitHub-Testlauf 49004109722](https://github.com/manuelk2607/Slop_Urself/actions/runs/49004109722)
+- Nächster Schritt ist der veröffentlichte Messpfad mit zwei frischen
+  Gerätemodus-Freigaben. Der Test-Space blieb während der lokalen Tests
+  im Vorbereitungsmodus. Die tatsächliche GPU-Zuordnung und die Moderation
+  realer Spielermedien sind weiter offen.
+
 ## Temporäre Medien am Wan-Producer, 12. Dezember 2026 (M02/M03/M31)
 
 - Ein inaktiver oder abgelaufener Producer weist Uploads vor dem Einlesen des

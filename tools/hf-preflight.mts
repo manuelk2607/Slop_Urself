@@ -1,9 +1,11 @@
 import { createServer } from 'node:http';
-import { createHmac, randomBytes } from 'node:crypto';
-import { readFile, writeFile } from 'node:fs/promises';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { appendFile, readFile, writeFile } from 'node:fs/promises';
+import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'dotenv';
-import { HfPreflight, readOnlyHfFetch, type TestSlot } from '../src/auth/hf-preflight';
-import { boundedJson } from '../src/server/body';
+import { fetchGpuQuota } from '../src/ai/quota.js';
+import { HfPreflight, quotaProbeDebit, readOnlyHfFetch, type TestSlot } from '../src/auth/hf-preflight.js';
+import { boundedJson } from '../src/server/body.js';
 
 // No token/password input or secret file output. Only the public OAuth client ID
 // is selected from existing configuration. All consent grants live in RAM.
@@ -11,17 +13,83 @@ const local = await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local'
 const client = process.env.HF_OAUTH_CLIENT_ID || local.HF_OAUTH_CLIENT_ID;
 if (!client) throw new Error('Public HF_OAUTH_CLIENT_ID is required; no access token should be supplied.');
 const compareEnabled = process.argv.includes('--compare-wan-proxy');
-const observationKey = compareEnabled ? local.WAN_PRODUCER_SECRET : undefined;
-if (compareEnabled && (!observationKey || observationKey.length < 32)) throw new Error('Producer signing configuration required.');
+const measureEnabled = process.argv.includes('--measure-zero-gpu');
+const observationKey = compareEnabled || measureEnabled ? local.WAN_PRODUCER_SECRET : undefined;
+if ((compareEnabled || measureEnabled) && (!observationKey || observationKey.length < 32)) throw new Error('Producer signing configuration required.');
 const origin = 'http://127.0.0.1:3398';
 const nonce = randomBytes(20).toString('base64');
 const network = globalThis.fetch;
 globalThis.fetch = readOnlyHfFetch(globalThis.fetch);
 const check = new HfPreflight({ HF_OAUTH_CLIENT_ID: client, AUTH_COOKIE_SECRET: randomBytes(48).toString('base64') }, origin);
 const report = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
+const expectedSpaceRevision = process.argv.find(arg => arg.startsWith('--space-revision='))?.slice(17);
+if (measureEnabled && (!report || compareEnabled || !expectedSpaceRevision || !/^[a-f0-9]{40}$/.test(expectedSpaceRevision)))
+    throw new Error('Specify a reviewed Space revision and new private report path for the GPU probe.');
 const observations = ['sameNetwork', 'personalContextObserved', 'anonymousContextObserved', 'distinctAccounts',
     'personalContextStable', 'accountsUseDifferentContexts', 'differsFromAnonymous'] as const;
 class ObservationError extends Error {}
+const quotaProbeUrl = 'https://manuel2607-slopurself-wan22-validated.hf.space/identity/quota-probe';
+let measurementStarted = false;
+async function measureQuota(tokens: [string, string]) {
+    if (measurementStarted) throw new ObservationError('Die Messung wurde bereits begonnen. Keine Aufträge neu starten.');
+    const config = await network('https://slopurself.maki26.workers.dev/api/config', { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const game = await boundedJson(config, 16384) as { generationBlocked?: boolean; mockAi?: boolean; hfRequired?: boolean };
+    if (!config.ok || game?.generationBlocked !== true || game.mockAi !== false || game.hfRequired !== true)
+        throw new ObservationError('Die produktive Generierungssperre konnte nicht bestätigt werden.');
+    const runtimeResponse = await network('https://huggingface.co/api/spaces/Manuel2607/SlopUrself-Wan22-Validated/runtime',
+        { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const runtime = await boundedJson(runtimeResponse, 16384) as { sha?: string; stage?: string; hardware?: { current?: string; requested?: string } };
+    if (!runtimeResponse.ok || !runtime || runtime.sha !== expectedSpaceRevision || runtime.stage !== 'RUNNING'
+        || runtime.hardware?.current !== 'zero-a10g' || runtime.hardware?.requested !== 'zero-a10g')
+        throw new ObservationError('Der kostenlose Test-Space ist nicht betriebsbereit.');
+    const healthResponse = await network(new URL('/healthz', quotaProbeUrl), { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const health = await boundedJson(healthResponse, 4096) as { preparationOnly?: boolean; modelLoaded?: boolean; generationAvailable?: boolean };
+    if (!healthResponse.ok || health?.preparationOnly !== true || health.modelLoaded !== true || health.generationAvailable !== false)
+        throw new ObservationError('Der Space bestätigt den gesperrten Videopfad nicht.');
+    const response = await network(quotaProbeUrl, { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const probe = await boundedJson(response, 4096) as { challenge?: string; quotaSeconds?: number };
+    if (!response.ok || !probe?.challenge || !/^[a-f0-9]{32}$/.test(probe.challenge) || typeof probe.quotaSeconds !== 'number'
+        || !Number.isInteger(probe.quotaSeconds) || probe.quotaSeconds < 1 || probe.quotaSeconds > 5)
+        throw new ObservationError('Der Space bestätigt die begrenzte Kontingentmessung noch nicht.');
+    const { challenge, quotaSeconds } = probe;
+    const balances = () => Promise.all(tokens.map(token => fetchGpuQuota({ HF_TOKEN: token }, { freeValidation: true })));
+    let before = await balances();
+    if (before.some(balance => balance.current < quotaSeconds || !balance.runs?.remaining))
+        throw new ObservationError('Die bestätigten Gratisbudgets reichen für die Messung nicht aus.');
+    const line = (value: object) => JSON.stringify({ at: new Date().toISOString(), ...value }) + '\n';
+    await writeFile(report!, line({ event: 'baseline', revision: runtime.sha, quotaSeconds, before }), { flag: 'wx', mode: 0o600, flush: true });
+    measurementStarted = true;
+    const record = (value: object) => appendFile(report!, line(value), { flush: true });
+    for (const [index, slot] of (['A', 'B'] as const).entries()) {
+        const jobId = `${challenge}.${slot}`;
+        const token = `Bearer ${tokens[index]}`;
+        const message = `${challenge}.${Math.floor(Date.now() / 1000) + 60}.${slot}`;
+        const fingerprint = createHash('sha256').update(token).digest('hex');
+        const grant = createHmac('sha256', observationKey!).update(`zero-gpu-quota-probe-v1:${message}.${fingerprint}`).digest('hex');
+        await record({ event: 'submitIntent', slot, jobId, quotaSeconds });
+        const result = await network(quotaProbeUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(75_000),
+            headers: { 'X-HF-Authorization': token, 'X-Slop-HF-Authorization': token, 'X-Slop-Quota-Probe': `${message}.${grant}` } })
+            .catch(() => undefined);
+        const data = result ? await boundedJson(result, 4096).catch(() => null) as { jobId?: string; allocated?: boolean; quotaSeconds?: number } | null : null;
+        if (!result?.ok || data?.jobId !== jobId || data.allocated !== true || data.quotaSeconds !== quotaSeconds) {
+            await record({ event: 'allocationUnconfirmed', slot, jobId, httpStatus: result?.status ?? null,
+                after: await balances().catch(() => null) });
+            throw new ObservationError(`Konto ${slot}: GPU-Zuteilung nicht bestätigt${result ? ` (HTTP ${result.status})` : ''}. Keine Wiederholung.`);
+        }
+        await record({ event: 'allocated', slot, jobId });
+        let verified = false;
+        for (const wait of [0, 3000, 7000]) {
+            if (wait) await delay(wait);
+            const after = await balances();
+            verified = after.every((balance, account) => quotaProbeDebit(before[account], balance, quotaSeconds, account === index));
+            await record({ event: 'balances', slot, jobId, after, verified });
+            if (verified) { before = after; break; }
+        }
+        if (!verified) throw new ObservationError(`Konto ${slot}: Die persönliche Abbuchung ist nicht eindeutig. Messung beendet.`);
+    }
+    await record({ event: 'completed', billingVerified: true, allocatedJobs: 2, generationRelease: false });
+    return { billingVerified: true, allocatedJobs: 2, generationRelease: false };
+}
 async function observeProxy([a, b]: [string, string]) {
     const challenge = randomBytes(16).toString('hex');
     const expires = Math.floor(Date.now() / 1000) + 150;
@@ -49,11 +117,11 @@ async function observeProxy([a, b]: [string, string]) {
 }
 const page = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Slop Urself – sichere HF-Prüfung</title>
 <style nonce="${nonce}">body{font:18px system-ui;max-width:750px;margin:2rem auto;padding:1rem;background:#151821;color:#fff}button{font:inherit;padding:.7rem;margin:.5rem}section{border:1px solid #888;padding:1rem;margin:1rem 0}a{color:#9bd3ff}pre{white-space:pre-wrap;overflow-wrap:anywhere}code{font-size:1.4rem}#notice{min-height:2rem}</style>
-<h1>Hugging-Face-Konten sicher prüfen</h1><p>Verbinde zwei verschiedene Testkonten direkt bei Hugging Face. Nur öffentliches Profil und Kontingent-Leserechte. Keine Videoaufträge oder Zahlungen. Zugangsdaten bleiben ausschließlich im Arbeitsspeicher und verfallen hier spätestens nach einer Stunde.</p>
+<h1>Hugging-Face-Konten sicher prüfen</h1><p>Verbinde zwei verschiedene Testkonten direkt bei Hugging Face. Keine Videoaufträge oder Zahlungen. Zugangsdaten bleiben ausschließlich im Arbeitsspeicher und verfallen hier spätestens nach einer Stunde.</p>
 <p>Für Konto B bei Hugging Face zum zweiten Testkonto wechseln. Niemals Tokens oder Passwörter hier oder im Chat eingeben.</p>
 <section id="A"><h2>Konto A</h2><button data-start="A">Konto A verbinden</button><p class="status">Nicht verbunden</p><code></code><p><a hidden target="_blank" rel="noopener noreferrer">Bei Hugging Face anmelden und freigeben</a></p></section>
 <section id="B"><h2>Konto B</h2><button data-start="B">Konto B verbinden</button><p class="status">Nicht verbunden</p><code></code><p><a hidden target="_blank" rel="noopener noreferrer">Bei Hugging Face anmelden und freigeben</a></p></section>
-<button id="verify">Identität, Kontingente und lokale Kontoisolation prüfen</button>${compareEnabled ? '<button id="compare">ZeroGPU-Kontexte vergleichen</button>' : ''}<p id="notice" role="status"></p><pre id="result"></pre>
+<button id="verify">Identität, Kontingente und lokale Kontoisolation prüfen</button>${compareEnabled ? '<button id="compare">ZeroGPU-Kontexte vergleichen</button>' : ''}${measureEnabled ? '<button id="measure">Kontingent messen (höchstens 5 Gratis-Sekunden je Konto)</button>' : ''}<p id="notice" role="status"></p><pre id="result"></pre>
 <script nonce="${nonce}">
 let busy=false; const notice=document.querySelector('#notice');
 async function command(path){const r=await fetch(path,{method:'POST'});const v=await r.json();if(!r.ok)throw Error(v.error);return v;}
@@ -61,6 +129,7 @@ async function refresh(){if(busy)return;busy=true;try{const r=await fetch('/stat
 for(const b of document.querySelectorAll('[data-start]'))b.onclick=async()=>{try{await command('/start/'+b.dataset.start);await refresh();}catch(e){notice.textContent=e.message;}};
 document.querySelector('#verify').onclick=async()=>{try{notice.textContent='Prüfung läuft …';const v=await command('/verify');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Lesende Prüfung abgeschlossen. Keine reale Abrechnung nachgewiesen.';}catch(e){notice.textContent=e.message;}};
 const compare=document.querySelector('#compare');if(compare)compare.onclick=async()=>{try{notice.textContent='Kontextvergleich läuft …';const v=await command('/compare');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Vergleich abgeschlossen. Kein GPU-Auftrag gestartet.';}catch(e){notice.textContent=e.message;}};
+const measure=document.querySelector('#measure');if(measure)measure.onclick=async()=>{try{measure.disabled=true;notice.textContent='Kontingentmessung läuft …';const v=await command('/measure');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Messung abgeschlossen.';}catch(e){notice.textContent=e.message;}};
 setInterval(refresh,5000);refresh();</script></html>`;
 let serial: Promise<unknown> = Promise.resolve(), lastCheck = 0, lastComparison = 0;
 const server = createServer((request, response) => {
@@ -81,7 +150,7 @@ const server = createServer((request, response) => {
             if (mutating && path === '/verify') {
                 if (Date.now() - lastCheck < 60_000) { response.writeHead(429).end(JSON.stringify({ error: 'Bitte eine Minute bis zur nächsten Prüfung warten.' })); return; }
                 lastCheck = Date.now(); const evidence = await check.check();
-                if (report && !compareEnabled) await writeFile(report, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+                if (report && !compareEnabled && !measureEnabled) await writeFile(report, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
                 response.end(JSON.stringify(evidence)); console.info('HF read-only check completed; no inference or billing proof.'); return;
             }
             if (mutating && path === '/compare' && compareEnabled) {
@@ -90,9 +159,15 @@ const server = createServer((request, response) => {
                 if (report) await writeFile(report, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
                 response.end(JSON.stringify(evidence)); console.info('HF proxy observation completed; no inference or billing proof.'); return;
             }
+            if (mutating && path === '/measure' && measureEnabled) {
+                const evidence = await check.compareProxy(measureQuota);
+                response.end(JSON.stringify(evidence)); return;
+            }
             response.writeHead(404).end('{}');
         } catch (error) {
-            response.writeHead(409).end(JSON.stringify({ error: error instanceof ObservationError ? error.message : 'Bitte beide unterschiedlichen Konten verbinden und die HF-Freigabe und Kontingentrechte prüfen. Es wurde kein Videoauftrag gestartet.' }));
+            response.writeHead(409).end(JSON.stringify({ error: error instanceof ObservationError ? error.message
+                : measureEnabled && measurementStarted ? 'Der Messstatus ist unklar. Keine GPU-Aufträge wiederholen.'
+                : 'Bitte beide unterschiedlichen Konten verbinden und die HF-Freigabe und Kontingentrechte prüfen. Es wurde kein Videoauftrag gestartet.' }));
         }
     }).catch(() => { response.destroy(); });
 });

@@ -16,6 +16,80 @@ AVAILABLE=importlib.util.find_spec('gradio') is not None
 
 @unittest.skipUnless(AVAILABLE,'Install the pinned adapter CPU test dependencies; no models are required')
 class AdapterTests(unittest.TestCase):
+    def test_quota_probe_is_bounded_and_one_shot_while_video_remains_blocked(self):
+        import app
+        import base64
+        import gradio
+        import hmac
+        import json
+        from fastapi.testclient import TestClient
+
+        calls=[]
+        class FakeZeroGPUMiddleware:
+            def __init__(self, app): self.app=app
+            async def __call__(self, scope, receive, send): await self.app(scope,receive,send)
+        def register(**options):
+            def registered(fn):
+                def allocate():
+                    calls.append((fn.__name__,options))
+                    return True
+                return allocate
+            return registered
+        mount=gradio.mount_gradio_app
+        def mount_with_sdk(app,*args,**kwargs):
+            app.add_middleware(FakeZeroGPUMiddleware)
+            return mount(app,*args,**kwargs)
+
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ,{
+                'SPACE_ID':app.PUBLIC_VALIDATION_SPACE,'SYSTEM':'spaces','WAN_VALIDATION_ONLY':'yes',
+                'WAN_VALIDATION_SUBJECTS':'account-a,account-b','WAN_PREPARATION_ONLY':'yes','WAN_PRODUCER_SECRET':SECRET,
+                'WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False',
+                'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads',
+            }), patch.dict(sys.modules,{'spaces':types.SimpleNamespace(GPU=register),
+                'spaces.zero':types.SimpleNamespace(ZeroGPUMiddleware=FakeZeroGPUMiddleware)}), \
+                patch.object(gradio,'mount_gradio_app',side_effect=mount_with_sdk), patch.object(app,'load_pipeline'), \
+                patch.object(app,'runtime_gpu_budget',side_effect=lambda limit=120:(80,120) if limit==120 else (3,4)), \
+                patch.object(app,'personal_hub_json') as hub, patch.object(app,'scheduler_proxy_token') as scheduler:
+            hub.side_effect=lambda token,path,limit: (
+                {'id':token.removeprefix('Bearer '),'type':'user','isPro':False} if path.endswith('whoami-v2')
+                else {'base':300,'current':300,'overquotaUsed':False,'runs':{'remaining':10}})
+            api,ready=app.build_app()
+            self.assertFalse(ready)
+            route='/identity/quota-probe'
+            with TestClient(api) as client:
+                probe=client.get(route).json()
+                self.assertEqual(probe['quotaSeconds'],4)
+                self.assertFalse(client.get('/healthz').json()['generationAvailable'])
+                self.assertEqual(client.post('/gradio_api/upload').status_code,503)
+                self.assertEqual(client.post(route).status_code,403)
+                def headers(subject,slot,actor='opaque-fixture',expires=None,challenge=None):
+                    bearer='Bearer '+subject
+                    fingerprint=hashlib.sha256(bearer.encode()).hexdigest()
+                    grant=f"{challenge or probe['challenge']}.{expires or int(time.time())+60}.{slot}"
+                    signature=hmac.new(SECRET.encode(),f'zero-gpu-quota-probe-v1:{grant}.{fingerprint}'.encode(),'sha256').hexdigest()
+                    payload=base64.urlsafe_b64encode(json.dumps({'user':actor}).encode()).decode().rstrip('=')
+                    return {'x-hf-authorization':bearer,'x-slop-hf-authorization':bearer,
+                        'x-slop-quota-probe':f'{grant}.{signature}','x-ip-token':f'e30.{payload}.Zml4dHVyZQ'}
+                a=headers('account-a','A')
+                scheduler.return_value=a['x-ip-token']
+                for bad in ({**a,'x-hf-authorization':'Bearer account-b'}, {**a,'x-slop-quota-probe':a['x-slop-quota-probe'][:-1]},
+                    headers('account-c','A'),headers('account-a','A',actor='anonymous'),
+                    headers('account-a','A',expires=int(time.time())-5),headers('account-a','A',challenge='7'*32)):
+                    self.assertEqual(client.post(route,headers=bad).status_code,403)
+                self.assertEqual(client.post(route,headers=a,content=b'a').status_code,403)
+                scheduler.return_value=None
+                self.assertEqual(client.post(route,headers=a).status_code,403)
+                scheduler.return_value=a['x-ip-token']
+                with patch.object(app,'require_free_gpu_quota',side_effect=ValueError):
+                    self.assertEqual(client.post(route,headers=a).status_code,403)
+                self.assertEqual(calls,[])
+                self.assertEqual(client.post(route,headers=a).json(),{'jobId':probe['challenge']+'.A','allocated':True,'quotaSeconds':4})
+                self.assertEqual(client.post(route,headers=a).status_code,403)
+                self.assertEqual(client.post(route,headers=headers('account-a','B')).status_code,403)
+                self.assertEqual(client.post(route,headers=headers('account-b','A')).status_code,403)
+                self.assertEqual(client.post(route,headers=headers('account-b','B')).status_code,200)
+                self.assertEqual(calls,[('measure_allocation',{'duration':3,'size':'large'})]*2)
+
     def test_read_only_observation_compares_two_accounts_and_anonymous_without_returning_claims(self):
         import app
         import base64

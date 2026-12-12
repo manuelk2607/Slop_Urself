@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { HfConnections, type HfConfig, type HfStorage } from './huggingface';
 import { PlayerQuotaBudget } from '../ai/player-quota';
-import { fetchGpuQuota } from '../ai/quota';
+import { fetchGpuQuota, type GpuQuota } from '../ai/quota';
 import type { Account } from './session';
 
 const paths = new Map([
@@ -23,6 +23,16 @@ export function readOnlyHfFetch(base: typeof fetch): typeof fetch {
 }
 
 export type TestSlot = 'A' | 'B';
+export function quotaProbeDebit(before: GpuQuota, after: GpuQuota, limit: number, active: boolean, now = Date.now()) {
+    if (before.base !== after.base || !before.runs || !after.runs) return false;
+    const seconds = before.current - after.current;
+    const runs = before.runs.remaining - after.runs.remaining;
+    const resets = [[before.resetsAt, after.resetsAt], [before.runs.resetsAt, after.runs.resetsAt]];
+    if (resets.some(([start, end]) => (start && Date.parse(start) <= now) || (end && Date.parse(end) <= now)
+        || (start !== end && (!active || start || !end)))) return false;
+    return active ? seconds > 0 && seconds <= limit && runs === 1 : seconds === 0 && runs === 0;
+}
+
 export class HfPreflight {
     private data = new Map<string, unknown>();
     private closed = false;

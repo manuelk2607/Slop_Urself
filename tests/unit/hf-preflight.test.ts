@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { HfPreflight, readOnlyHfFetch } from '../../src/auth/hf-preflight';
+import { HfPreflight, quotaProbeDebit, readOnlyHfFetch } from '../../src/auth/hf-preflight';
 
 test('HF preflight blocks inference, redirects, other hosts and unexpected methods before sending credentials', async () => {
     let calls = 0;
@@ -13,6 +13,20 @@ test('HF preflight blocks inference, redirects, other hosts and unexpected metho
     await assert.rejects(safe('https://huggingface.co/api/whoami-v2', { method: 'POST' }));
     assert.equal(calls, 0);
     await safe('https://huggingface.co/api/whoami-v2'); assert.equal(calls, 1);
+});
+
+test('quota probe distinguishes one observed debit from reset, foreign use and inconsistent counters', () => {
+    const now = Date.parse('2026-12-12T18:00:00Z'), resetsAt = '2026-12-13T00:00:00Z';
+    const before = { base: 300, current: 300, resetsAt: null, runs: { remaining: 5 } };
+    const charged = { ...before, current: 296, resetsAt, runs: { remaining: 4, resetsAt } };
+    assert.equal(quotaProbeDebit(before, charged, 5, true, now), true);
+    assert.equal(quotaProbeDebit(before, before, 5, false, now), true);
+    assert.equal(quotaProbeDebit(before, charged, 5, false, now), false);
+    assert.equal(quotaProbeDebit(before, before, 5, true, now), false);
+    assert.equal(quotaProbeDebit(before, { ...charged, current: 292 }, 5, true, now), false);
+    assert.equal(quotaProbeDebit(before, { ...charged, runs: { remaining: 5 } }, 5, true, now), false);
+    assert.equal(quotaProbeDebit({ ...before, resetsAt: '2026-12-12T18:01:00Z' }, charged, 5, true, now), false);
+    assert.equal(quotaProbeDebit(before, charged, 5, true, Date.parse(resetsAt)), false);
 });
 
 function fixture(shared = false, remaining = 300) {

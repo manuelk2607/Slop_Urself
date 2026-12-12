@@ -78,6 +78,15 @@ exact OAuth identity.
 It sends no media and neither forwards the header off the Space nor requests
 a GPU. Even a match does not measure account usage.
 
+The same preparation-only Space supports an operator-signed quota measurement
+with one bodyless CUDA task per approved account. The grant binds the current
+Space process, the personal authorization, the account slot and a short expiry.
+The task is capped at five free ZeroGPU seconds, and a claim cannot be retried
+in the same process, even on an unknown result. The operator reads both HF
+balances and run counters before and after each allocation. The task accepts
+no media or prompt and has no access to the Wan inference function. Its result
+does not enable video generation.
+
 The [documented Space-to-Space transport](https://huggingface.co/docs/hub/spaces-api-endpoints#calling-spaces-from-another-space)
 uses the `x-ip-token` header from the incoming Gradio request as a header on
 the server-side client for the fixed ZeroGPU destination. This producer runs
