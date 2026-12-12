@@ -33,11 +33,23 @@
   persönliche Gratisbudget vor der ersten GPU-Anforderung. Er liefert
   einen begrenzten Fehlercode und kann wegen separater Signatur keine
   Allocation auslösen. Der Videopfad prüft unverändert die persönliche
-  Zuordnung und bleibt blockiert.
+  Zuordnung und bleibt blockiert. Code `90c8eb5` ist auf beiden Branches.
+  Die neun Dateien der HF-Ausgabe
+  `dff8bc3d57dd2c330c431a324ba64d31de92ac70` wurden bytegenau bestätigt.
+  Sie läuft auf `zero-a10g` im Vorbereitungsmodus mit geladenem Modell.
+  Vier kostenlose Kontingentsekunden pro Messaufruf sind bestätigt. Ein
+  lesender Transporttest mit erfundenem Zugangswert erreichte nur dann
+  die Kontoprüfung, wenn der Standard-Header `Authorization` mitgesendet
+  wurde. Mit `X-HF-Authorization` allein erreichte der Header den Dienst
+  bei diesem Test nicht. Die neue Messung sendet beide Header und wartet
+  auf die zwei persönlichen Vorprüfungen. Kein GPU-Auftrag bei diesem
+  Transporttest.
+  [GitHub-Testlauf 49034760519](https://github.com/manuelk2607/Slop_Urself/actions/runs/49034760519)
 - Der erste GitHub-Lauf für `5ef1bf0` bestand Chromium und Safety CPU;
   WebKit endete beim Neun-Stimmen-Abgleich im Zehnspieler-Test. Der gezielte
   lokale WebKit-Test bestand auf Node und workerd. Der fehlgeschlagene
-  GitHub-Job wurde erneut gestartet.
+  GitHub-Job wurde erneut gestartet und bei einer neueren Veröffentlichung
+  abgebrochen.
   [GitHub-Testlauf 49004109722](https://github.com/manuelk2607/Slop_Urself/actions/runs/49004109722)
 - Der begrenzte Moderationsdienst entfernt manuell freigegebene Prüfclips
   beim ersten Abruf des Prüfergebnisses. Ausstehende Clips bleiben bei einem
