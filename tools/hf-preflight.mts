@@ -30,6 +30,22 @@ const observations = ['sameNetwork', 'personalContextObserved', 'anonymousContex
 class ObservationError extends Error {}
 const quotaProbeUrl = 'https://manuel2607-slopurself-wan22-validated.hf.space/identity/quota-probe';
 let measurementStarted = false;
+const probeStages = new Set(['hf_authorization_header', 'request_body', 'free_account', 'proxy_token', 'proxy_actor',
+    'scheduler_context', 'free_quota', 'grant_consumed_expired_or_budget_changed', 'quota_probe_rejected']);
+async function requestQuotaProbe(method: 'GET' | 'POST', challenge: string, slot: TestSlot, credential: string) {
+    const token = `Bearer ${credential}`;
+    const message = `${challenge}.${Math.floor(Date.now() / 1000) + 60}.${slot}`;
+    const fingerprint = createHash('sha256').update(token).digest('hex');
+    const grant = createHmac('sha256', observationKey!).update(`zero-gpu-quota-probe-v2:${method}:${message}.${fingerprint}`).digest('hex');
+    const response = await network(quotaProbeUrl, { method, redirect: 'error', signal: AbortSignal.timeout(method === 'GET' ? 25_000 : 75_000),
+        headers: { Authorization: token, 'X-HF-Authorization': token, 'X-Slop-HF-Authorization': token, 'X-Slop-Quota-Probe': `${message}.${grant}` } })
+        .catch(() => undefined);
+    const data = response ? await boundedJson(response, 4096).catch(() => null) as {
+        ready?: boolean; gpuCalls?: number; jobId?: string; allocated?: boolean; quotaSeconds?: number; error?: string;
+    } | null : null;
+    return { status: response?.status ?? null, ok: response?.ok === true, data,
+        stage: data?.error && probeStages.has(data.error) ? data.error : null };
+}
 async function measureQuota(tokens: [string, string]) {
     if (measurementStarted) throw new ObservationError('Die Messung wurde bereits begonnen. Keine Aufträge neu starten.');
     const config = await network('https://slopurself.maki26.workers.dev/api/config', { redirect: 'error', signal: AbortSignal.timeout(10_000) });
@@ -52,6 +68,9 @@ async function measureQuota(tokens: [string, string]) {
         || !Number.isInteger(probe.quotaSeconds) || probe.quotaSeconds < 1 || probe.quotaSeconds > 5)
         throw new ObservationError('Der Space bestätigt die begrenzte Kontingentmessung noch nicht.');
     const { challenge, quotaSeconds } = probe;
+    const prechecks = await Promise.all((['A', 'B'] as const).map(async (slot, index) => ({ slot, ...await requestQuotaProbe('GET', challenge, slot, tokens[index]) })));
+    const rejected = prechecks.find(check => !check.ok || check.data?.ready !== true || check.data.gpuCalls !== 0);
+    if (rejected) throw new ObservationError(`Kontingent-Vorprüfung Konto ${rejected.slot}: ${rejected.stage || rejected.status || 'keine Antwort'}. Kein GPU-Auftrag gestartet.`);
     const balances = () => Promise.all(tokens.map(token => fetchGpuQuota({ HF_TOKEN: token }, { freeValidation: true })));
     let before = await balances();
     if (before.some(balance => balance.current < quotaSeconds || !balance.runs?.remaining))
@@ -62,19 +81,12 @@ async function measureQuota(tokens: [string, string]) {
     const record = (value: object) => appendFile(report!, line(value), { flush: true });
     for (const [index, slot] of (['A', 'B'] as const).entries()) {
         const jobId = `${challenge}.${slot}`;
-        const token = `Bearer ${tokens[index]}`;
-        const message = `${challenge}.${Math.floor(Date.now() / 1000) + 60}.${slot}`;
-        const fingerprint = createHash('sha256').update(token).digest('hex');
-        const grant = createHmac('sha256', observationKey!).update(`zero-gpu-quota-probe-v1:${message}.${fingerprint}`).digest('hex');
         await record({ event: 'submitIntent', slot, jobId, quotaSeconds });
-        const result = await network(quotaProbeUrl, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(75_000),
-            headers: { 'X-HF-Authorization': token, 'X-Slop-HF-Authorization': token, 'X-Slop-Quota-Probe': `${message}.${grant}` } })
-            .catch(() => undefined);
-        const data = result ? await boundedJson(result, 4096).catch(() => null) as { jobId?: string; allocated?: boolean; quotaSeconds?: number } | null : null;
-        if (!result?.ok || data?.jobId !== jobId || data.allocated !== true || data.quotaSeconds !== quotaSeconds) {
-            await record({ event: 'allocationUnconfirmed', slot, jobId, httpStatus: result?.status ?? null,
+        const { ok, status, data, stage } = await requestQuotaProbe('POST', challenge, slot, tokens[index]);
+        if (!ok || data?.jobId !== jobId || data.allocated !== true || data.quotaSeconds !== quotaSeconds) {
+            await record({ event: 'allocationUnconfirmed', slot, jobId, httpStatus: status, stage,
                 after: await balances().catch(() => null) });
-            throw new ObservationError(`Konto ${slot}: GPU-Zuteilung nicht bestätigt${result ? ` (HTTP ${result.status})` : ''}. Keine Wiederholung.`);
+            throw new ObservationError(`Konto ${slot}: GPU-Zuteilung nicht bestätigt${status ? ` (HTTP ${status}${stage ? `, ${stage}` : ''})` : ''}. Keine Wiederholung.`);
         }
         await record({ event: 'allocated', slot, jobId });
         let verified = false;

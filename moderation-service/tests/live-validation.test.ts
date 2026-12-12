@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
@@ -10,7 +10,7 @@ import { POLICY_VERSION } from '../src/policy.js';
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 test('finite moderator rejects unknown inputs and keeps complete output private until exact operator review, including restart', async t => {
     const directory = await mkdtemp(join(tmpdir(), 'slop-bounded-test-'));
-    const id = randomUUID(), accountA = randomUUID(), accountB = randomUUID(), jobId = randomUUID();
+    const id = randomUUID(), accountA = randomUUID(), accountB = randomUUID(), jobId = randomUUID(), oldJob = randomUUID();
     const secret = 'isolated-validation-protocol-fixture-secret-only-32', version = 'a'.repeat(64);
     const image = `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/ball.png')).toString('base64')}`;
     let inputs = 0, outputs = 0;
@@ -51,12 +51,23 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: 'f'.repeat(64), operatorApproved: true, reviewedAt: Date.now() }]));
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
+    const second = await request({ stage: 'input', accountId: accountB, jobId: oldJob,
+        image: `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/cube.png')).toString('base64')}`, prompt: 'Other exact fixture.' });
+    assert.equal(second.post.status, 202);
+    const oldReview = join(directory, oldJob + '.mp4'), otherFile = join(directory, randomUUID() + '.mp4');
+    const oldTime = new Date(Date.now() - 7 * 60_000);
+    for (const path of [oldReview, otherFile]) { await writeFile(path, video); await utimes(path, oldTime, oldTime); }
     await close(); server = await validationModerator(options); root = await start();
+    await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
+    assert.deepEqual(await readFile(otherFile), video);
+    assert.deepEqual(await readFile(join(directory, jobId + '.mp4')), video);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(video), operatorApproved: true, reviewedAt: Date.now() }]));
     const approved = await get('/jobs/' + outTicket.id, output.headers); assert.equal(approved.status, 200);
     const result = await approved.json() as Record<string, unknown>;
     assert.equal(result.decision, 'allow'); assert.equal(result.validationScope, id); assert.equal(result.framesChecked, 121);
     assert.equal(result.evaluationOnly, undefined); assert.equal(outputs, 1);
+    await assert.rejects(readFile(join(directory, jobId + '.mp4')), { code: 'ENOENT' });
+    assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 200);
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });

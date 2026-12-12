@@ -16,15 +16,39 @@
   zwei unabhängigen HF-Zeit- und Laufzähler werden vor und nach jedem
   Aufruf geprüft. Ein unklarer Auftragsstatus beendet die Messung. Die
   Ergebnisse können die Videofreigabe nicht umschalten.
+- `5dcc654` wurde auf beide Projektbranches gepusht. Die bytegenau geprüfte
+  HF-Revision `11a70973c9219f0ada30fcd1faa26118858def13` läuft auf
+  `zero-a10g` im Vorbereitungsmodus. Die CUDA-Probe reserviert dort vier
+  normalisierte Sekunden je Konto. Eine unsignierte Anfrage erhält HTTP 403.
+  299 App-Tests (ein optionaler Skip), 40 Producer-Tests, Build und
+  Typprüfung bestanden. [GitHub-Testlauf 49034050059](https://github.com/manuelk2607/Slop_Urself/actions/runs/49034050059)
+- Live-Versuch mit zwei bestätigten persönlichen HF-Konten: Beide meldeten
+  zuvor je 300 Sekunden und acht Läufe. Der Aufruf für A ergab HTTP 403.
+  Beide Werte blieben gleich. Die aktuellen, auf die Auftragskennung
+  gefilterten Space-Logs enthielten keinen Aufruf des GPU-Allocators.
+  Kein Auftrag wurde wiederholt, Konto B wurde nicht eingereicht.
+  Daraus folgt kein Abrechnungsnachweis.
+- Ein signierter Leseaufruf prüft nun bei beiden Konten die Freigabe, die
+  weitergereichten HF-Header, die native Scheduler-Anfrage und das
+  persönliche Gratisbudget vor der ersten GPU-Anforderung. Er liefert
+  einen begrenzten Fehlercode und kann wegen separater Signatur keine
+  Allocation auslösen. Der Videopfad prüft unverändert die persönliche
+  Zuordnung und bleibt blockiert.
 - Der erste GitHub-Lauf für `5ef1bf0` bestand Chromium und Safety CPU;
   WebKit endete beim Neun-Stimmen-Abgleich im Zehnspieler-Test. Der gezielte
   lokale WebKit-Test bestand auf Node und workerd. Der fehlgeschlagene
   GitHub-Job wurde erneut gestartet.
   [GitHub-Testlauf 49004109722](https://github.com/manuelk2607/Slop_Urself/actions/runs/49004109722)
-- Nächster Schritt ist der veröffentlichte Messpfad mit zwei frischen
-  Gerätemodus-Freigaben. Der Test-Space blieb während der lokalen Tests
-  im Vorbereitungsmodus. Die tatsächliche GPU-Zuordnung und die Moderation
-  realer Spielermedien sind weiter offen.
+- Der begrenzte Moderationsdienst entfernt manuell freigegebene Prüfclips
+  beim ersten Abruf des Prüfergebnisses. Ausstehende Clips bleiben bei einem
+  frühen Neustart für die manuelle Sichtung verfügbar. Der Dienst räumt alte
+  gebundene Dateien beim Start und minütlich auf, auch nach Kampagnenablauf.
+  Die Prüfung bestätigte, dass fremde Dateien erhalten bleiben und die
+  Freigabe nach der Löschung erneut abrufbar ist. 45 Moderationstests und
+  Moderations-Build bestanden.
+- Nächster Schritt ist die signierte Vorprüfung auf der neuen HF-Revision.
+  Die tatsächliche GPU-Zuordnung und die Moderation realer Spielermedien
+  sind weiter offen.
 
 ## Temporäre Medien am Wan-Producer, 12. Dezember 2026 (M02/M03/M31)
 

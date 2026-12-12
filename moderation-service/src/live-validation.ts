@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { readFile, writeFile, mkdir, chmod } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, chmod, lstat, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp from 'sharp';
 import { ModerationJobs, type JobInput, type StoredJob } from './jobs.js';
@@ -13,6 +13,7 @@ interface Engine { input(image: string, prompt: string, signal?: AbortSignal): P
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
+const reviewRetentionMs = 6 * 60_000;
 
 /** Separate, finite operator-reviewed campaign. It cannot qualify the normal
  * moderation server, and never serves general /evaluate or unauthenticated files.
@@ -28,7 +29,21 @@ export async function validationModerator(options: Options) {
     await chmod(join(options.directory, 'bindings.sqlite'), 0o600);
     bindings.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS inputs (account TEXT PRIMARY KEY, job TEXT UNIQUE NOT NULL, allowed INTEGER NOT NULL DEFAULT 0);');
     let busy = false, stopped = false;
+    let nextCleanup = 0;
     const active = () => !stopped && options.expiresAt > Date.now();
+    const reviewPath = (job: string) => join(options.directory, `${job}.mp4`);
+    const pruneReviewFiles = async (now: number) => {
+        for (const { job } of bindings.prepare('SELECT job FROM inputs').all()) {
+            if (!uuid(job)) continue;
+            const path = reviewPath(job);
+            try {
+                const file = await lstat(path);
+                if (now >= options.expiresAt || file.mtimeMs <= now - reviewRetentionMs) await rm(path, { force: true });
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+            }
+        }
+    };
     const authorized = async (data: Payload, bind = false) => {
         if (!active() || data.validationScope !== options.id || !uuid(data.jobId)) throw Error('Invalid validation scope');
         const input = options.cases.find(c => c.accountId === data.accountId); if (!input) throw Error('Unknown account');
@@ -51,13 +66,22 @@ export async function validationModerator(options: Options) {
         try { approvals = JSON.parse(await readFile(join(options.directory, 'output-approvals.json'), 'utf8')); } catch { return; }
         if (!Array.isArray(approvals) || !approvals.some(a => a.jobId === result.generationId && a.sha256 === result.videoSha256 && a.operatorApproved === true
             && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now())) return;
+        if (!uuid(result.generationId)) return;
+        await rm(reviewPath(result.generationId), { force: true });
         const { manualReviewPending: _, ...ready } = result;
         return { ...ready, decision: 'allow' };
     };
     const pump = async () => {
-        if (busy || !active()) return; busy = true;
+        if (busy || stopped) return; busy = true;
         let ticket: ReturnType<ModerationJobs['claim']>;
         try {
+            const now = Date.now();
+            if (now >= nextCleanup) {
+                nextCleanup = now + 60_000;
+                await pruneReviewFiles(now).catch(() => { console.warn('validation_review_cleanup_failed'); });
+                jobs.prune();
+            }
+            if (!active()) return;
             ticket = jobs.claim(); if (!ticket) return;
             const data = ticket.input as Payload;
             await authorized(data);
@@ -71,7 +95,7 @@ export async function validationModerator(options: Options) {
                     if (result.codec !== 'h264' || result.pixelFormat !== 'yuv420p' || result.frameCount !== 121 || result.framesChecked !== 121
                         || typeof result.durationSeconds !== 'number' || result.durationSeconds < 5 || result.durationSeconds > 9) throw Error('Incomplete output');
                     const bytes = Buffer.from(data.video!, 'base64');
-                    await writeFile(join(options.directory, `${data.jobId}.mp4`), bytes, { mode: 0o600 });
+                    await writeFile(reviewPath(data.jobId), bytes, { mode: 0o600 });
                     review = { decision: 'review', manualReviewPending: true, generationId: data.jobId, videoSha256: hash(bytes), reviewAvailableAt: Date.now() };
                 }
             }

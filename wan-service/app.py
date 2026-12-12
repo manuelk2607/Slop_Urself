@@ -196,34 +196,58 @@ class QuotaProbe:
         self.used_subjects = set()
         self.used_slots = set()
 
-    def run(self, request):
+    def authorize(self, request):
         authorization = personal_authorization(request)
-        if request.headers.get('x-hf-authorization') != authorization or request.headers.get('cookie'):
-            raise ValueError('The same personal HF authorization is required on both headers')
-        if request.headers.get('content-length', '0') != '0' or request.headers.get('transfer-encoding'):
-            raise ValueError('A quota probe must not carry a request body')
         proof = request.headers.get('x-slop-quota-probe', '')
         match = re.fullmatch(r'([a-f0-9]{32})\.([0-9]{10})\.([AB])\.([a-f0-9]{64})', proof)
         if not match:
             raise ValueError('Signed test grant required')
         challenge, expires, slot, signature = match.groups()
         fingerprint = hashlib.sha256(authorization.encode()).hexdigest()
-        payload = f'zero-gpu-quota-probe-v1:{challenge}.{expires}.{slot}.{fingerprint}'
+        payload = f'zero-gpu-quota-probe-v2:{request.method}:{challenge}.{expires}.{slot}.{fingerprint}'
         expected = hmac.new(self.secret, payload.encode(), 'sha256').hexdigest()
         if challenge != self.challenge or not time.time() < int(expires) <= time.time()+120 or not hmac.compare_digest(expected,signature):
             raise ValueError('Test grant rejected')
+        return authorization,challenge,int(expires),slot
 
-        subject = hf_subject(authorization,require_free_account=True)
+    def inspect(self, request, grant):
+        authorization=grant[0]
+        edge = [request.headers.get(key) for key in ('authorization','x-hf-authorization')]
+        forwarded = [credential for credential in edge if credential is not None]
+        if not forwarded or set(forwarded) != {authorization} or request.headers.get('cookie'):
+            raise ProxyBindingError('hf_authorization_header')
+        if request.headers.get('content-length', '0') != '0' or request.headers.get('transfer-encoding'):
+            raise ProxyBindingError('request_body')
+        try:
+            subject = hf_subject(authorization,require_free_account=True)
+        except Exception:
+            raise ProxyBindingError('free_account') from None
         proxy_token = request.headers.get('x-ip-token')
-        proxy_payload = validate_proxy_token(proxy_token)
-        if (proxy_user_format(proxy_payload) in {'anonymous-label','role-label','credential-like','other','empty'}
-                or scheduler_proxy_token() != proxy_token):
-            raise ValueError('Personal native ZeroGPU request context unavailable')
-        require_free_gpu_quota(authorization, self.budget[1])
+        try:
+            proxy_payload = validate_proxy_token(proxy_token)
+        except ValueError:
+            raise ProxyBindingError('proxy_token') from None
+        if proxy_user_format(proxy_payload) in {'anonymous-label','role-label','credential-like','other','empty'}:
+            raise ProxyBindingError('proxy_actor')
+        try:
+            scheduler_token = scheduler_proxy_token()
+        except Exception:
+            raise ProxyBindingError('scheduler_context') from None
+        if scheduler_token != proxy_token:
+            raise ProxyBindingError('scheduler_context')
+        try:
+            require_free_gpu_quota(authorization,self.budget[1])
+        except Exception:
+            raise ProxyBindingError('free_quota') from None
+        return subject
+
+    def run(self, request, grant):
+        subject=self.inspect(request,grant)
+        _,challenge,expires,slot=grant
         with self.lock:
-            if (subject in self.used_subjects or slot in self.used_slots or time.time() >= int(expires)
+            if (subject in self.used_subjects or slot in self.used_slots or time.time() >= expires
                     or runtime_gpu_budget(QUOTA_PROBE_LIMIT_SECONDS) != self.budget):
-                raise ValueError('Test grant consumed, expired or no longer within budget')
+                raise ProxyBindingError('grant_consumed_expired_or_budget_changed')
             self.used_subjects.add(subject)
             self.used_slots.add(slot)
         # This is an empirical billing probe for the two consenting accounts.
@@ -498,14 +522,24 @@ def build_app():
 
     if quota_probe is not None:
         @app.get('/identity/quota-probe')
-        def quota_challenge():
+        def quota_challenge(request: HttpRequest):
+            if request.headers.get('x-slop-quota-probe'):
+                try:
+                    quota_probe.inspect(request,quota_probe.authorize(request))
+                    return JSONResponse({'ready':True,'gpuCalls':0},headers={'cache-control':'no-store'})
+                except ProxyBindingError as error:
+                    return JSONResponse({'error':str(error),'gpuCalls':0},status_code=403,headers={'cache-control':'no-store'})
+                except ValueError:
+                    return JSONResponse({'error':'quota_probe_rejected','gpuCalls':0},status_code=403,headers={'cache-control':'no-store'})
             return JSONResponse({'challenge':quota_probe.challenge,'quotaSeconds':quota_probe.budget[1]},
                 headers={'cache-control':'no-store'})
 
         @app.post('/identity/quota-probe')
         def measure_quota(request: HttpRequest):
             try:
-                return JSONResponse(quota_probe.run(request),headers={'cache-control':'no-store'})
+                return JSONResponse(quota_probe.run(request,quota_probe.authorize(request)),headers={'cache-control':'no-store'})
+            except ProxyBindingError as error:
+                return JSONResponse({'error':str(error),'gpuCalls':0},status_code=403,headers={'cache-control':'no-store'})
             except ValueError:
                 return JSONResponse({'error':'quota_probe_rejected'},status_code=403,headers={'cache-control':'no-store'})
             except Exception:

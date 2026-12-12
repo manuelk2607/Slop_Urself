@@ -62,16 +62,24 @@ class AdapterTests(unittest.TestCase):
                 self.assertFalse(client.get('/healthz').json()['generationAvailable'])
                 self.assertEqual(client.post('/gradio_api/upload').status_code,503)
                 self.assertEqual(client.post(route).status_code,403)
-                def headers(subject,slot,actor='opaque-fixture',expires=None,challenge=None):
+                def headers(subject,slot,actor='opaque-fixture',expires=None,challenge=None,method='POST'):
                     bearer='Bearer '+subject
                     fingerprint=hashlib.sha256(bearer.encode()).hexdigest()
                     grant=f"{challenge or probe['challenge']}.{expires or int(time.time())+60}.{slot}"
-                    signature=hmac.new(SECRET.encode(),f'zero-gpu-quota-probe-v1:{grant}.{fingerprint}'.encode(),'sha256').hexdigest()
+                    signature=hmac.new(SECRET.encode(),f'zero-gpu-quota-probe-v2:{method}:{grant}.{fingerprint}'.encode(),'sha256').hexdigest()
                     payload=base64.urlsafe_b64encode(json.dumps({'user':actor}).encode()).decode().rstrip('=')
                     return {'x-hf-authorization':bearer,'x-slop-hf-authorization':bearer,
                         'x-slop-quota-probe':f'{grant}.{signature}','x-ip-token':f'e30.{payload}.Zml4dHVyZQ'}
                 a=headers('account-a','A')
                 scheduler.return_value=a['x-ip-token']
+                preflight=headers('account-a','A',method='GET')
+                self.assertEqual(client.get(route,headers=preflight).json(),{'ready':True,'gpuCalls':0})
+                self.assertEqual(client.get(route,headers={**preflight,'x-hf-authorization':'Bearer account-b'}).json()['error'],'hf_authorization_header')
+                self.assertEqual(client.get(route,headers=a).status_code,403)
+                self.assertEqual(client.post(route,headers=preflight).status_code,403)
+                fallback=preflight.copy()
+                fallback['authorization']=fallback.pop('x-hf-authorization')
+                self.assertEqual(client.get(route,headers=fallback).status_code,200)
                 for bad in ({**a,'x-hf-authorization':'Bearer account-b'}, {**a,'x-slop-quota-probe':a['x-slop-quota-probe'][:-1]},
                     headers('account-c','A'),headers('account-a','A',actor='anonymous'),
                     headers('account-a','A',expires=int(time.time())-5),headers('account-a','A',challenge='7'*32)):

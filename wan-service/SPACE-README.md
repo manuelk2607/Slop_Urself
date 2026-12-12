@@ -80,7 +80,9 @@ a GPU. Even a match does not measure account usage.
 
 The same preparation-only Space supports an operator-signed quota measurement
 with one bodyless CUDA task per approved account. The grant binds the current
-Space process, the personal authorization, the account slot and a short expiry.
+Space process, the HTTP method, the personal authorization, the account slot
+and a short expiry. A signed GET checks both accounts before any allocation
+and returns a bounded reason when a prerequisite fails.
 The task is capped at five free ZeroGPU seconds, and a claim cannot be retried
 in the same process, even on an unknown result. The operator reads both HF
 balances and run counters before and after each allocation. The task accepts
