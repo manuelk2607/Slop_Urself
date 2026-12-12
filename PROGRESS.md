@@ -41,9 +41,8 @@
   lesender Transporttest mit erfundenem Zugangswert erreichte nur dann
   die Kontoprüfung, wenn der Standard-Header `Authorization` mitgesendet
   wurde. Mit `X-HF-Authorization` allein erreichte der Header den Dienst
-  bei diesem Test nicht. Die neue Messung sendet beide Header und wartet
-  auf die zwei persönlichen Vorprüfungen. Kein GPU-Auftrag bei diesem
-  Transporttest.
+  bei diesem Test nicht. Die Messung sendet beide Header und prüft beide
+  Konten vorab. Kein GPU-Auftrag bei diesem Transporttest.
   [GitHub-Testlauf 49034760519](https://github.com/manuelk2607/Slop_Urself/actions/runs/49034760519)
 - Der erste GitHub-Lauf für `5ef1bf0` bestand Chromium und Safety CPU;
   WebKit endete beim Neun-Stimmen-Abgleich im Zehnspieler-Test. Der gezielte
@@ -58,9 +57,27 @@
   Die Prüfung bestätigte, dass fremde Dateien erhalten bleiben und die
   Freigabe nach der Löschung erneut abrufbar ist. 45 Moderationstests und
   Moderations-Build bestanden.
-- Nächster Schritt ist die signierte Vorprüfung auf der neuen HF-Revision.
-  Die tatsächliche GPU-Zuordnung und die Moderation realer Spielermedien
-  sind weiter offen.
+- Um 22:35 UTC erhielten die getrennten HF-Konten auf derselben HF-Revision
+  je eine echte, kostenlose CUDA-Zuteilung. Die gefilterten Laufzeitlogs
+  bestätigten je eine Übergabe und Allocation (`12d013c6…A/B`). Messung A:
+  300 → 297,292585 Sekunden und 8 → 7 Läufe nur für A. Messung B:
+  300 → 298,920012 Sekunden und 8 → 7 Läufe nur für B. Das jeweils andere
+  Konto blieb bei beiden Zählern stabil. Die automatische Prüfung meldete
+  bei B zunächst Unsicherheit, weil die Reset-Zeitstempel unter einer
+  Sekunde schwankten. Der korrigierte, regressionstestete Abgleich
+  akzeptiert bis zu zwei Sekunden Schwankung innerhalb eines sonst
+  stabilen, noch laufenden Reset-Fensters. Die gespeicherten
+  Originalmessungen bestätigen beide persönlichen Abbuchungen ohne
+  weitere GPU-Aufträge.
+- Der normale Spielclient nutzt den im Messversuch bewährten Standard-
+  Header zusätzlich auf den drei persönlichen Routen der kontrollierten
+  Producer. 299 App-Tests (ein optionaler Skip), Build, Typprüfung,
+  gezielter workerd-Integrationstest und Cloudflare-Trockenlauf bestanden.
+  Weiter offen sind die Zuordnung entlang der echten Wan-Queue,
+  zwei moderierte Live-Videos, die Moderationsqualifikation für allgemeine
+  Spielermedien und eine echte Mehrspieler-KI-Partie. Nächster Schritt ist
+  die Zuordnung auf dem normalen Spielpfad mit diesen Headern. Die
+  öffentliche KI-Freigabe bleibt gesperrt.
 
 ## Temporäre Medien am Wan-Producer, 12. Dezember 2026 (M02/M03/M31)
 

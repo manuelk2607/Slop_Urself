@@ -25,6 +25,7 @@ export async function probePersonalProxy(token: string, transport: ReturnType<ty
     const headers = personalHfHeaders(url, token);
     if (!headers['X-Slop-HF-Authorization']) throw new Error('personal_authorization_unavailable');
     if (transport !== 'personal') {
+        delete headers.Authorization;
         const authorization = await personalSpaceAuthorization(token);
         if (transport === 'space-jwt') headers['X-HF-Authorization'] = authorization;
         else if (transport === 'space-cookie') headers.Cookie = `__sign=${authorization.slice('Bearer '.length)}`;

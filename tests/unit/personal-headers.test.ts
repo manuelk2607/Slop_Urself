@@ -6,7 +6,8 @@ test('only the Hub receives Authorization and only checked producer routes recei
     for (const host of ['manuel2607-slopurself-wan22-validated.hf.space', 'manuel2607-slopurself-wan22-gpu-test.hf.space']) {
         for (const path of ['/identity', '/gradio_api/upload', '/--replicas/fixture/gradio_api/queue/join']) {
             const headers = personalHfHeaders(`https://${host}${path}`, 'personal-fixture-a');
-            assert.deepEqual(headers, { 'X-HF-Authorization': 'Bearer personal-fixture-a', 'X-Slop-HF-Authorization': 'Bearer personal-fixture-a' });
+            assert.deepEqual(headers, { Authorization: 'Bearer personal-fixture-a', 'X-HF-Authorization': 'Bearer personal-fixture-a',
+                'X-Slop-HF-Authorization': 'Bearer personal-fixture-a' });
         }
         for (const path of ['/config', '/gradio_api/info', '/gradio_api/queue/data?session_hash=fixture', '/other/identity']) {
             assert.deepEqual(personalHfHeaders(`https://${host}${path}`, 'personal-fixture-a'), { 'X-HF-Authorization': 'Bearer personal-fixture-a' });

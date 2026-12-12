@@ -57,13 +57,15 @@ const runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false 
     if (url.pathname === '/config') return Response.json({ slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
     if (url.hostname === 'fixture.trycloudflare.com') return Response.json({ scopedReady: true, qualifiedForGeneralUse: false, validationScope: campaign.id, modelVersion: campaign.moderatorVersion });
     assert.equal(url.hostname, 'manuel2607-slopurself-wan22-validated.hf.space'); assert.equal(url.pathname, '/identity');
-    assert.equal(request.headers.get('authorization'), null);
     const authorization = request.headers.get('x-slop-hf-authorization');
     assert.ok(['Bearer fixture-personal-0', 'Bearer fixture-personal-1'].includes(authorization!));
     const index = authorization!.endsWith('-1') ? 1 : 0;
     assert.ok([authorization, `Bearer ${resourceTokens[index]}`].includes(request.headers.get('x-hf-authorization')!));
     if (request.headers.has('cookie')) assert.equal(request.headers.get('cookie'), `__sign=${resourceTokens[index]}`);
     if (url.searchParams.has('__sign')) assert.equal(url.searchParams.get('__sign'), resourceTokens[index]);
+    const alternative = request.headers.has('cookie') || url.searchParams.has('__sign')
+        || request.headers.get('x-hf-authorization') !== authorization;
+    assert.equal(request.headers.get('authorization'), alternative ? null : authorization);
     if (mode === 'redirect') return new Response(null, { status: 302, headers: { location: 'https://never-forward.test/collect' } });
     return Response.json({ personalIdentityVerified: true, proxySubjectMatches: mode !== 'unbound', proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
 } } } }] });

@@ -21,8 +21,10 @@ export function personalHfHeaders(url: string, token?: string): Record<string, s
     const headers: Record<string, string> = { 'X-HF-Authorization': bearer };
     const path = target.pathname.replace(/^\/--replicas\/[a-z0-9][a-z0-9-]{0,79}(?=\/)/, '');
     if (controlledHosts.has(target.hostname) && ['/identity', '/gradio_api/upload', '/gradio_api/queue/join'].includes(path)) {
-        // Only these checked endpoints need to resolve the account in our own
-        // producer. Its independent scheduler and permit checks still apply.
+        // The controlled Space uses the same standard authorization plus HF
+        // proxy header as the Gradio client. Keep both confined to the routes
+        // where our own producer also independently verifies the account.
+        headers.Authorization = bearer;
         headers['X-Slop-HF-Authorization'] = bearer;
     }
     return headers;

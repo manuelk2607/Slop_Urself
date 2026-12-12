@@ -27,6 +27,10 @@ test('quota probe distinguishes one observed debit from reset, foreign use and i
     assert.equal(quotaProbeDebit(before, { ...charged, runs: { remaining: 5 } }, 5, true, now), false);
     assert.equal(quotaProbeDebit({ ...before, resetsAt: '2026-12-12T18:01:00Z' }, charged, 5, true, now), false);
     assert.equal(quotaProbeDebit(before, charged, 5, true, Date.parse(resetsAt)), false);
+    const drift = { ...charged, resetsAt: '2026-12-13T00:00:00.900Z', runs: { ...charged.runs, resetsAt: '2026-12-13T00:00:01.100Z' } };
+    assert.equal(quotaProbeDebit(charged, drift, 5, false, now), true);
+    assert.equal(quotaProbeDebit(charged, { ...drift, resetsAt: '2026-12-13T00:00:02.001Z' }, 5, false, now), false);
+    assert.equal(quotaProbeDebit(charged, { ...drift, resetsAt: null }, 5, false, now), false);
 });
 
 function fixture(shared = false, remaining = 300) {

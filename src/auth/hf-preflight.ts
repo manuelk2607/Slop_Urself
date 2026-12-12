@@ -23,13 +23,23 @@ export function readOnlyHfFetch(base: typeof fetch): typeof fetch {
 }
 
 export type TestSlot = 'A' | 'B';
+// HF's quota responses can reconstruct the same reset timer with slightly
+// different milliseconds. An elapsed/reset window and the counters are still
+// checked independently.
+const QUOTA_RESET_TOLERANCE_MS = 2000;
 export function quotaProbeDebit(before: GpuQuota, after: GpuQuota, limit: number, active: boolean, now = Date.now()) {
     if (before.base !== after.base || !before.runs || !after.runs) return false;
     const seconds = before.current - after.current;
     const runs = before.runs.remaining - after.runs.remaining;
     const resets = [[before.resetsAt, after.resetsAt], [before.runs.resetsAt, after.runs.resetsAt]];
-    if (resets.some(([start, end]) => (start && Date.parse(start) <= now) || (end && Date.parse(end) <= now)
-        || (start !== end && (!active || start || !end)))) return false;
+    for (const [start, end] of resets) {
+        const startTime = start ? Date.parse(start) : undefined;
+        const endTime = end ? Date.parse(end) : undefined;
+        if ([startTime, endTime].some(time => time !== undefined && (!Number.isFinite(time) || time <= now))) return false;
+        if (startTime === undefined) {
+            if (endTime !== undefined && !active) return false;
+        } else if (endTime === undefined || Math.abs(startTime - endTime) > QUOTA_RESET_TOLERANCE_MS) return false;
+    }
     return active ? seconds > 0 && seconds <= limit && runs === 1 : seconds === 0 && runs === 0;
 }
 
