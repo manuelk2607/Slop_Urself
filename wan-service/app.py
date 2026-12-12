@@ -15,7 +15,7 @@ from urllib.request import Request
 from urllib.parse import urlencode
 from official import manifest, parameters, load_pipeline, infer
 from producer import write_video
-from jobs import JobLedger, validate_permit, media_capability, validate_media_capability, validation_window, validate_proxy_token, proxy_user_format, proxy_actor_relation
+from jobs import JobLedger, ProxyObservation, validate_permit, media_capability, validate_media_capability, validation_window, validate_proxy_token, proxy_user_format, proxy_actor_relation
 
 PUBLIC_VALIDATION_SPACE='Manuel2607/SlopUrself-Wan22-Validated'
 CONTROLLED_SPACES={'Manuel2607/SlopUrself-Wan22-GPU-Test',PUBLIC_VALIDATION_SPACE}
@@ -330,6 +330,28 @@ def build_app():
     # Retain initialized tensors on the controlled host even while the private
     # function is disconnected from every preparation-mode API/queue path.
     app.state._controlled_gpu_function=registered_gpu
+    if preparation_only and os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE:
+        observations = ProxyObservation(secret)
+
+        @app.get('/identity/observation')
+        def observe_proxy(request: HttpRequest):
+            stage = 'permit'
+            try:
+                grant = observations.authorize(request.headers.get('x-slop-proxy-probe'))
+                anonymous = grant[2] in (0, 5)
+                stage = 'account'
+                if anonymous and any(request.headers.get(key) for key in ('authorization', 'x-hf-authorization', 'x-slop-hf-authorization', 'cookie')):
+                    raise ValueError('Expected anonymous control')
+                subject = None if anonymous else hf_subject(personal_authorization(request), require_free_account=True)
+                try:
+                    payload = validate_proxy_token(request.headers.get('x-ip-token'))
+                except ValueError:
+                    payload = {}
+                stage = 'sequence'
+                return JSONResponse(observations.record(grant, payload, subject), headers={'cache-control':'no-store'})
+            except Exception:
+                return JSONResponse({'error':'observation_rejected', 'stage':stage, 'gpuCalls':0}, status_code=403, headers={'cache-control':'no-store'})
+
     @app.get('/healthz')
     def health():
         return JSONResponse({'modelLoaded':model_loaded,'preparationOnly':preparation_only,

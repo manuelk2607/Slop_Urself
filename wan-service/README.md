@@ -172,3 +172,14 @@ HF-Login mit einer gefilterten Prüfung des Scheduler-Kontexts möglich. Die
 Prüfung startet keinen GPU-Auftrag. Ein erhaltener Scheduler-Kontext allein
 belegt weder die Zuordnung zum Spielerkonto noch die Abrechnung. Die
 Produktionsfreigabe erfordert weiterhin einen separaten Live-Nachweis.
+
+Im Vorbereitungsmodus kann die lokale HF-Prüfseite mit
+`node --import tsx tools/hf-preflight.mts --compare-wan-proxy` zusätzlich
+den Proxy-Kontext am Eingang des Validierungs-Spaces prüfen. Beide
+Testkonten autorisieren sich direkt bei Hugging Face. Der Vergleich nutzt
+sechs signierte Leseabrufe in der Reihenfolge anonym, A, B, A, B, anonym.
+Der Space prüft die beiden genehmigten persönlichen Gratis-Konten und
+antwortet mit Vergleichswerten. Temporäre Prüfsummen verbleiben im RAM
+des Spaces und werden nach Abschluss oder Ablauf verworfen. Ein
+unterschiedlicher Proxy-Kontext allein weist keine Zuordnung einer
+GPU-Zuteilung oder persönliche Kontingentabbuchung nach.

@@ -1,5 +1,17 @@
 # Slop Urself – Worlds-Integration
 
+## Direkter Proxy-Vergleich für ZeroGPU, 12. Dezember 2026 (M17)
+
+- Der vorhandene kostenlose Validierungs-Space kann jetzt im Vorbereitungsmodus
+  sechs signierte Leseabrufe in einem Durchlauf vergleichen. Zwei anonyme
+  Kontrollen umschließen je zwei Anfragen der getrennt verbundenen HF-Konten.
+  Der Space prüft die genehmigten Gratis-Konten und gibt nur Vergleichswerte aus.
+  Der Vergleich startet keine GPU-Aufträge und kann keine Freigabe erteilen.
+- Die HTTP-Regression prüft Signatur und Ablauf, fehlende Berechtigung und
+  Wiederholung sowie getrennte Kontexte und einen geteilten anonymen Kontext.
+  Alle 35 Producer-Tests mit Gradio, App-Build und beide TypeScript-Prüfungen
+  bestanden. Die künstlichen Test-Header belegen keine echte Zuordnung.
+
 ## Lokale SwiftFormer-Vorprüfung für Videoframes, 12. Dezember 2026 (M02/M03)
 
 - Die öffentlichen ONNX-Dateien für SwiftFormer XS und S wurden auf die

@@ -80,6 +80,78 @@ def validate_proxy_token(token,now=None,subject=None,verified_username=None):
 
 
 
+class ProxyObservation:
+    """One short read-only comparison. Never used to authorize generation."""
+
+    def __init__(self, secret, now=time.time):
+        self.secret = secret.encode()
+        self.now = now
+        self.lock = threading.Lock()
+        self.run = None
+        self.samples = []
+
+    def _digest(self, purpose, value):
+        return hmac.digest(self.secret, f'zero-gpu-observation-v1:{purpose}:{value}'.encode(), 'sha256')
+
+    def _expire(self, run):
+        with self.lock:
+            if self.run == run:
+                self.run, self.samples = None, []
+
+    def authorize(self, proof):
+        match = re.fullmatch(r'([a-f0-9]{32})\.([0-9]{10})\.([0-5])\.([a-f0-9]{64})', proof or '')
+        if not match:
+            raise ValueError('Observation proof required')
+        nonce, expiry, position, signature = match.groups()
+        expiry, position = int(expiry), int(position)
+        now = self.now()
+        if not now < expiry <= now + 180 or not hmac.compare_digest(
+            self._digest('permit', f'{nonce}.{expiry}.{position}').hex(), signature
+        ):
+            raise ValueError('Observation permit rejected')
+        return nonce, expiry, position
+
+    def record(self, grant, payload, subject):
+        nonce, expiry, position = grant
+
+        def fingerprint(key, value):
+            return self._digest(f'{nonce}:{key}', value) if isinstance(value, str) and 0 < len(value) <= 8192 else None
+
+        if (subject is None) != (position in (0, 5)):
+            raise ValueError('Unexpected observation account')
+        with self.lock:
+            now = self.now()
+            if expiry <= now:
+                raise ValueError('Observation expired')
+            if self.run is not None and self.run[1] <= now:
+                self.run, self.samples = None, []
+            if position == 0 and self.run is None:
+                self.run = nonce, expiry
+                cleanup = threading.Timer(expiry-now, self._expire, (self.run,))
+                cleanup.daemon = True
+                cleanup.start()
+            if self.run != (nonce, expiry) or position != len(self.samples):
+                raise ValueError('Observation is out of order or already consumed')
+            self.samples.append((fingerprint('subject', subject), fingerprint('actor', payload.get('user')),
+                                 fingerprint('network', payload.get('ip'))))
+            if position < 5:
+                return {'samples': position + 1, 'gpuCalls': 0}
+
+            subjects, actors, networks = zip(*self.samples)
+            # Keep the run barred until expiry while discarding its measurements.
+            self.samples = [None] * 6
+            personal = actors[1:5]
+            anonymous = actors[0], actors[5]
+            return {'samples': 6, 'sameNetwork': None not in networks and len(set(networks)) == 1,
+                    'personalContextObserved': None not in personal,
+                    'anonymousContextObserved': None not in anonymous,
+                    'distinctAccounts': subjects[1] == subjects[3] and subjects[2] == subjects[4] and subjects[1] != subjects[2],
+                    'personalContextStable': None not in personal and personal[:2] == personal[2:],
+                    'accountsUseDifferentContexts': None not in personal and actors[1] != actors[2],
+                    'differsFromAnonymous': None not in actors and not set(personal).intersection(anonymous),
+                    'billingVerified': False, 'gpuCalls': 0}
+
+
 def validation_window(now=None):
     """Only the approved public two-account host can enter a finite live window.
 

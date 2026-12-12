@@ -66,6 +66,13 @@ export class HfPreflight {
         if ('connected' in value && value.connected) slot.connection = value.connection;
         if ('error' in value && value.error) { slot.nonce = undefined; throw new Error('HF consent failed or expired'); }
     }
+    async compareProxy<T>(compare: (tokens: [string, string]) => Promise<T>) {
+        this.active();
+        const { A, B } = this.slots;
+        const [left, right] = await Promise.all([this.hf.credential(A.connection, A.account.id), this.hf.credential(B.connection, B.account.id)]);
+        if (left.subject === right.subject) throw new Error('Two different HF accounts are required');
+        return compare([left.token, right.token]);
+    }
     async check() {
         this.active();
         const a = this.slots.A, b = this.slots.B;

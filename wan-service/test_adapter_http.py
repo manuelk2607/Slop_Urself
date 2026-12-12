@@ -16,6 +16,63 @@ AVAILABLE=importlib.util.find_spec('gradio') is not None
 
 @unittest.skipUnless(AVAILABLE,'Install the pinned adapter CPU test dependencies; no models are required')
 class AdapterTests(unittest.TestCase):
+    def test_read_only_observation_compares_two_accounts_and_anonymous_without_returning_claims(self):
+        import app
+        import base64
+        import hmac
+        import json
+        from fastapi.testclient import TestClient
+
+        now = int(time.time())
+        nonce = '71' * 16
+
+        def proof(index, expiry=now + 120):
+            message = f'{nonce}.{expiry}.{index}'
+            signature = hmac.new(SECRET.encode(), ('zero-gpu-observation-v1:permit:' + message).encode(), 'sha256').hexdigest()
+            return message + '.' + signature
+
+        def proxy(actor, network):
+            payload = json.dumps({'user': actor, 'ip': network, 'exp': now + 120}).encode()
+            return 'e30.' + base64.urlsafe_b64encode(payload).decode().rstrip('=') + '.Zml4dHVyZQ'
+
+        actors = ['fixture-anonymous', 'fixture-actor-a', 'fixture-actor-b', 'fixture-actor-a', 'fixture-actor-b', 'fixture-anonymous']
+        accounts = [None, 'account-a', 'account-b', 'account-a', 'account-b', None]
+        networks = ['fixture-network'] * 6
+        env = {'SPACE_ID': app.PUBLIC_VALIDATION_SPACE, 'WAN_VALIDATION_ONLY': 'yes', 'WAN_VALIDATION_SUBJECTS': 'account-a,account-b',
+               'WAN_PREPARATION_ONLY': 'yes', 'WAN_ENABLE_MODEL_LOADING': 'no', 'WAN_PRODUCER_SECRET': SECRET, 'GRADIO_ANALYTICS_ENABLED': 'False'}
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {**env, 'WAN_OUTPUT_DIR': root+'/private',
+                'WAN_JOB_DB': root+'/jobs.sqlite', 'GRADIO_TEMP_DIR': root+'/uploads'}), patch.object(app, 'infer') as infer, \
+                patch.object(app, 'claim_on_game') as claim, patch.object(app, 'personal_hub_json') as hub:
+            hub.side_effect = lambda token, path, limit: dict(id=token.removeprefix('Bearer '), type='user', isPro=False)
+            for shared in (False, True):
+                api, ready = app.build_app()
+                self.assertFalse(ready)
+                with TestClient(api) as client:
+                    path = '/identity/observation'
+                    self.assertEqual(client.get(path).status_code, 403)
+                    self.assertEqual(client.get(path, headers={'x-slop-proxy-probe': proof(0, now - 1)}).status_code, 403)
+                    self.assertEqual(client.get(path, headers={'x-slop-proxy-probe': proof(5)}).status_code, 403)
+                    self.assertEqual(client.get(path, headers={'x-slop-proxy-probe': proof(0), 'authorization': 'Bearer account-a'}).status_code, 403)
+                    for index, (account, actor, network) in enumerate(zip(accounts, actors, networks)):
+                        if shared and index in (2, 4):
+                            actor, network = actors[0], 'another-network'
+                        headers = {'x-slop-proxy-probe': proof(index), 'x-ip-token': proxy(actor, network)}
+                        if account:
+                            headers['x-slop-hf-authorization'] = 'Bearer ' + account
+                        result = client.get(path, headers=headers)
+                        self.assertEqual(result.status_code, 200)
+                        self.assertEqual(result.headers['cache-control'], 'no-store')
+                        self.assertNotIn(actor, result.text)
+                        self.assertNotIn(network, result.text)
+                        self.assertNotIn(account or 'account-a', result.text)
+                        self.assertEqual(result.json()['samples'], index + 1)
+                    self.assertEqual(result.json(), {'samples':6, 'sameNetwork':not shared, 'personalContextObserved':True,
+                        'anonymousContextObserved':True, 'distinctAccounts':True, 'personalContextStable':True,
+                        'accountsUseDifferentContexts':True, 'differsFromAnonymous':not shared, 'billingVerified':False, 'gpuCalls':0})
+                    self.assertEqual(client.get(path, headers={'x-slop-proxy-probe': proof(0)}).status_code, 403)
+            infer.assert_not_called()
+            claim.assert_not_called()
+
     def test_native_browser_preflight_uses_oauth_session_and_gradio_queue_without_gpu(self):
         import app
         import base64
