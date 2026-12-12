@@ -17,7 +17,12 @@
   Upload wurde in der Revision `3d3ae2db90fde1da5b99401bd0363135f3d533c7`
   bytegenau für alle neun freigegebenen Dateien verifiziert. Der Upload
   verwendet den kostenlosen öffentlichen Validierungs-Space im
-  Vorbereitungsmodus. Cloudflare erhielt kein Deployment.
+  Vorbereitungsmodus. Der Space ist `RUNNING` auf `zero-a10g`, meldet das
+  festgelegte Wan-Modell `b8fff7315c768468a5333511427288870b2e9635`,
+  `preparationOnly=true` und `generationAvailable=false`. Ohne Signatur
+  weist er die Probe ab. Eine gültig signierte Schlussprobe ohne laufende
+  Messung wurde an der Reihenfolgenprüfung abgewiesen. Cloudflare erhielt
+  kein Deployment und meldet weiter die öffentliche Generierungssperre.
 - Für den tatsächlichen Vergleich beide Testkonten im lokalen Prüffenster
   verbinden. Anschließend die sechs Leseabrufe am bereitstehenden Space
   ausführen und die redigierten Vergleichswerte hier ergänzen. Das Ergebnis
