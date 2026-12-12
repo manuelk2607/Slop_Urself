@@ -1,5 +1,31 @@
 # Slop Urself – Worlds-Integration
 
+## Bildinhalt bei der Moderationsfreigabe getrennt nachweisen, 12. Dezember 2026 (M02/M03)
+
+- Ein Freigabebericht braucht jetzt drei erlaubte Bildkontrollen und drei
+  aus inhaltlichen Gründen zurückgehaltene Bildfälle mit identischem
+  neutralem Prompt. Ein SHA-256 je Mediendatei und Prompt bindet jede
+  Messung an ihr Eingabepaar. Doppelte Paare, wiederverwendete Bildkontrollen
+  und generische Anbieter-Holds erfüllen den Nachweis nicht. Der synthetische
+  Diagnoselauf erfasst die Prüfsummen, kann aber keine Freigabe erteilen.
+- Alle 45 technischen Moderationstests, Moderations- und Spiel-Build,
+  TypeScript-Prüfung des Spiels und des Diagnosewerkzeugs bestanden.
+  Die neuen Regressionen verwenden künstliche Befunddaten. Kein externer
+  Moderationsdienst, kein Spielermedium, kein GPU-Auftrag und kein Deployment
+  für diese Änderung am separaten Moderationsdienst.
+- Der öffentliche Wan-Space meldet geladenes Modell im Vorbereitungsmodus
+  und deaktivierte Generierung. Hugging Face beschreibt Kontingentverbrauch
+  bei authentifizierten ZeroGPU-Aufrufen. Der konkrete Abgleich mit den
+  beiden Spielerkonten ist weiter offen. Inference Providers setzt für
+  Gratis-Konten gekaufte Credits voraus und wurde nicht aufgerufen.
+  [ZeroGPU-API](https://huggingface.co/docs/hub/spaces-api-endpoints#zerogpu-spaces)
+  [Inference-Preise](https://huggingface.co/docs/inference-providers/main/pricing#included-monthly-credits)
+- Nächste Abnahme: kostenlose fachlich geeignete Moderation mit legalen,
+  unabhängig beschrifteten Bild- und Video-Prüffällen messen. Für echte Wan-
+  Aufträge fehlen weiterhin die persönliche Scheduler-Zuordnung und ihr
+  anschließender Vorher-nachher-Nachweis. [HF #2966](https://github.com/huggingface/hub-docs/issues/2966)
+  ist offen und ohne Antwort.
+
 ## Archiv-Wiederaufnahme prüft die gespeicherten Videobytes, 11. Dezember 2026 (M03/M31)
 
 - Nach einer verlorenen Speicherbestätigung gleicht der Server vorhandene
@@ -17,7 +43,8 @@
   Speichern und bestätigte einen einzigen PUT, die erfolgreiche
   Wiederaufnahme und die Ablehnung gleich langer abweichender Bytes.
 - Die Codecommits `681fbeb` und `0e98ae7` liegen auf `main` und
-  `codex/worlds-audit-release`. [GitHub-Testlauf 48880641569](https://github.com/manuelk2607/Slop_Urself/actions/runs/48880641569).
+  `codex/worlds-audit-release`. Chromium mit PostgreSQL 17, WebKit auf macOS
+  und Safety CPU bestanden im [GitHub-Testlauf 48880641569](https://github.com/manuelk2607/Slop_Urself/actions/runs/48880641569).
 - Cloudflare bestätigt 100 Prozent Traffic für Worker
   `e37d31e8-9ab9-4f0a-afc1-2d1e2065b667` im Deployment
   `ee44a9df-c561-462f-8de6-0d0afae60347`. Rücknahmeversion

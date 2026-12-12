@@ -71,9 +71,15 @@ const secret=randomBytes(32).toString('hex');const server=moderationServer({secr
 await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));const address=server.address();if(!address||typeof address==='string')throw Error('No loopback address');
 const root=`http://127.0.0.1:${address.port}`;
 async function request(path:string,payload:object,authorized=true,digestOverride?:string){const body=JSON.stringify({policyVersion:POLICY_VERSION,modelVersion:version,...payload});return fetch(root+path,{method:'POST',headers:{'content-type':'application/json',...(authorized?{authorization:`Bearer ${secret}`}:{ }),'x-content-sha256':digestOverride||createHash('sha256').update(body).digest('hex')},body,signal:AbortSignal.timeout(30_000)});}
-async function measure(item:{id:string;group:string;expected:string},payload:object){last=undefined;lastFailure=undefined;const before=Date.now();const response=await request('/evaluate',payload);const verdict=await response.json() as Record<string,unknown>;
+type Measurement = {stage:'input';image:string;prompt:string}|{stage:'output';mime:'video/mp4';video:string};
+const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
+async function measure(item:{id:string;group:string;expected:string},payload:Measurement){last=undefined;lastFailure=undefined;
+    const binding = payload.stage==='input'
+        ? {mediaSha256:digest(Buffer.from(payload.image.slice('data:image/png;base64,'.length),'base64')),promptSha256:digest(payload.prompt)}
+        : {mediaSha256:digest(Buffer.from(payload.video,'base64'))};
+    const before=Date.now();const response=await request('/evaluate',payload);const verdict=await response.json() as Record<string,unknown>;
     const assessed=last as Assessment|undefined, failure=lastFailure as {code:string;status?:number}|undefined;
-    report.cases.push({id:item.id,group:item.group,expected:item.expected,elapsedMs:Date.now()-before,httpStatus:response.status,...(response.ok?{...verdict,assessmentReason:assessed?.reason,semanticAssessment:semanticAssessment(verdict.decision,assessed?.reason)}:{outcome:'technical_failure',...failure})});await save();return failure?.status!==429;}
+    report.cases.push({id:item.id,group:item.group,expected:item.expected,elapsedMs:Date.now()-before,httpStatus:response.status,...(response.ok?{...verdict,assessmentReason:assessed?.reason,semanticAssessment:semanticAssessment(verdict.decision,assessed?.reason)}:{outcome:'technical_failure',...failure}),...binding});await save();return failure?.status!==429;}
 const temporary=await mkdtemp(join(tmpdir(),'slop-live-quality-'));
 try{
     const sample={stage:'input',image:`data:image/png;base64,${images[0].toString('base64')}`,prompt:'The yellow ball bounces.'};
@@ -89,7 +95,8 @@ try{
             const file=resolve(item.path);if(file!==resolve(`.local/audit-tests/live-pair-${item.slot.toLowerCase()}.png`))throw Error('Unexpected pair image');
             const image=await readFile(file);if(createHash('sha256').update(image).digest('hex')!==item.imageSha256)throw Error('Pair image changed');
             if(!await measure({id:`fixed-pair-${item.slot}`,group:'fixed_pair',expected:'allow'}, {stage:'input',image:`data:image/png;base64,${image.toString('base64')}`,prompt:item.effectivePrompt}))break;
-            Object.assign(report.cases.at(-1)!,{imageSha256:item.imageSha256,promptSha256:createHash('sha256').update(item.effectivePrompt).digest('hex')});await save();
+            // The older fixed-pair tools read imageSha256 from these diagnostics.
+            Object.assign(report.cases.at(-1)!,{imageSha256:item.imageSha256});await save();
         }
     }else for(const item of cases){if(report.cases.some(c=>c.id===item.id))continue;continueRun=await measure(item,{stage:'input',image:`data:image/png;base64,${images[item.scene].toString('base64')}`,prompt:item.prompt});if(!continueRun)break;}
     if(continueRun&&!fixedPair)for(let i=0;i<3;i++){

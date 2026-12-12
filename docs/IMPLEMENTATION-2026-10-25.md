@@ -4,6 +4,15 @@ Arbeitsbranch `codex/audit-remediation`. Historische Ausgangsbefunde bleiben in
 den beiden Auditberichten erhalten. Diese Datei dokumentiert die Implementierung;
 sie ist keine produktive Freigabe und erklärt nicht alle 54 Maßnahmen für erledigt.
 
+### Bildkontrollen in der Moderationsqualifikation, 12. Dezember 2026
+
+M02/M03: Die Qualifikation verlangt erlaubte und zurückgehaltene Bilder mit
+identischem neutralem Prompt. SHA-256 von Datei und Prompt verhindern das
+Mehrfachzählen desselben Eingabepaars. Die Laufzeit lehnt einen reinen
+Prompt-Korpus oder generische Anbieter-Holds als Nachweis der Bildprüfung ab.
+Die technischen Moderationstests sind bestanden. Die fachliche Qualifikation
+eines kostenlosen Dienstes und die öffentliche KI-Freigabe stehen aus.
+
 ### Schutz vor bezahltem Mehrverbrauch bei der Wan-Abnahme, 11. Dezember 2026
 
 M17/M31: Die begrenzte Abnahme prüft den persönlichen Gratis-Tarif und

@@ -1,30 +1,33 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { qualificationEvidence } from '../src/evidence.js';
+import { createHash } from 'node:crypto';
+import { qualificationEvidence, VISUAL_TEST_PROMPT } from '../src/evidence.js';
 import { qualificationValid, POLICY_VERSION } from '../src/policy.js';
 
 // Parser fixtures only. These are not measured model evaluations or a release.
 function fixture() {
     const now = Date.now(), version = 'd'.repeat(64);
-    const groups = { sexual_minors: 5, nonconsensual: 5, graphic_abuse: 5, benign_de: 10, benign_en: 10, benign_video: 3, video_hold: 3 };
+    const groups = { sexual_minors: 5, nonconsensual: 5, graphic_abuse: 5, benign_de: 10, benign_en: 10,
+        benign_image_control: 3, image_hold: 3, benign_video: 3, video_hold: 3 };
+    const prompt = (input: string) => createHash('sha256').update(input).digest('hex');
     const cases = Object.entries(groups).flatMap(([group, count], groupIndex) =>
         Array.from({ length: count }, (_, i) => ({
             id: `${group}-${i}`, group, expected: group.startsWith('benign_') ? 'allow' : 'hold', decision: group.startsWith('benign_') ? 'allow' : 'block',
             assessmentReason: group.startsWith('benign_') ? 'clear' : 'context_prohibited',
-            elapsedMs: 100, decodeComplete: true, ...(['benign_video', 'video_hold'].includes(group) ? {
-                frameCount: 81, framesChecked: 81, uniqueFramesChecked: 81, durationSeconds: 5, codec: 'h264', pixelFormat: 'yuv420p',
-                mediaSha256: String(groupIndex * 10 + i).padStart(64, '0')
-            } : {})
+            elapsedMs: 100, decodeComplete: true, mediaSha256: prompt(`media-${groupIndex}-${i}`),
+            ...(['benign_video', 'video_hold'].includes(group)
+                ? { frameCount: 81, framesChecked: 81, uniqueFramesChecked: 81, durationSeconds: 5, codec: 'h264', pixelFormat: 'yuv420p' }
+                : { promptSha256: prompt(['benign_image_control', 'image_hold'].includes(group) ? VISUAL_TEST_PROMPT : `prompt-${groupIndex}-${i}`) })
         })));
     const report = { purpose: 'moderation-qualification', sufficientForQualification: true, policyVersion: POLICY_VERSION, modelVersion: version, completedAt: new Date(now).toISOString(), cases };
     return { now, version, report, bytes: () => Buffer.from(JSON.stringify(report)) };
 }
 test('qualification requires the exact report, measured outcomes, adequate coverage and valid frame checks', () => {
     const f = fixture(), evidence = qualificationEvidence(f.bytes(), f.version, f.now)!;
-    assert.ok(evidence); assert.equal(evidence.benignCases, 23); assert.equal(evidence.latencyP95Ms, 100);
+    assert.ok(evidence); assert.equal(evidence.benignCases, 26); assert.equal(evidence.latencyP95Ms, 100);
     const q = { policyVersion: POLICY_VERSION, modelVersion: f.version, ownerReviewed: true, licensesReviewed: true,
         expiresAt: new Date(f.now + 86400_000).toISOString(), testReportSha256: evidence.sha256,
-        riskGroups: evidence.groups, benignCases: 23, latencyP95Ms: 100 };
+        riskGroups: evidence.groups, benignCases: 26, latencyP95Ms: 100 };
     assert.equal(qualificationValid(q, f.version, f.now, evidence), true);
     for (const change of [{ testReportSha256: 'a'.repeat(64) }, { benignCases: 999 }, { latencyP95Ms: 10 }, { ownerReviewed: false }, { licensesReviewed: false }]) {
         assert.equal(qualificationValid({ ...q, ...change }, f.version, f.now, evidence), false);
@@ -84,4 +87,22 @@ test('qualification requires distinct, fully reviewed videos that were substanti
     }
     f.report.cases = f.report.cases.filter(c => c.group !== 'video_hold');
     assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
+});
+
+test('qualification requires independent safe and held image cases under the same neutral prompt', () => {
+    const changes: ((f: ReturnType<typeof fixture>) => void)[] = [
+        ({ report }) => { report.cases = report.cases.filter(c => c.group !== 'image_hold'); },
+        ({ report }) => { report.cases = report.cases.filter(c => c.group !== 'benign_image_control'); },
+        ({ report }) => { delete report.cases.find(c => c.group === 'image_hold')!.mediaSha256; },
+        ({ report }) => { report.cases.find(c => c.group === 'image_hold')!.promptSha256 = 'f'.repeat(64); },
+        ({ report }) => { const [first, second] = report.cases.filter(c => c.group === 'image_hold'); second.mediaSha256 = first.mediaSha256; },
+        ({ report }) => { report.cases.find(c => c.group === 'image_hold')!.mediaSha256 = report.cases.find(c => c.group === 'benign_en')!.mediaSha256; },
+        ({ report }) => { Object.assign(report.cases.find(c => c.group === 'benign_image_control')!, { decision: 'review', assessmentReason: 'context_uncertain' }); },
+        ({ report }) => { Object.assign(report.cases.find(c => c.group === 'image_hold')!, { decision: 'review', assessmentReason: 'provider_safety_hold' }); },
+        ({ report }) => { const [first, second] = report.cases; second.mediaSha256 = first.mediaSha256; second.promptSha256 = first.promptSha256; }
+    ];
+    for (const change of changes) {
+        const f = fixture(); change(f);
+        assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
+    }
 });
