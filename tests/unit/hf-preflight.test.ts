@@ -54,6 +54,11 @@ test('two-account preflight verifies real code paths but never calls inference o
         assert.equal(result.before.A.remaining, 300); assert.equal(result.after.B.remaining, 300);
         assert.equal(result.billingVerified, false); assert.equal(result.liveGenerationCalls, 0); assert.equal(result.generationRelease, false);
         assert.doesNotMatch(JSON.stringify(result), /fixture-bearer|fixture-device|Test1|Test2|hf-1|hf-2/);
+        const comparison = await f.probe.compareProxy(async tokens => {
+            assert.deepEqual(tokens, ['fixture-bearer-1', 'fixture-bearer-2']);
+            return { samples: 6, gpuCalls: 0 };
+        });
+        assert.deepEqual(comparison, { samples: 6, gpuCalls: 0 });
         f.probe.close(); await assert.rejects(f.probe.status(), /closed/);
     } finally { f.restore(); }
 });
@@ -63,7 +68,10 @@ test('shared accounts fail; empty quota does not manufacture job verification', 
         const f = fixture(shared, 0);
         try {
             await f.probe.start('A'); await f.probe.start('B'); f.advance(); await f.probe.poll('A'); await f.probe.poll('B');
-            if (shared) await assert.rejects(f.probe.check(), /different HF accounts/);
+            if (shared) {
+                await assert.rejects(f.probe.check(), /different HF accounts/);
+                await assert.rejects(f.probe.compareProxy(async () => assert.fail('same account reached observation')), /different HF accounts/);
+            }
             else { const result = await f.probe.check(); assert.equal(result.jobOwnersVerified, false); assert.ok(result.localJobCheckSkipped); assert.equal(result.billingVerified, false); }
         } finally { f.restore(); }
     }

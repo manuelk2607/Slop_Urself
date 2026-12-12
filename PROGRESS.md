@@ -10,7 +10,19 @@
 - Die HTTP-Regression prüft Signatur und Ablauf, fehlende Berechtigung und
   Wiederholung sowie getrennte Kontexte und einen geteilten anonymen Kontext.
   Alle 35 Producer-Tests mit Gradio, App-Build und beide TypeScript-Prüfungen
-  bestanden. Die künstlichen Test-Header belegen keine echte Zuordnung.
+  bestanden. Der gezielte HF-Client-Test bestätigt die korrekte Konto-Reihenfolge
+  und weist dasselbe Konto in beiden Positionen vor dem Abruf ab.
+  Die künstlichen Test-Header belegen keine echte Zuordnung.
+- Commit `e1fc273` wurde auf beide Projektbranches gepusht. Der Hugging-Face-
+  Upload wurde in der Revision `3d3ae2db90fde1da5b99401bd0363135f3d533c7`
+  bytegenau für alle neun freigegebenen Dateien verifiziert. Der Upload
+  verwendet den kostenlosen öffentlichen Validierungs-Space im
+  Vorbereitungsmodus. Cloudflare erhielt kein Deployment.
+- Für den tatsächlichen Vergleich beide Testkonten im lokalen Prüffenster
+  verbinden. Anschließend die sechs Leseabrufe am bereitstehenden Space
+  ausführen und die redigierten Vergleichswerte hier ergänzen. Das Ergebnis
+  kann geteilten Kontext aufdecken. Eine persönliche Abbuchung braucht
+  weiterhin die Messung je autorisiertem GPU-Auftrag.
 
 ## Lokale SwiftFormer-Vorprüfung für Videoframes, 12. Dezember 2026 (M02/M03)
 
