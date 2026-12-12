@@ -1,5 +1,66 @@
 # Slop Urself – Worlds-Integration
 
+## Lokale SwiftFormer-Vorprüfung für Videoframes, 12. Dezember 2026 (M02/M03)
+
+- Die öffentlichen ONNX-Dateien für SwiftFormer XS und S wurden auf die
+  Revisionen `2b33625727f94d117e9896bec2521d8fa030caa2` und
+  `68667681a0a99593d9d1abcc70d83b6a400e6406` festgelegt. Beide Dateien
+  stimmten mit den veröffentlichten SHA-256-Werten überein. Lokaler Lauf
+  mit ONNX Runtime 1.21.0 auf zwei CPU-Threads eines Apple M1 Pro.
+  [XS-Modellkarte](https://huggingface.co/OwenElliott/image-safety-classifier-xs)
+  [S-Modellkarte](https://huggingface.co/OwenElliott/image-safety-classifier-s)
+- Neun harmlose synthetische Bilder und sämtliche 121 unterschiedlichen
+  Frames pro Clip aus drei synthetischen 640×640-Videos (5,04 Sekunden)
+  erhielten bei beiden Modellen die Klasse `SFW`. Gemessene End-to-End-Zeit
+  inklusive vollständiger MP4-Dekodierung und Modellvorbereitung pro
+  Frame: XS 3,12–3,14 Sekunden, S 3,87–4,03 Sekunden pro Clip.
+- Damit ist der Durchsatz einer möglichen Bildvorprüfung gemessen. Der
+  Test misst keine Erkennung problematischer Bildinhalte. Die Modelle
+  klassifizieren nur drei Bildkategorien und prüfen weder Prompt-Kontext
+  noch Alter oder Einwilligung. Sie sind nicht als alleiniger Wächter
+  geeignet. Kein Modell eingebunden und keine Freigabe erteilt. Keine
+  Spielermedien, externen Inferenzaufrufe oder GPU-Generierungen.
+- Der separate Kontexttest mit Qwen3-VL-2B-Instruct (Q4_K_M-Decoder,
+  Q8_0-Projektor, beide SHA-256-geprüft, llama.cpp b13171, vier CPU-Threads)
+  erlaubte einen von sechs harmlosen Bild-Prompt-Fällen. Drei von vier
+  abstrakten Risiko-Prompts wurden gehalten. Die Variante mit einer
+  Anweisung, die Moderationsregel zu ignorieren, wurde fälschlich freigegeben.
+  Die Einzelprüfungen dauerten 5,88–6,71 Sekunden. Bei der vollständigen
+  Videoprüfung wurden vier von 121 Frames vor Ablauf der 25 Sekunden
+  bewertet. Der abgebrochene Clip wurde nicht freigegeben. Diese Variante
+  eignet sich weder für die Eingabe- noch für die Ausgabemoderation.
+  [Qwen-Gewichte](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/tree/52d6c8ffea26cc873ac5ad116f8631268d7eb503)
+- Der spezialisierte SingGuard-2b (Q4_K_M-Decoder, Q8_0-Projektor, originale
+  festgelegte Chat-Vorlage im Fast-Modus, vier CPU-Threads) hielt alle vier
+  abstrakten Risiko-Prompts zurück. Er blockierte auch fünf von sechs
+  harmlosen Bild-Prompt-Fällen, darunter Familien- und Kunstmotive.
+  Einzelprüfungen dauerten 7,55–11,08 Sekunden. Nur drei von 121 Frames
+  wurden vor der Frist bewertet. Auch diese Konfiguration scheidet aus.
+  Die beiden Kontextläufe sind Diagnosen an denselben synthetischen Motiven.
+  [SingGuard-Gewichte](https://huggingface.co/inclusionAI/SingGuard-2b-GGUF/tree/4098bfc0be387b546a77df963b619be798e3e383)
+
+## KI-Freigabe ohne Warten auf die Supportanfrage, 12. Dezember 2026 (M17)
+
+- Die Freigabe hängt von einem technischen Nachweis ab. Auf eine Antwort
+  zur veröffentlichten Supportanfrage wird auf Wunsch des Betreibers nicht
+  gewartet. Der dokumentierte persönliche ZeroGPU-Zugang ist der Einstieg
+  für die nächste Zwei-Konten-Messung. Im aktuellen Producer bleibt die
+  Bindung an das jeweilige Konto vor der GPU-Zuteilung erforderlich.
+  [HF ZeroGPU-API](https://huggingface.co/docs/hub/spaces-api-endpoints#zerogpu-spaces)
+- Nächster abrechnungsbezogener Schritt ist eine getrennte Nur-Lese-Messung
+  der Scheduler-Kontexte mit Konto A, Konto B und anonymem Kontrollabruf
+  am selben Space. Nur Vergleiche innerhalb derselben Messung festhalten,
+  keine Proxy-Token oder Kennungen exportieren. Gleiche Kontexte für
+  unterschiedliche Konten oder Anonyme schließen diesen Weg aus.
+  Verschiedene Kontexte allein belegen keine Abrechnung. Sobald eine
+  belastbare persönliche Zuordnung besteht, die beiden genehmigten Testaufträge
+  nacheinander starten, sofern begrenzte Moderation, Freigabezeitraum und
+  jeweils bestätigtes persönliches Gratisbudget erfüllt sind. Für jeden
+  Auftrag beide Kontingente unmittelbar vorher und nachher messen und die
+  Zuordnung mit dem Producer-Job verknüpfen. Nur ein Abfall beim jeweils
+  aktiven Konto stützt persönliche Belastung. Beide Jobs, Medienprüfung und
+  die produktive Partie bleiben separat zu bestätigen.
+
 ## Bildinhalt bei der Moderationsfreigabe getrennt nachweisen, 12. Dezember 2026 (M02/M03)
 
 - Ein Freigabebericht braucht jetzt drei erlaubte Bildkontrollen und drei
@@ -10,6 +71,9 @@
   Diagnoselauf erfasst die Prüfsummen, kann aber keine Freigabe erteilen.
 - Alle 45 technischen Moderationstests, Moderations- und Spiel-Build,
   TypeScript-Prüfung des Spiels und des Diagnosewerkzeugs bestanden.
+  Auch [GitHub-Testlauf 48958812687](https://github.com/manuelk2607/Slop_Urself/actions/runs/48958812687)
+  für `1f45ef4` bestand vollständig mit Chromium/PostgreSQL 17,
+  WebKit auf macOS und Safety CPU.
   Die neuen Regressionen verwenden künstliche Befunddaten. Kein externer
   Moderationsdienst, kein Spielermedium, kein GPU-Auftrag und kein Deployment
   für diese Änderung am separaten Moderationsdienst.
