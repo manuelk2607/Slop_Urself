@@ -1,4 +1,4 @@
-import {localeCookie,localeKey,messages,normalizeLocale,type Locale,type Message} from '../i18n/worlds';
+import {localeCookie,localeKey,messages,normalizeLocale,savedLocale,type Locale,type Message} from '../i18n/worlds';
 const root=document.querySelector<HTMLElement>('[data-worlds-account]');
 if(root){
  function apply(locale:Locale,save=false){
@@ -12,6 +12,6 @@ if(root){
  }
  let saved:Locale|undefined;try{saved=normalizeLocale(localStorage.getItem(localeKey));}catch{}
  const explicit=normalizeLocale(new URL(location.href).searchParams.get('ui_locales'));
- apply(explicit??saved??normalizeLocale(document.documentElement.lang)??'de');
+ apply(explicit??savedLocale(document.cookie)??saved??normalizeLocale(document.documentElement.lang)??'de');
  root.querySelectorAll<HTMLButtonElement>('[data-worlds-locale]').forEach(button=>button.addEventListener('click',()=>apply(button.dataset.worldsLocale as Locale,true)));
 }

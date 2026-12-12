@@ -5,6 +5,11 @@ compatibility_date = "2026-10-03"
 workers_dev = true
 preview_urls = false
 
+[[services]]
+binding = "WORLDS_LOCALE"
+service = "worlds-hub"
+entrypoint = "WorldsLocale"
+
 [observability]
 enabled = true
 redact_query_string = true

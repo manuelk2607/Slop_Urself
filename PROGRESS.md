@@ -1,5 +1,13 @@
 # Slop Urself – Worlds-Integration
 
+## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
+
+Die Worlds-Anmeldung übernimmt die zentrale Sprache für die bereits
+übersetzten Konto- und Anmeldungstexte. Lokale Spieloberflächen mit nur
+deutschen Texten verwenden ihre vorhandenen Texte. Chromium (1440 px),
+WebKit (375 px), Unit-Tests, Typprüfung und Worker-Trockenlauf bestanden.
+Die produktive Prüfung steht aus.
+
 ## Archiv-Wiederaufnahme prüft die gespeicherten Videobytes, 11. Dezember 2026 (M03/M31)
 
 - Nach einer verlorenen Speicherbestätigung gleicht der Server vorhandene

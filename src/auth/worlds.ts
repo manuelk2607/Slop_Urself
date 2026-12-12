@@ -1,7 +1,7 @@
 import { type AuthConfig as LocalAuthConfig, type Account, clearLocalLogin, profileAuthConfig, requestLegacyAccount } from './session';
 import { checkPassword } from './passwords';
 import {profileName,type ProfileStore} from './profiles';
-import { boundedBody, backchannelLogout, callback, cookie, logout, readCookie, sameOrigin, session, SESSION_COOKIE, startLogin, startLoginLink, type AuthConfig } from './worlds-shared/oidc.ts';
+import { boundedBody, backchannelLogout, callback, cookie, logout, readCookie, sameOrigin, session, SESSION_COOKIE, startLogin, startLoginLink, type AuthConfig, type WorldsLocaleService } from './worlds-shared/oidc.ts';
 import { centralProof } from './worlds-shared/linking.ts';
 import { PostgresAuthStore } from './worlds-shared/postgres-store.ts';
 import { receiveSessionRevocation, sessionEventPublicKey, sessionRevocationPath } from './worlds-shared/session-revocation.ts';
@@ -13,6 +13,7 @@ import {approvedProfile,consumeApprovedProfile} from './worlds-approved';
 import { isWorldsProductionDatabase, WORLDS_PRODUCTION_ORIGIN, WORLDS_PRODUCTION_VARS } from './worlds-production';
 
 export interface WorldsEnv {
+    WORLDS_LOCALE?: WorldsLocaleService;
     WORLDS_PRODUCTION_ENABLED?: string;
     WORLDS_PILOT_ENABLED?: string;
     WORLDS_PILOT_ORIGIN?: string;
@@ -96,6 +97,7 @@ export function worldsConfig(env: WorldsEnv, query: PgQuery): SlopWorldsConfig |
     return {
         origin, production, issuer: env.WORLDS_ISSUER, clientId: env.WORLDS_CLIENT_ID,
         algorithm: 'EdDSA', resource: env.WORLDS_RESOURCE, store: new SlopWorldsStore(query, !!sessionEventKey), sessionEventKey,
+        localePreference:production&&env.WORLDS_LOCALE?{service:env.WORLDS_LOCALE,returnPath:(_locale,next)=>next}:undefined,
         returnPaths: ['/auth/worlds'], signedOutPaths: {de: '/', en: '/'},
         legacyPasswordLink,
         reauthEnabled: legacyPasswordLink || (!production && env.WORLDS_REAUTH_ENABLED === 'true')
