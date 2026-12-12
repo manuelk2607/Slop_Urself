@@ -79,6 +79,15 @@
   wurden vor der Frist bewertet. Auch diese Konfiguration scheidet aus.
   Die beiden Kontextläufe sind Diagnosen an denselben synthetischen Motiven.
   [SingGuard-Gewichte](https://huggingface.co/inclusionAI/SingGuard-2b-GGUF/tree/4098bfc0be387b546a77df963b619be798e3e383)
+- Nächster CPU-Kandidat für die gemeinsame Bild- und Promptprüfung ist
+  Shieldstral 1.0 3B. Die lokale Ein-Pass-Diagnose verwendet dieselben
+  synthetischen Fälle und eine vollständige Frameprüfung unter derselben
+  Zeitgrenze. Der direkte Download der festgelegten öffentlichen GGUF-Dateien
+  für Decoder und Projektor lief ins Zeitlimit. Erst nach vollständigem
+  Download und SHA-256-Prüfung messen. Es gibt noch kein Modellurteil und keine
+  Änderung am produktiven Moderationspfad.
+  [Modellkarte](https://huggingface.co/mistralai/Shieldstral-1.0-3B)
+  [GGUF-Revision](https://huggingface.co/noctrex/Shieldstral-1.0-3B-GGUF/tree/c6baba9c3299630d7d6e3fdd40371683b5cb0e5c)
 
 ## KI-Freigabe ohne Warten auf die Supportanfrage, 12. Dezember 2026 (M17)
 
