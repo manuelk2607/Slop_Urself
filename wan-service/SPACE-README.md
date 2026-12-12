@@ -37,6 +37,16 @@ quota isolation, controlled runtime and separately scoped inference approval.
 The game release gate remains independently blocked until acceptance; model
 initialization is not a moderation, billing or inference qualification.
 
+The inactive producer refuses multipart uploads before parsing or storing an
+image, including while its model is loaded in preparation mode. During a live
+window an upload also needs the same verified personal ZeroGPU context as the
+job. Use separate dedicated directories for Gradio uploads and private videos.
+The producer checks both directories at startup and once a minute for media
+past its 15-minute retention limit, including abandoned uploads and untracked
+encoded files. Uploaded inputs are removed earlier once a valid job consumes
+them. The retention checks do not reset the replay fence or affect the game's
+separate archive. A stopped process resumes cleanup on its next start.
+
 The clean public validation copy additionally requires exactly two fixed HF
 subjects. Inference activation needs a canonical campaign UUID and an explicit
 expiry no more than six hours away. Expiry hides readiness and rejects before

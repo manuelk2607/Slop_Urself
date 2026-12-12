@@ -234,6 +234,9 @@ class AdapterTests(unittest.TestCase):
                 with patch.dict(os.environ,{'WAN_VALIDATION_EXPIRES_AT':'1'}):
                     self.assertFalse(client.get('/healthz').json()['generationAvailable'])
                     self.assertNotIn('slop_model',client.get('/config').json())
+                    result=client.post('/gradio_api/upload',headers={'authorization':'Bearer fixture'},files={'files':('a.png',b'fixture','image/png')})
+                    self.assertEqual(result.status_code,503)
+                    self.assertFalse(any((Path(root)/'uploads').iterdir()))
                     with self.assertRaises(gr.Error):function({},'The ball bounces.',1,50,5,'invalid',gr.Request())
                     infer.assert_not_called();identity.assert_not_called()
 
@@ -250,7 +253,68 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual([p['parameter_name'] for p in info],['input_image','prompt','seed','steps','duration_seconds','permit'])
                 self.assertEqual(client.get('/gradio_api/file=/etc/passwd').status_code,404)
                 self.assertEqual(client.post('/gradio_api/call/generate_video',json={}).status_code,404)
-                self.assertEqual(client.post('/gradio_api/upload',files={'files':('a.png',b'fixture','image/png')}).status_code,401)
+                self.assertEqual(client.post('/gradio_api/upload',files={'files':('a.png',b'fixture','image/png')}).status_code,503)
+                self.assertFalse(any((Path(root)/'uploads').iterdir()))
+
+    def test_http_upload_requires_matching_proxy_before_gradio_writes_images(self):
+        import app,base64,json
+        from fastapi.testclient import TestClient
+        spaces=types.SimpleNamespace(GPU=lambda **kwargs:lambda fn:fn)
+        with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private',
+                'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes',
+                'SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False'}),patch.dict(sys.modules,{'spaces':spaces}),\
+                patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',return_value='account-a'),patch.object(app,'infer') as infer:
+            api,ready=app.build_app()
+            self.assertTrue(ready)
+            upload_root=Path(root)/'uploads'
+            files={'files':('input.png',b'fixture image','image/png')}
+            def headers(actor):
+                payload=base64.urlsafe_b64encode(json.dumps({'sub':actor,'exp':int(time.time())+30}).encode()).decode().rstrip('=')
+                return {'x-slop-hf-authorization':'Bearer fixture','x-ip-token':'e30.'+payload+'.Zml4dHVyZQ'}
+            with TestClient(api) as client:
+                path='/gradio_api/upload'
+                self.assertEqual(client.post(path,files=files,headers=headers('account-b')).status_code,401)
+                self.assertFalse(any(upload_root.iterdir()))
+                accepted=client.post(path,files=files,headers=headers('account-a'))
+                self.assertEqual(accepted.status_code,200)
+                uploaded=Path(accepted.json()[0])
+                self.assertTrue(uploaded.is_relative_to(upload_root.resolve()))
+                self.assertEqual(uploaded.read_bytes(),b'fixture image')
+                self.assertEqual(client.get('/gradio_api/file='+str(uploaded)).status_code,404)
+                infer.assert_not_called()
+
+    def test_startup_and_idle_sweep_recover_prior_private_media_without_gpu(self):
+        import app,sqlite3,uuid
+        from contextlib import closing
+        from fastapi.testclient import TestClient
+        with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private',
+                'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'no',
+                'GRADIO_ANALYTICS_ENABLED':'False'}),patch.object(app,'MEDIA_SWEEP_SECONDS',0.05),patch.object(app,'infer') as infer:
+            api,ready=app.build_app()
+            self.assertFalse(ready)
+            upload=Path(root)/'uploads'; cache=upload/('a'*64); cache.mkdir()
+            outside=Path(root)/'unrelated'; outside.write_bytes(b'outside')
+            link=cache/'symlink.png'; link.symlink_to(outside)
+            orphan=Path(root)/'private'/(str(uuid.uuid4())+'.mp4')
+            stale=cache/'old.png'; partial=upload/'tmpa_b12345'; new=cache/'new.png'
+            old=time.time()-app.MEDIA_TTL_SECONDS-10
+            job_id=str(uuid.uuid4()); completed=Path(root)/'private'/(job_id+'.mp4')
+            completed.write_bytes(b'fresh file of expired job')
+            with closing(sqlite3.connect(root+'/jobs.sqlite')) as db,db:
+                db.execute('INSERT INTO jobs VALUES (?,?,?,?,?)',(job_id,'account-a','complete',str(completed),old))
+            for path in [orphan,stale,partial,outside]:
+                path.write_bytes(b'fixture');os.utime(path,(old,old))
+            new.write_bytes(b'current')
+            with TestClient(api):
+                for path in [completed,orphan,stale,partial]:self.assertFalse(path.exists())
+                with closing(sqlite3.connect(root+'/jobs.sqlite')) as db:
+                    self.assertEqual(db.execute('SELECT status,file FROM jobs WHERE id=?',(job_id,)).fetchone(),('complete',None))
+                self.assertTrue(new.is_file());self.assertTrue(link.is_symlink());self.assertTrue(outside.is_file())
+                os.utime(new,(old,old))
+                deadline=time.monotonic()+2
+                while new.exists() and time.monotonic()<deadline:time.sleep(0.01)
+                self.assertFalse(new.exists())
+                infer.assert_not_called()
 
     def test_waiting_public_job_with_depleted_budget_never_claims_or_allocates(self):
         import app

@@ -13,6 +13,40 @@ import uuid
 import threading
 from official import MODEL_ID, MODEL_REVISION
 
+MEDIA_TTL_SECONDS = 900
+
+
+def prune_upload_cache(upload_root, now=None):
+    root = Path(upload_root)
+    cutoff = (time.time() if now is None else now) - MEDIA_TTL_SECONDS
+    if not root.is_dir():
+        return
+    for cached in root.iterdir():
+        if cached.is_symlink():
+            continue
+        if re.fullmatch(r'[a-f0-9]{64}', cached.name) and cached.is_dir():
+            for path in cached.iterdir():
+                _remove_stale_file(path, cutoff)
+        elif re.fullmatch(r'tmp[a-z0-9_]{8}', cached.name):
+            # Gradio's multipart staging file may survive a process crash.
+            _remove_stale_file(cached, cutoff)
+
+
+def prune_orphan_videos(output_root):
+    cutoff = time.time() - MEDIA_TTL_SECONDS
+    # Encoding may have written a file before the recorder was updated.
+    for path in Path(output_root).glob('*.mp4'):
+        if re.fullmatch(r'[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}', path.stem):
+            _remove_stale_file(path, cutoff)
+
+
+def _remove_stale_file(path, cutoff):
+    try:
+        if not path.is_symlink() and path.is_file() and path.stat().st_mtime < cutoff:
+            path.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass
+
 
 def proxy_user_format(payload):
     """Structural diagnostic only; never return a token, principal or IP value."""
@@ -229,17 +263,19 @@ class JobLedger:
 
     def owns_file(self, file, subject):
         with self.lock:
-            return bool(self.db.execute("SELECT 1 FROM jobs WHERE file=? AND subject=? AND status='complete' AND created>?", (str(file),subject,time.time()-900)).fetchone())
+            return bool(self.db.execute("SELECT 1 FROM jobs WHERE file=? AND subject=? AND status='complete' AND created>?", (str(file),subject,time.time()-MEDIA_TTL_SECONDS)).fetchone())
 
     def completed_file(self, job_id):
         with self.lock:
-            row = self.db.execute("SELECT file FROM jobs WHERE id=? AND status='complete' AND created>?", (job_id,time.time()-900)).fetchone()
+            row = self.db.execute("SELECT file FROM jobs WHERE id=? AND status='complete' AND created>?", (job_id,time.time()-MEDIA_TTL_SECONDS)).fetchone()
             return Path(row[0]) if row else None
 
     def prune(self, output_root):
         root = Path(output_root).resolve()
         with self.lock:
-            expired = self.db.execute("SELECT id,file FROM jobs WHERE file IS NOT NULL AND created<?", (time.time()-900,)).fetchall()
+            now = time.time()
+            cutoff = now - MEDIA_TTL_SECONDS
+            expired = self.db.execute("SELECT id,file FROM jobs WHERE file IS NOT NULL AND created<=?", (cutoff,)).fetchall()
             for job_id, name in expired:
                 path = Path(name)
                 if path.parent.resolve() == root and path.name == job_id + '.mp4' and not path.is_symlink():
@@ -247,7 +283,7 @@ class JobLedger:
                 self.db.execute('UPDATE jobs SET file=NULL WHERE id=?', (job_id,))
             # Expired permits cannot reallocate. Retain uncertain one-shot fences
             # much longer than the five-minute signed-permit validity window.
-            self.db.execute('DELETE FROM jobs WHERE created<?', (time.time()-86400,))
+            self.db.execute('DELETE FROM jobs WHERE created<?', (now-86400,))
             self.db.commit()
 
     def close(self):
@@ -261,7 +297,7 @@ def media_capability(job_id, expires, secret):
 def validate_media_capability(job_id, expires, signature, secret, now=None):
     now = time.time() if now is None else now
     try:
-        valid = str(uuid.UUID(job_id)) == job_id and type(expires) is int and now < expires <= now+900
+        valid = str(uuid.UUID(job_id)) == job_id and type(expires) is int and now < expires <= now+MEDIA_TTL_SECONDS
     except (ValueError, TypeError):
         valid = False
     return bool(valid and len(secret)>=32 and isinstance(signature,str) and re.fullmatch(r'[a-f0-9]{64}',signature)

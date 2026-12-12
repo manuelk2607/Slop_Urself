@@ -9,17 +9,21 @@ import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import time
 from contextlib import asynccontextmanager
 from urllib.request import Request
 from urllib.parse import urlencode
 from official import manifest, parameters, load_pipeline, infer
 from producer import write_video
-from jobs import JobLedger, ProxyObservation, validate_permit, media_capability, validate_media_capability, validation_window, validate_proxy_token, proxy_user_format, proxy_actor_relation
+from jobs import (JobLedger, MEDIA_TTL_SECONDS, ProxyObservation, prune_orphan_videos, prune_upload_cache, validate_permit,
+                  media_capability, validate_media_capability, validation_window, validate_proxy_token,
+                  proxy_user_format, proxy_actor_relation)
 
 PUBLIC_VALIDATION_SPACE='Manuel2607/SlopUrself-Wan22-Validated'
 CONTROLLED_SPACES={'Manuel2607/SlopUrself-Wan22-GPU-Test',PUBLIC_VALIDATION_SPACE}
 GPU_DURATION_SECONDS = 120
+MEDIA_SWEEP_SECONDS = 60
 
 
 def personal_authorization(request):
@@ -198,6 +202,7 @@ def claim_on_game(permit):
 
 
 def build_app():
+    import anyio
     import gradio as gr
     from fastapi import FastAPI, Request as HttpRequest, HTTPException
     from fastapi.responses import FileResponse, JSONResponse
@@ -209,9 +214,12 @@ def build_app():
         raise ValueError('A dedicated producer secret is required')
     validation_subjects()
     lock=manifest()
-    upload_root=Path(os.environ.get('GRADIO_TEMP_DIR','/tmp/slop-wan/uploads'))
+    upload_root=Path(os.environ.get('GRADIO_TEMP_DIR','/tmp/slop-wan/uploads')).resolve()
     os.environ['GRADIO_TEMP_DIR']=str(upload_root)
-    output_root=Path(os.environ.get('WAN_OUTPUT_DIR','/tmp/slop-wan/private'))
+    output_root=Path(os.environ.get('WAN_OUTPUT_DIR','/tmp/slop-wan/private')).resolve()
+    if upload_root.is_relative_to(output_root) or output_root.is_relative_to(upload_root):
+        raise ValueError('Use separate private upload and output roots')
+    upload_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     output_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     ledger=JobLedger(os.environ.get('WAN_JOB_DB','/tmp/slop-wan/jobs.sqlite'))
     gpu=None;registered_gpu=None;model_loaded=False
@@ -282,9 +290,9 @@ def build_app():
         finally:
             if authorized_input and path is not None:
                 path.unlink(missing_ok=True)
+        video=output_root/(job_id+'.mp4')
         try:
             frames=gpu(image,prompt,seed,steps,duration_seconds)
-            video=output_root/(job_id+'.mp4')
             write_video(frames,video,expected_frames=121,fps=24)
             if video.stat().st_size>15*1024*1024:
                 video.unlink(missing_ok=True);raise ValueError('Oversized output')
@@ -297,13 +305,15 @@ def build_app():
             return {'url':f'https://{host}/private-videos/{job_id}.mp4?{query}'}
         except Exception:
             # The durable reserved fence remains even on timeout/lost result.
+            try:video.unlink(missing_ok=True)
+            except OSError:print('{"event":"private_media_cleanup_failed"}',flush=True)
             raise gr.Error('Video request failed or status unknown; do not submit it again') from None
     def check_hf_context(request: gr.Request, profile: gr.OAuthProfile | None):
         from gradio.context import LocalContext
         return browser_context_evidence(request, LocalContext.request.get(None), scheduler_proxy_token(), profile)
 
     browser_functions=()
-    with gr.Blocks() as demo:
+    with gr.Blocks(delete_cache=(MEDIA_SWEEP_SECONDS, MEDIA_TTL_SECONDS)) as demo:
         gr.Markdown('Controlled Wan producer. The game provides moderation, personal authorization and signed requests.')
         fields=[gr.JSON(label='Uploaded image'),gr.Textbox(label='Exact moderated prompt'),gr.Number(value=1,precision=0,label='Seed'),
             gr.Number(value=50,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
@@ -320,10 +330,33 @@ def build_app():
     if gpu is not None:
         demo.config['slop_model']={'id':lock['id'],'revision':lock['revision']}
     demo.queue(max_size=4,default_concurrency_limit=1)
+
+    async def sweep_private_media():
+        for sweep in (ledger.prune, prune_orphan_videos):
+            try:await anyio.to_thread.run_sync(sweep, output_root)
+            except (OSError, sqlite3.Error):print('{"event":"private_media_cleanup_failed"}',flush=True)
+        # Gradio moves completed uploads into the digest directory synchronously
+        # on this loop. Sweep here so a new upload cannot replace a checked path
+        # between the age check and the unlink.
+        try:
+            prune_upload_cache(upload_root)
+            demo.upload_file_set.difference_update(path for path in tuple(demo.upload_file_set) if not Path(path).exists())
+        except OSError:
+            print('{"event":"private_media_cleanup_failed"}',flush=True)
+
+    async def maintain_private_media():
+        while True:
+            await anyio.sleep(MEDIA_SWEEP_SECONDS)
+            await sweep_private_media()
+
     @asynccontextmanager
     async def lifespan(_app):
         try:
-            yield
+            await sweep_private_media()
+            async with anyio.create_task_group() as tasks:
+                tasks.start_soon(maintain_private_media)
+                try:yield
+                finally:tasks.cancel_scope.cancel()
         finally:
             ledger.close()
     app=FastAPI(lifespan=lifespan)
@@ -406,6 +439,8 @@ def build_app():
         if '/file=' in path or path.startswith('/file/') or '/stream/' in path:
             return JSONResponse({'error':'not_found'},status_code=404)
         if path.endswith('/upload') or path.endswith('/queue/join'):
+            if path.endswith('/upload') and not generation_available():
+                return JSONResponse({'error':'generation_unavailable'},status_code=503)
             try:
                 if request.headers.get('content-length') and int(request.headers['content-length'])>11*1024*1024:
                     raise ValueError('Oversized upload')
@@ -424,9 +459,15 @@ def build_app():
                         # Its profile comes from Gradio's HF OAuth session.
                         return await call_next(request)
                     if not isinstance(data,list) or len(data)!=6:raise ValueError('Invalid queue payload')
-                await run_in_threadpool(hf_subject,personal_authorization(request))
+                if not generation_available():
+                    return JSONResponse({'error':'generation_unavailable'},status_code=503)
+                subject=await run_in_threadpool(hf_subject,personal_authorization(request),
+                                                require_free_account=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE)
                 if path.endswith('/queue/join'):
                     input_path(data[0],upload_root)
+                else:
+                    # Check before Gradio reads or stores multipart data.
+                    await run_in_threadpool(verified_proxy_payload,request,subject)
             except Exception:
                 return JSONResponse({'error':'unauthorized'},status_code=401)
         if request.method=='POST' and any(marker in path for marker in ('/call/','/run/','/api/')):
