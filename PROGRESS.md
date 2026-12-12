@@ -1,5 +1,18 @@
 # Slop Urself – Worlds-Integration
 
+## Zentrale Sprachpräferenz beim Worlds-Login, 12. Dezember 2026
+
+Die Worlds-Anmeldung übernimmt die zentrale Sprache für die bereits
+übersetzten Konto- und Anmeldungstexte. Lokale Spieloberflächen mit nur
+deutschen Texten verwenden ihre vorhandenen Texte. Chromium (1440 px),
+WebKit (375 px), Unit-Tests, Typprüfung und Worker-Trockenlauf bestanden.
+Commit `767e79d` ist als Worker
+`e26e8536-465b-48da-b319-1df0502b1b26` produktiv. Rücknahmeversion
+`e37d31e8-9ab9-4f0a-afc1-2d1e2065b667`. Die bereinigte Veröffentlichung
+lieferte beide Kontosprachen, die Worlds-Anmeldung und die bestehende
+Generierungssperre. Der zuvor mitgelieferte Header-Dateiduplikat-Pfad
+liefert HTTP 404. [GitHub-Prüfung](https://github.com/manuelk2607/Slop_Urself/actions/runs/48960913878)
+
 ## Direkter Proxy-Vergleich für ZeroGPU, 12. Dezember 2026 (M17)
 
 - Der vorhandene kostenlose Validierungs-Space kann jetzt im Vorbereitungsmodus

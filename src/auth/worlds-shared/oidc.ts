@@ -1,7 +1,10 @@
 import * as oauth from 'oauth4webapi';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { hash, type AuthStore, type Session } from './store.ts';
-export interface AuthConfig { origin:string; issuer:string; clientId:string; clientSecret?:string; reauthEnabled?:boolean; resource?:string; tokenAuthMethod?:'client_secret_basic'|'client_secret_post'; algorithm:string; store:AuthStore; returnPaths?:readonly string[]; signedOutPaths?:{de:string;en:string} }
+export type WorldsLocale = 'de' | 'en';
+export interface WorldsLocaleService { getLocale(issuer: string, subject: string): Promise<WorldsLocale | null> }
+export const WORLDS_LOCALE_COOKIE = '__Host-worlds-locale';
+export interface AuthConfig { origin:string; issuer:string; clientId:string; clientSecret?:string; reauthEnabled?:boolean; resource?:string; tokenAuthMethod?:'client_secret_basic'|'client_secret_post'; algorithm:string; store:AuthStore; returnPaths?:readonly string[]; signedOutPaths?:{de:string;en:string}; localePreference?: { service: WorldsLocaleService; returnPath(locale: WorldsLocale, next: string): string } }
 export const SESSION_COOKIE='__Host-worlds-session';
 const TX_COOKIE='__Host-worlds-transaction';
 export const token = () => oauth.generateRandomState();
@@ -89,7 +92,21 @@ export async function callback(request:Request,config:AuthConfig) {
   if(old) await config.store.deleteSession(await hash(old));
   await config.store.putSession(await hash(raw),{issuer:config.issuer,sub:claims.sub,email:typeof user.email==='string'?user.email:undefined,name:typeof user.name==='string'?user.name:undefined,sid:typeof claims.sid==='string'?claims.sid:undefined,csrf:token(),expires,authenticatedAt:typeof claims.auth_time==='number'?claims.auth_time*1000:undefined});
   // OAuth access/refresh/ID tokens never enter browser storage, cookies, URLs or the session database.
-  return redirect(tx.next,[cookie(TX_COOKIE,'',0),cookie(SESSION_COOKIE,raw,Math.floor((expires-Date.now())/1000))]);
+  const cookies = [cookie(TX_COOKIE,'',0),cookie(SESSION_COOKIE,raw,Math.floor((expires-Date.now())/1000))];
+  const preference = config.localePreference;
+  if (preference) {
+    try {
+      const locale = await preference.service.getLocale(config.issuer, claims.sub);
+      if (locale === 'de' || locale === 'en') {
+        const next = new URL(preference.returnPath(locale, tx.next), config.origin);
+        if (next.origin === config.origin && !next.pathname.startsWith('//')) {
+          cookies.push(`${WORLDS_LOCALE_COOKIE}=${locale}; Path=/; Max-Age=31536000; Secure; SameSite=Lax`);
+          return redirect(next.pathname + next.search + next.hash, cookies);
+        }
+      }
+    } catch { /* The preference service is optional for signing in. */ }
+  }
+  return redirect(tx.next, cookies);
 }
 export async function boundedBody(request:Request,limit:number) {
   if(Number(request.headers.get('content-length')??0)>limit)throw new Error('Request too large');
