@@ -52,6 +52,9 @@
   beim Warten auf die Stimmenanzeige in ein Zeitlimit. Derselbe Test
   bestand isoliert in lokalem WebKit mit Workerd und allen 81 Stimmen.
   [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/49100323270)
+- Der Zehn-Spieler-Test prüft jetzt zusätzlich die serverseitige Bestätigung
+  für jede Stimme. Der Test bestand lokal mit Workerd in Chromium und
+  WebKit mit je 81 bestätigten Stimmen. Die neue GitHub-Prüfung steht aus.
 
 ## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
 
