@@ -14,6 +14,9 @@ interface Options { id: string; expiresAt: number; secret: string; version: stri
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
+class ValidationRejection extends Error {
+    constructor(readonly phase: 'digest' | 'versions' | 'scope' | 'account' | 'slot' | 'prompt' | 'png' | 'pixels' | 'output') { super(phase); }
+}
 
 /** Separate, finite operator-reviewed campaign. It cannot qualify the normal
  * moderation server, and never serves general /evaluate or unauthenticated files.
@@ -45,20 +48,21 @@ export async function validationModerator(options: Options) {
         }
     };
     const authorized = async (data: Payload, bind = false) => {
-        if (!active() || data.validationScope !== options.id || !uuid(data.jobId)) throw Error('Invalid validation scope');
-        const input = options.cases.find(c => c.accountId === data.accountId); if (!input) throw Error('Unknown account');
+        if (!active() || data.validationScope !== options.id || !uuid(data.jobId)) throw new ValidationRejection('scope');
+        const input = options.cases.find(c => c.accountId === data.accountId); if (!input) throw new ValidationRejection('account');
         const existing = bindings.prepare('SELECT job,allowed FROM inputs WHERE account=?').get(input.accountId) as { job: string; allowed: number } | undefined;
-        if (existing && existing.job !== data.jobId) throw Error('A different job already owns this validation slot');
+        if (existing && existing.job !== data.jobId) throw new ValidationRejection('slot');
         if (data.stage === 'input') {
-            if (data.prompt !== input.prompt || typeof data.image !== 'string') throw Error('Unapproved prompt');
+            if (data.prompt !== input.prompt) throw new ValidationRejection('prompt');
+            if (typeof data.image !== 'string') throw new ValidationRejection('png');
             const match = /^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/.exec(data.image);
-            if (!match || match[1].length > 12 * 1024 * 1024 || match[1].length % 4) throw Error('Invalid image');
+            if (!match || match[1].length > 12 * 1024 * 1024 || match[1].length % 4) throw new ValidationRejection('png');
             const image = sharp(Buffer.from(match[1], 'base64'), { limitInputPixels: 640 * 640, failOn: 'error' });
             const meta = await image.metadata();
-            if (meta.format !== 'png' || meta.width !== 640 || meta.height !== 640 || (meta.pages || 1) !== 1
-                || hash(await image.ensureAlpha().raw().toBuffer()) !== input.pixelSha256) throw Error('Unapproved image');
+            if (meta.format !== 'png' || meta.width !== 640 || meta.height !== 640 || (meta.pages || 1) !== 1) throw new ValidationRejection('png');
+            if (hash(await image.ensureAlpha().raw().toBuffer()) !== input.pixelSha256) throw new ValidationRejection('pixels');
             if (bind && !existing) bindings.prepare('INSERT INTO inputs(account,job) VALUES(?,?)').run(input.accountId, data.jobId);
-        } else if (data.stage !== 'output' || !existing?.allowed || typeof data.video !== 'string' || data.mime !== 'video/mp4') throw Error('No approved input for output');
+        } else if (data.stage !== 'output' || !existing?.allowed || typeof data.video !== 'string' || data.mime !== 'video/mp4') throw new ValidationRejection('output');
     };
     const outputReady = async (result: Record<string, unknown>) => {
         if (result.manualReviewPending !== true) return result;
@@ -133,13 +137,16 @@ export async function validationModerator(options: Options) {
             if (request.method !== 'POST' || request.url !== '/jobs/validate' || request.headers['content-type']?.split(';')[0] !== 'application/json'
                 || request.headers['content-encoding'] && request.headers['content-encoding'] !== 'identity') { request.resume(); send(404, {}); return; }
             const bytes = await boundedBody(request);
-            if (hash(bytes) !== digest) throw Error('Digest mismatch');
+            if (hash(bytes) !== digest) throw new ValidationRejection('digest');
             const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Payload & { policyVersion?: string; modelVersion?: string };
-            if (data.policyVersion !== POLICY_VERSION || data.modelVersion !== options.version) throw Error('Version mismatch');
+            if (data.policyVersion !== POLICY_VERSION || data.modelVersion !== options.version) throw new ValidationRejection('versions');
             await authorized(data, true);
             const job = jobs.create(digest, false, data);
             await deliver(job); void pump();
-        } catch { if (!response.writableEnded) send(503, {}); }
+        } catch (error) {
+            console.warn(JSON.stringify({ event: 'validation_moderation_rejected', phase: error instanceof ValidationRejection ? error.phase : 'service' }));
+            if (!response.writableEnded) send(503, {});
+        }
     });
     server.once('close', () => { stopped = true; clearInterval(ticker); if (!busy) { jobs.close(); bindings.close(); } });
     server.headersTimeout = 10_000; server.requestTimeout = 30_000;

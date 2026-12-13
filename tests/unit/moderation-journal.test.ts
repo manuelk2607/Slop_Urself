@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { StoredModerationJournal } from '../../src/security/moderation-journal';
-import { moderateOutput, generationSafetyReady } from '../../src/security/moderation';
-import { moderationRequest } from '../../src/security/moderation-jobs';
+import { moderateInput, moderateOutput, generationSafetyReady } from '../../src/security/moderation';
+import { moderationRequest, ModerationRequestRejected } from '../../src/security/moderation-jobs';
 import { testModerationConfig } from '../support/moderation-fixture';
 import { ServiceDurableObject } from '../../src/server/cloudflare/services';
 
@@ -49,6 +49,38 @@ test('persisted uncertain intent recovers by digest after a lost reply, never an
         await assert.rejects(check()); await assert.rejects(check());
         assert.equal(posts, 1); assert.equal(lookup, 2);
         assert.equal((await new StoredModerationJournal(state).load(key))?.id, id);
+    } finally { globalThis.fetch = original; }
+});
+
+test('an explicit moderation rejection ends the input review immediately', async () => {
+    const state = storage(), original = globalThis.fetch, requests: string[] = [];
+    try {
+        globalThis.fetch = async (_url, options) => {
+            requests.push(options?.method || '');
+            return Response.json({}, { status: 503 });
+        };
+        await assert.rejects(moderateInput('fixture', 'Test prompt', { ...testModerationConfig,
+            MODERATION_URL: 'https://moderation.test/jobs/validate', moderationJournal: new StoredModerationJournal(state) }),
+        { code: 'moderation_rejected' });
+        assert.deepEqual(requests, ['POST']);
+    } finally { globalThis.fetch = original; }
+});
+
+test('a missing acknowledgement ticket stops after the grace period without resubmitting', async () => {
+    const state = storage(), original = globalThis.fetch, digest = 'd'.repeat(64), key = 'e'.repeat(64);
+    const journal = new StoredModerationJournal(state), requests: string[] = [];
+    try {
+        globalThis.fetch = async (url, options) => {
+            assert.equal(String(url), 'https://moderation.test/jobs/lookup');
+            requests.push(options?.method || '');
+            return Response.json({}, { status: 404 });
+        };
+        const check = () => moderationRequest('https://moderation.test/jobs/validate', 'fixture', '{}', digest, undefined, { key, journal });
+        await journal.save(key, { digest, expiresAt: Date.now() + 360_000 });
+        await assert.rejects(check(), /Moderation unavailable/);
+        await journal.save(key, { digest, expiresAt: Date.now() + 325_000 });
+        await assert.rejects(check(), ModerationRequestRejected);
+        assert.deepEqual(requests, ['GET', 'GET']);
     } finally { globalThis.fetch = original; }
 });
 

@@ -1,4 +1,4 @@
-import { moderationRequest } from './moderation-jobs';
+import { moderationRequest, ModerationRequestRejected } from './moderation-jobs';
 import { validationScope, type ValidationConfig } from './live-validation';
 export { validatePrompt } from '../shared/video-prompt';
 
@@ -11,7 +11,7 @@ export interface ModerationConfig extends ValidationConfig {
     moderationJournal?: import('./moderation-journal').ModerationJournal;
 }
 export class ModerationError extends Error {
-    constructor(readonly code: 'moderation_unavailable' | 'content_blocked' | 'content_review', message: string) { super(message); }
+    constructor(readonly code: 'moderation_unavailable' | 'moderation_rejected' | 'content_blocked' | 'content_review', message: string) { super(message); }
 }
 const unavailable = () => new ModerationError('moderation_unavailable', 'Die Inhaltsprüfung ist noch nicht eingerichtet oder vorübergehend nicht erreichbar. Es wird kein neuer KI-Auftrag gestartet.');
 const inFlight = new Map<string, Promise<void>>();
@@ -69,7 +69,13 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
         try {
             verdict = await moderationRequest(config.MODERATION_URL!, config.MODERATION_SECRET!, body, digest, undefined,
                 config.moderationJournal ? { journal: config.moderationJournal, key: await sha256(new TextEncoder().encode(key)) } : undefined, scope?.campaign.id) as Verdict;
-        } catch { throw unavailable(); }
+        } catch (error) {
+            if (error instanceof ModerationRequestRejected) {
+                console.warn(JSON.stringify({ type: 'moderation_rejected', stage, method: error.method, httpStatus: error.status }));
+                throw new ModerationError('moderation_rejected', 'Der Prüfdienst hat die Inhaltsprüfung abgebrochen.');
+            }
+            throw unavailable();
+        }
         if (!verdict || verdict.evaluationOnly !== undefined || verdict.digest !== digest || verdict.policyVersion !== config.MODERATION_POLICY_VERSION || verdict.modelVersion !== config.MODERATION_MODEL_VERSION) throw unavailable();
         if (scope ? verdict.validationScope !== scope.campaign.id : verdict.validationScope !== undefined) throw unavailable();
         if (verdict.decision === 'block') throw new ModerationError('content_blocked', 'Dieser Inhalt kann nach den Spielregeln nicht verarbeitet werden. Bitte wähle ein anderes Bild oder einen anderen Prompt.');

@@ -15,7 +15,7 @@ export async function service(env: Env, path: string, payload?: unknown) {
     if (!response.ok) {
         if (result.code === 'hf_required') throw new HfRequiredError();
         if (isHfOAuthCode(result.code)) throw new HfOAuthError(result.code, hfOAuthMessage(result.code));
-        if (['moderation_unavailable', 'content_blocked', 'content_review'].includes(result.code)) throw new ModerationError(result.code, result.error);
+        if (['moderation_unavailable', 'moderation_rejected', 'content_blocked', 'content_review'].includes(result.code)) throw new ModerationError(result.code, result.error);
         throw new HistoryError(result.error || 'KI- oder Videospeicher nicht erreichbar.', response.status);
     }
     return result;

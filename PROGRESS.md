@@ -159,9 +159,41 @@ Producer-Tests einschließlich realer Gradio-HTTP-Queue bestanden. Die neue
 Space-Revision `76f48463765dde14af80b3308a5a9fd6f5f7d9e6` wurde über Git-Ref
 und die Prüfsummen aller neun veröffentlichter Dateien bestätigt. Nur
 `app.py` unterscheidet sich gegenüber der letzten Space-Revision. Der
-Worker-Kandidat erwartet jetzt exakt diese Revision. Nächster Schritt:
-Vorbereitungsmodus und aktualisierten Worker verifizieren. Erst dann einen
-weiteren begrenzten Versuch mit beobachtbarer Fehlerphase durchführen.
+aktualisierte Worker erwartet jetzt exakt diese Revision. Live bestätigt:
+Space `RUNNING` auf Gratishardware, Modell geladen, Vorbereitungsmodus
+aktiv. Worker `a43d5440-4f21-4707-baa4-cb59282a2589` auf Basis von `91fb345`
+bestand alle 20 öffentlichen Prüfungen einschließlich aktiver KI-Sperre.
+Typprüfung, Build und workerd-Prüfungen für den neuen Pin bestanden.
+GitHub-Lauf `49169087525` bestand Safety-CPU, Chromium und WebKit.
+`91fb345` wurde per Fast-forward auf `main` veröffentlicht.
+Für die beiden bestätigten Profile ist das nächste begrenzte Fenster
+jetzt auf Worker `05663dbf-4f39-4b15-9d20-1e91dbad3161` aktiv. Alle 20
+öffentlichen Prüfungen bestanden, der exakte Moderator liefert mit
+Freigabe HTTP 200 und anonym HTTP 401. Die neue Space-Revision meldet
+`RUNNING` mit gepinntem Modell und 120 kostenlosen Sekunden je Auftrag.
+Vor der ersten Einreichung wechselte der Betreiber den Raum. Dieselbe
+Kampagne mit demselben Einmal-Ledger und unveränderten Kontozuordnungen
+wurde auf Worker `2984e9b9-8c39-496d-be2a-d9779799db3f` an den neuen Raum
+gebunden. Alle 20 öffentlichen Prüfungen bestanden erneut. Nächster
+Der Upload erreichte die persistente Warteansicht. Der Tunnel zählte
+eine Ablehnung mit HTTP 503 und anschließend wiederholte HTTP-404-Antworten.
+Beide Gesundheitsproben waren erfolgreich. Der Moderator hatte weder
+Eingabe noch Ausgabe angelegt. Der alte Worker suchte trotzdem bis zum
+Ablauf des lokalen Auftrags nach einem unbekannten Ticket. Der genaue
+Grund für die erste Ablehnung blieb im alten Moderator unbeobachtbar.
+Die Rücksetzversion `a43d5440-4f21-4707-baa4-cb59282a2589` wurde bestätigt,
+HF bestätigte den Wechsel zurück in den Vorbereitungsmodus.
+
+Eine ausdrückliche Ablehnung beendet die Inhaltsprüfung. Geht die
+Bestätigung beim Transport tatsächlich verloren, bleibt ein begrenztes
+Wiederfinden per Prüfsumme möglich. Dafür wird kein zweiter Auftrag
+abgesetzt. Ein fehlendes Ticket nach der Wartezeit beendet den Versuch
+mit einer Meldung in der gewählten Spielsprache. Der begrenzte Moderator
+und der Worker protokollieren feste Fehlerphasen und Statuscodes ohne
+geprüfte Inhalte oder Zugangsdaten. Die zwei synthetischen Eingaben passen
+weiterhin zum geprüften Nachweis. Nächster Schritt: die genaue Ablehnung
+mit der neuen Diagnose verifizieren. Es gibt weiterhin keinen echten
+Wan-Video- oder persönlichen Abrechnungsnachweis.
 
 
 ## Deutsch und Englisch im Spiel

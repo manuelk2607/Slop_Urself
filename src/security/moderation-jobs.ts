@@ -2,6 +2,13 @@ import { boundedJson } from '../server/body';
 import type { ModerationJournal } from './moderation-journal';
 
 class LostAcknowledgement extends Error {}
+export class ModerationRequestRejected extends Error {
+    constructor(readonly method: 'GET' | 'POST', readonly status: number) {
+        super('The moderation service rejected the request.');
+    }
+}
+const CHECKPOINT_TTL_MS = 360_000;
+const ACKNOWLEDGEMENT_GRACE_MS = 30_000;
 
 export async function moderationRequest(url: string, secret: string, body: string, digest: string,
     wait: (signal: AbortSignal) => Promise<void> = signal => new Promise((resolve, reject) => {
@@ -18,14 +25,20 @@ export async function moderationRequest(url: string, secret: string, body: strin
     const signal = AbortSignal.timeout(30_000);
     const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-content-sha256': digest, 'x-moderation-mode': 'validate', ...(validationId ? { 'x-live-validation': validationId } : {}) };
     const jobUrl = (id: string) => { const target = new URL(endpoint.href); target.pathname = endpoint.pathname.slice(0, -'validate'.length) + id; return target.href; };
-    const request = async (target: string, method: 'GET' | 'POST') => {
+    const request = async (target: string, method: 'GET' | 'POST', awaitingAcknowledgement = false) => {
         signal.throwIfAborted();
         let response: Response;
         try { response = await fetch(target, { method, redirect: 'manual', headers,
             ...(method === 'POST' ? { body } : {}), signal }); }
         catch (error) { if (method === 'POST') throw new LostAcknowledgement(); throw error; }
         if (![200, 202].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) {
-            await response.body?.cancel(); throw new Error('Moderation unavailable');
+            await response.body?.cancel();
+            const awaitingMissingTicket = awaitingAcknowledgement && response.status === 404;
+            if (durable && asynchronous && (method === 'POST'
+                || (response.status < 500 && response.status !== 429 && !awaitingMissingTicket))) {
+                throw new ModerationRequestRejected(method, response.status);
+            }
+            throw new Error('Moderation unavailable');
         }
         return { status: response.status, value: await boundedJson(response, 16_384) };
     };
@@ -34,14 +47,17 @@ export async function moderationRequest(url: string, secret: string, body: strin
         if (checkpoint && (checkpoint.digest !== digest || checkpoint.expiresAt <= Date.now()
             || (checkpoint.id !== undefined && !/^[a-f0-9-]{36}$/.test(checkpoint.id)))) throw new Error('Invalid stored moderation');
         let step, lookupOnly = Boolean(checkpoint && !checkpoint.id);
-        if (checkpoint) step = await request(jobUrl(checkpoint.id || 'lookup'), 'GET');
+        if (checkpoint) {
+            const withinGrace = Date.now() < checkpoint.expiresAt - CHECKPOINT_TTL_MS + ACKNOWLEDGEMENT_GRACE_MS;
+            step = await request(jobUrl(checkpoint.id || 'lookup'), 'GET', lookupOnly && withinGrace);
+        }
         else {
-            checkpoint = { digest, expiresAt: Date.now() + 360_000 };
+            checkpoint = { digest, expiresAt: Date.now() + CHECKPOINT_TTL_MS };
             // Persist intent before network I/O. After eviction, lookup the same
             // digest instead of repeating an uncertain POST.
             await durable.journal.save(durable.key, checkpoint);
             try { step = await request(url, 'POST'); }
-            catch (error) { if (!(error instanceof LostAcknowledgement)) throw error; lookupOnly = true; step = await request(jobUrl('lookup'), 'GET'); }
+            catch (error) { if (!(error instanceof LostAcknowledgement)) throw error; lookupOnly = true; step = await request(jobUrl('lookup'), 'GET', true); }
         }
         if (step.status === 200) {
             if (lookupOnly) throw new Error('Invalid moderation lookup');

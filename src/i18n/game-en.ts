@@ -401,6 +401,7 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     sharedImageMaybeRejected: "The shared image could not be approved. Try again.",
     sharedImageRejected: "The shared image could not be approved.",
     moderationPending: "Content review is temporarily unavailable. Scoring will wait.",
+    moderationRejected: "The moderation service stopped the content review.",
     invalidSession: "Invalid browser session.",
     accountDeleted: "This account has been deleted.",
     passwordProtected: "This profile is protected. Enter its password.",

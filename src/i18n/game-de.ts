@@ -399,6 +399,7 @@ export const gameDe = {
     sharedImageMaybeRejected: "Das gemeinsame Bild konnte nicht freigegeben werden. Bitte versuche es erneut.",
     sharedImageRejected: "Das gemeinsame Bild konnte nicht freigegeben werden.",
     moderationPending: "Die Inhaltsprüfung ist gerade nicht erreichbar. Die Wertung wartet.",
+    moderationRejected: "Der Prüfdienst hat die Inhaltsprüfung abgebrochen.",
     invalidSession: "Ungültige Browsersitzung.",
     accountDeleted: "Dieses Benutzerkonto wurde gelöscht.",
     passwordProtected: "Dieses Profil ist geschützt. Bitte gib dein Passwort ein.",
