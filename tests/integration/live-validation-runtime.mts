@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
@@ -80,6 +81,15 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     assert.equal(request.headers.get('x-slop-hf-authorization'), needsApplicationCredential ? authorization : null);
     if (needsApplicationCredential) assert.ok(url.pathname.startsWith(replica + '/'));
     const subject = authorization!.endsWith('-a') ? 'fixture-a' : 'fixture-b';
+    const grant = request.headers.get('x-slop-wan-transport');
+    if (path === '/gradio_api/upload' || path === '/gradio_api/queue/join') {
+        const [scope, id, expiry, signature] = grant?.split('.') || [];
+        assert.equal(scope, campaign.id);
+        assert.equal(id, subject === 'fixture-a' ? jobA : jobB);
+        assert.ok(Number(expiry) * 1000 > Date.now());
+        const fingerprint = createHash('sha256').update(authorization!).digest('hex');
+        assert.equal(signature, createHmac('sha256', secret).update(`wan-validation-transport-v1:${scope}.${id}.${expiry}.${subject}.${fingerprint}`).digest('hex'));
+    } else assert.equal(grant, null);
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject, type: 'user', isPro: mode === 'paid-plan' });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({
         base: 300, current: mode === 'quota-spent-during-upload' && uploaded ? 119 : 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
@@ -92,8 +102,8 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     });
     if (path === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } }, { headers: { 'x-proxied-replica': 'wan-fixture' } });
     if (path === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
-    if (path === '/identity') return Response.json({ personalIdentityVerified: true, proxySubjectMatches: mode !== 'proxy-unbound',
-        proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
+    if (path === '/identity') return Response.json({ personalIdentityVerified: true, proxySubjectMatches: false,
+        testTransportVerified: mode !== 'proxy-unbound', proxyClaimKeys: ['user'], billingVerified: false, gpuCalls: 0 });
     if (path === '/gradio_api/upload') { uploaded = true; return Response.json(['/tmp/fixture/input.png']); }
     if (path === '/gradio_api/queue/join') {
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);

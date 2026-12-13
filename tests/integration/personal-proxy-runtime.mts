@@ -67,7 +67,8 @@ const runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false 
         || request.headers.get('x-hf-authorization') !== authorization;
     assert.equal(request.headers.get('authorization'), alternative ? null : authorization);
     if (mode === 'redirect') return new Response(null, { status: 302, headers: { location: 'https://never-forward.test/collect' } });
-    return Response.json({ personalIdentityVerified: true, proxySubjectMatches: mode !== 'unbound', proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
+    return Response.json({ personalIdentityVerified: true, proxySubjectMatches: mode !== 'unbound', testTransportVerified: mode !== 'unbound',
+        proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
 } } } }] });
 try {
     assert.deepEqual(await (await runtime.dispatchFetch('https://test/construction')).json(), { errorModeRejected: true, manual: 'manual' });

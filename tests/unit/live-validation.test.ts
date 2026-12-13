@@ -92,7 +92,7 @@ test('real HTTP/Services claims require durable admission and personal scope; pu
 test('readiness is read-only and refuses preparation, moderator mismatch and foreign HF ownership before reserving any slot', async t => {
     const c = campaign(), storage = store(), calls: string[] = [];
     const service = new ServiceDurableObject({ storage } as never, { ...env(c), AWS_ACCESS_KEY_ID: 'isolated', AWS_SECRET_ACCESS_KEY: 'isolated', AWS_ENDPOINT_URL_S3: 'https://storage.test' } as never);
-    let mode: 'preparation' | 'foreign' | 'moderator' | 'paid-plan' | 'ready' = 'preparation';
+    let mode: 'preparation' | 'foreign' | 'moderator' | 'paid-plan' | 'unbound' | 'ready' = 'preparation';
     t.mock.method(HfConnections.prototype, 'credential', async (_connection: string, accountId: string) => ({ accountId, subject: mode === 'foreign' ? 'someone-else' : c.members.find(m => m.accountId === accountId)!.subject, token: 'isolated-' + accountId }));
     t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
         assert.equal(options?.method || 'GET', 'GET'); const url = input instanceof Request ? input.url : String(input); calls.push(url);
@@ -113,10 +113,10 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
         assert.ok(c.members.some(m => headers.get('x-hf-authorization') === `Bearer isolated-${m.accountId}`));
         assert.equal(headers.get('authorization'), headers.get('x-hf-authorization'));
         assert.equal(headers.get('x-slop-hf-authorization'), headers.get('x-hf-authorization'));
-        return Response.json({ personalIdentityVerified: true, proxySubjectMatches: true, proxyClaimKeys: ['sub'], billingVerified: false, gpuCalls: 0 });
+        return Response.json({ personalIdentityVerified: true, proxySubjectMatches: false, testTransportVerified: mode !== 'unbound', proxyClaimKeys: ['user'], billingVerified: false, gpuCalls: 0 });
     });
     const request = () => new Request('https://internal/security/validation/ready', { method: 'POST', body: JSON.stringify({ code: c.room, participants: c.members.map((m, i) => ({ id: 'player-' + i, accountId: m.accountId, hfConnectionId: 'connection-' + i })) }) });
-    for (const state of ['preparation', 'foreign', 'moderator', 'paid-plan', 'ready'] as const) {
+    for (const state of ['preparation', 'foreign', 'moderator', 'paid-plan', 'unbound', 'ready'] as const) {
         mode = state; assert.equal((await service.fetch(request())).status, state === 'ready' ? 200 : state === 'foreign' ? 403 : 503);
         assert.equal(storage.data.size, 0, 'Preflight cannot consume a GPU slot, quota reservation or producer claim');
     }

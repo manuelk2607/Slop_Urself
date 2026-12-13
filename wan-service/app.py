@@ -168,15 +168,56 @@ def verified_proxy_payload(request,subject):
         return payload,'canonical-name'
 
 
-def require_personal_gpu_context(request,subject):
+def validation_edge_token(request,authorization,subject):
+    # On the two-account test Space the Worker sends the same bearer to HF's
+    # documented proxy and to our app. Do not infer identity from JWT strings.
+    if (request.headers.get('authorization')!=authorization
+            or request.headers.get('x-slop-hf-authorization')!=authorization
+            or request.headers.get('x-hf-authorization',authorization)!=authorization
+            or request.headers.get('cookie')):
+        raise ValueError('Personal proxy and application credentials differ')
+    token=request.headers.get('x-ip-token')
+    payload=validate_proxy_token(token)
+    if 'exp' not in payload or proxy_user_format(payload) not in {'hex-id','uuid','other-string'}:
+        raise ValueError('No authenticated ZeroGPU context')
+    if any(key in payload and payload[key]!=subject for key in ('sub','userId','user_id')):
+        raise ValueError('Conflicting ZeroGPU subject claim')
+    if payload['user']!=subject and payload['user'] in validation_subjects():
+        raise ValueError('Another approved account appears as the ZeroGPU actor')
+    return token
+
+
+def validation_transport_job(request,authorization,subject,secret):
+    token=validation_edge_token(request,authorization,subject)
+    grant=request.headers.get('x-slop-wan-transport','')
+    match=re.fullmatch(r'([a-f0-9-]{36})\.([a-f0-9-]{36})\.([0-9]{10})\.([a-f0-9]{64})',grant)
+    if not match or not validation_window():raise ValueError('No active signed test transport')
+    campaign,job,expires,proof=match.groups()
+    if campaign!=os.environ.get('WAN_VALIDATION_CAMPAIGN_ID') or str(uuid.UUID(job))!=job or not time.time()<int(expires)<=time.time()+120:
+        raise ValueError('Wrong test transport scope')
+    fingerprint=hashlib.sha256(authorization.encode()).hexdigest()
+    message=f'wan-validation-transport-v1:{campaign}.{job}.{expires}.{subject}.{fingerprint}'
+    expected=hmac.new(secret.encode(),message.encode(),hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected,proof):raise ValueError('Wrong test transport signature')
+    return token,job
+
+
+def require_personal_gpu_context(request,subject,validation_secret=None):
     # Gradio and the pinned scheduler maintain separate per-request contexts.
     from gradio.context import LocalContext
     actual=LocalContext.request.get(None)
     if actual is None or personal_authorization(actual)!=personal_authorization(request) or actual.headers.get('x-ip-token')!=request.headers.get('x-ip-token'):
         raise ValueError('Personal Gradio context missing or changed; no GPU request')
-    verified_proxy_payload(actual,subject)
+    if validation_secret is None:
+        verified_proxy_payload(actual,subject)
+        job=None
+    else:
+        if actual.headers.get('x-slop-wan-transport')!=request.headers.get('x-slop-wan-transport'):
+            raise ValueError('Personal transport changed before allocation')
+        _,job=validation_transport_job(actual,personal_authorization(actual),subject,validation_secret)
     if os.environ.get('SYSTEM')=='spaces' and scheduler_proxy_token()!=actual.headers.get('x-ip-token'):
         raise ValueError('Personal scheduler context missing or changed; no GPU request')
+    return job
 
 
 def scheduler_proxy_token():
@@ -399,7 +440,7 @@ def build_app():
             authorization=personal_authorization(request)
             bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
             subject=hf_subject(authorization,require_free_account=bounded_test)
-            require_personal_gpu_context(request,subject)
+            transport_job=require_personal_gpu_context(request,subject,secret) if bounded_test else require_personal_gpu_context(request,subject)
             path=input_path(input_image,upload_root)
             data=path.read_bytes()
             if data[:8]!=b'\x89PNG\r\n\x1a\n':
@@ -411,6 +452,7 @@ def build_app():
                 parameters(prompt,*decoded.size,seed,steps,duration_seconds)
                 decoded.load(); image=decoded.convert('RGB')
             job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
+            if bounded_test and transport_job!=job_id:raise ValueError('Signed transport and moderated input disagree')
             authorized_input=True
             if bounded_test:
                 # The Worker checked before queueing. The caller's budget may
@@ -567,7 +609,10 @@ def build_app():
             subject=hf_subject(authorization)
             stage='personal_proxy_context_unavailable'
             payload=validate_proxy_token(request.headers.get('x-ip-token'))
-            failure=None;relation=None
+            failure=None;relation=None;transport_verified=False
+            if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE:
+                try:validation_edge_token(request,authorization,subject);transport_verified=True
+                except ValueError:pass
             try:_,binding=verified_proxy_payload(request,subject);bound=True
             except ProxyBindingError as error:bound=False;binding='unverified';failure=str(error);relation=error.relation
             except Exception:bound=False;binding='unverified';failure='context_unavailable'
@@ -581,6 +626,7 @@ def build_app():
                 **received,'gpuCalls':0}),flush=True)
             return JSONResponse({'personalIdentityVerified':True,'proxySubjectMatches':bound,'proxyClaimKeys':keys,
                 'proxyUserFormat':proxy_user_format(payload),'proxyBindingFailure':failure,'proxyActorRelation':relation,
+                **({'testTransportVerified':transport_verified} if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE else {}),
                 'billingVerified':False,'gpuCalls':0},headers={'cache-control':'no-store'})
         except Exception:
             print(json.dumps({'event':'identity_preflight_rejected','code':stage,**received,'gpuCalls':0}),flush=True)
@@ -623,11 +669,13 @@ def build_app():
                     if not isinstance(data,list) or len(data)!=6:raise ValueError('Invalid queue payload')
                 if not generation_available():
                     return JSONResponse({'error':'generation_unavailable'},status_code=503)
-                subject=await run_in_threadpool(hf_subject,personal_authorization(request),
-                                                require_free_account=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE)
+                bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+                authorization=personal_authorization(request)
+                subject=await run_in_threadpool(hf_subject,authorization,require_free_account=bounded_test)
+                if bounded_test:validation_transport_job(request,authorization,subject,secret)
                 if path.endswith('/queue/join'):
                     input_path(data[0],upload_root)
-                else:
+                elif not bounded_test:
                     # Check before Gradio reads or stores multipart data.
                     await run_in_threadpool(verified_proxy_payload,request,subject)
             except Exception:

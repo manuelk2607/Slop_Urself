@@ -9,7 +9,7 @@ import { GradioProviderError as AiProviderError, isGradioEventId, readQueueResul
 import { logAiEvent, type AiTelemetry } from './telemetry';
 import type { AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
-import { officialPermit, requireControlledWan } from './official-producer';
+import { officialPermit, requireControlledWan, validationTransportPermit } from './official-producer';
 import { validationScope, validationMember, validationInput } from '../security/live-validation';
 import { personalHfHeaders } from './personal-headers';
 import { probePersonalProxy } from './personal-proxy';
@@ -283,10 +283,15 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             else throw new ProviderTrustError();
             // Validate before uploading, including the requested minimum duration.
             orderProviderValues(parameters, buildProviderValues(provider, prompt, null, config));
+            let transportHeaders: Record<string, string> = {};
             if (controlledOrigin) {
                 // Verify the exact executing replica before sharing an image.
                 const proof = await probePersonalProxy(config.HF_TOKEN!, 'personal', root).catch(() => { throw new ProviderTrustError(); });
-                if (!proof.proxySubjectMatches) throw new ProviderTrustError();
+                if (validation) {
+                    if (proof.testTransportVerified !== true || !validation.jobId || !subject) throw new ProviderTrustError();
+                    transportHeaders = { 'X-Slop-Wan-Transport': await validationTransportPermit(config.WAN_PRODUCER_SECRET!, validation.campaign.id,
+                        validation.jobId, subject, config.HF_TOKEN!) };
+                } else if (!proof.proxySubjectMatches) throw new ProviderTrustError();
             }
             await allowAttempt?.(needed);
             progress(`${providerName(provider)} erstellt das Video...`, 'preparing');
@@ -295,7 +300,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             const filename = `input.${image.mime.split('/')[1]}`;
             form.append('files', new Blob([bytes], { type: image.mime }), filename);
             stage = 'upload';
-            const uploaded = await boundedJson(await get(`${root}/gradio_api/upload`, { method: 'POST', body: form }), 16_384) as unknown;
+            const uploaded = await boundedJson(await get(`${root}/gradio_api/upload`, { method: 'POST', headers: transportHeaders, body: form }), 16_384) as unknown;
             if (!Array.isArray(uploaded) || uploaded.length !== 1 || typeof uploaded[0] !== 'string' || !uploaded[0] || uploaded[0].length > 4096 || /[\p{Cc}\p{Cf}]/u.test(uploaded[0])) throw new Error('Hugging Face hat keinen gültigen Upload-Pfad geliefert.');
             // Upload can outlast a deployment. Recheck before the irreversible
             // generation POST; do not silently run a newly merged model.
@@ -317,7 +322,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             await lifecycle.saveJob?.(job);
             stage = 'submit';
             const started = await boundedJson(await get(`${root}/gradio_api/${queue ? 'queue/join' : `call${endpoint}`}`, {
-                method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(queue ? { data, fn_index: fnIndex, session_hash: job.sessionHash } : { data })
+                method: 'POST', headers: { 'content-type': 'application/json', ...transportHeaders }, body: JSON.stringify(queue ? { data, fn_index: fnIndex, session_hash: job.sessionHash } : { data })
             }), 16_384) as { event_id?: string };
             // A malformed POST response is ambiguous, just like a lost one.
             // Keep the persisted submitting job; never bind an unusable ID or

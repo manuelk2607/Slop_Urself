@@ -423,12 +423,12 @@ class AdapterTests(unittest.TestCase):
             upload.mkdir()
             image=upload/'image.png'
             Image.new('RGB',(640,640),'yellow').save(image)
-            token,_=permit(imageSha256=hashlib.sha256(image.read_bytes()).hexdigest())
+            token,body=permit(imageSha256=hashlib.sha256(image.read_bytes()).hexdigest())
             request=gr.Request(headers={'x-slop-hf-authorization':'Bearer personal-fixture'})
             with (patch.dict(os.environ,env),patch.dict(sys.modules,{'spaces':spaces}),
                     patch.object(app,'load_pipeline',return_value=object()),
                     patch.object(app,'hf_subject',return_value='account-a') as identity,
-                    patch.object(app,'require_personal_gpu_context'),
+                    patch.object(app,'require_personal_gpu_context',return_value=body['id']),
                     patch.object(app,'require_free_gpu_quota',side_effect=ValueError('Exhausted')) as quota,
                     patch.object(app.JobLedger,'reserve') as reserve,
                     patch.object(app,'claim_on_game') as claim,patch.object(app,'infer') as infer):
@@ -444,6 +444,59 @@ class AdapterTests(unittest.TestCase):
                 claim.assert_not_called()
                 infer.assert_not_called()
                 self.assertFalse(image.exists())
+
+    def test_scoped_signed_transport_blocks_swaps_and_anonymous_context_before_upload(self):
+        import app,base64,hmac,json,uuid
+        import gradio as gr
+        from fastapi.testclient import TestClient
+        from gradio.context import LocalContext
+
+        campaign,job=str(uuid.uuid4()),str(uuid.uuid4())
+        expires=int(time.time())+105
+        bearer='Bearer personal-fixture-a'
+        fingerprint=hashlib.sha256(bearer.encode()).hexdigest()
+        prefix=f'{campaign}.{job}.{expires}'
+        signature=hmac.new(SECRET.encode(),f'wan-validation-transport-v1:{prefix}.account-a.{fingerprint}'.encode(),hashlib.sha256).hexdigest()
+        def actor(user,**claims):
+            payload=json.dumps({'user':user,'exp':expires,**claims}).encode()
+            return 'e30.'+base64.urlsafe_b64encode(payload).decode().rstrip('=')+'.Zml4dHVyZQ'
+        headers={'authorization':bearer,'x-slop-hf-authorization':bearer,'x-ip-token':actor('opaque-provider-actor'),
+                 'x-slop-wan-transport':f'{prefix}.{signature}'}
+        spaces=types.SimpleNamespace(GPU=lambda **kwargs:lambda fn:fn)
+        with tempfile.TemporaryDirectory() as root:
+            env={'SPACE_ID':app.PUBLIC_VALIDATION_SPACE,'WAN_VALIDATION_ONLY':'yes','WAN_VALIDATION_SUBJECTS':'account-a,account-b',
+                 'WAN_VALIDATION_CAMPAIGN_ID':campaign,'WAN_VALIDATION_EXPIRES_AT':str(expires),'WAN_PREPARATION_ONLY':'no',
+                 'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite',
+                 'GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space'}
+            with (patch.dict(os.environ,env),patch.dict(sys.modules,{'spaces':spaces}),
+                  patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',side_effect=lambda auth,**kw:
+                      {'id':'account-a','name':'canonical-a'} if kw.get('include_username') else ('account-a' if auth==bearer else 'account-b')),
+                  patch.object(app,'claim_on_game') as claim,patch.object(app,'infer') as infer):
+                api,ready=app.build_app()
+                self.assertTrue(ready)
+                invalid=[{'x-slop-wan-transport':''},{'authorization':'Bearer foreign'}, {'x-hf-authorization':'Bearer foreign'},
+                         {'authorization':'Bearer foreign','x-slop-hf-authorization':'Bearer foreign'},
+                         {'cookie':'provider-session=foreign'}, {'x-ip-token':actor('anonymous')},
+                         {'x-ip-token':actor('opaque-provider-actor',sub='account-b')}, {'x-ip-token':actor('account-b')},
+                         {'x-slop-wan-transport':headers['x-slop-wan-transport'].replace(job,str(uuid.uuid4()))}]
+                with TestClient(api) as client:
+                    proof=client.get('/identity',headers=headers).json()
+                    self.assertTrue(proof['personalIdentityVerified']);self.assertTrue(proof['testTransportVerified'])
+                    self.assertFalse(proof['proxySubjectMatches']);self.assertEqual(proof['gpuCalls'],0)
+                    files={'files':('input.png',b'fixture image','image/png')}
+                    for changed in invalid:
+                        self.assertEqual(client.post('/gradio_api/upload',headers={**headers,**changed},files=files).status_code,401)
+                    self.assertFalse(any((Path(root)/'uploads').iterdir()))
+                    self.assertEqual(client.post('/gradio_api/upload',headers=headers,files=files).status_code,200)
+                request=gr.Request(headers=headers);context=LocalContext.request.set(request)
+                try:
+                    with patch.dict(os.environ,{'SYSTEM':'spaces'}),patch.object(app,'scheduler_proxy_token',return_value=headers['x-ip-token']) as scheduler:
+                        self.assertEqual(app.require_personal_gpu_context(request,'account-a',SECRET),job)
+                        scheduler.return_value=actor('another-context')
+                        with self.assertRaisesRegex(ValueError,'scheduler context'):
+                            app.require_personal_gpu_context(request,'account-a',SECRET)
+                finally:LocalContext.request.reset(context)
+                claim.assert_not_called();infer.assert_not_called()
 
     def test_real_http_private_media_range_and_durable_replay_fence_with_synthetic_encoder(self):
         import app

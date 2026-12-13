@@ -6,8 +6,9 @@
   über den Identitätsendpunkt des normalen Wan-Spielclients. Es kontrolliert
   die festgelegte kostenlose Space-Revision vor und nach den beiden
   Leseaufrufen. OAuth-Zugänge bleiben flüchtig. Es gibt keinen GPU-Aufruf.
-  Das vorige Prüffenster und seine Sitzungen waren nach der Unterbrechung
-  weg. Das neue Fenster ist erreichbar. Der Befund für beide Konten steht aus.
+  Beide erneut verbundenen Konten bestanden die echte HF-Kontoprüfung.
+  Für beide blieb `proxySubjectMatches=false` mit `actor_mismatch` und
+  `opaque-unrelated`. Die Kennung kann nicht als Konto-ID verwendet werden.
 - Die beiden bestätigten synthetischen Testmotive bestanden die erneute
   Eingabeprüfung mit ihrem effektiven Prompt und der aktuellen
   Moderationsimplementierung (`90ded04a…`). Zwei erlaubte Fälle, zwei
@@ -16,7 +17,8 @@
   wurden vor der Anbieteranfrage abgewiesen. Das Kampagnenwerkzeug bindet
   den lokalen Bericht an die beiden exakten PNG-Dateien, die effektiven
   Prompts und die Version der Prüfregeln. Die allgemeine Moderation für
-  Spielermedien und die Moderation realer Wan-Ausgaben bleiben offen.
+  Spielermedien und die Moderation realer Wan-Ausgaben bleiben offen. Der
+  lokale Bericht liegt unter `.local/audit-tests/live-qualification-a35b661b-c5b7-4b87-bc5a-a8d50756876f/report.json`.
 - GitHub-Lauf `49035872314` scheiterte im workerd-Vertragstest. Die alte
   Testannahme verbot `Authorization` auch auf den drei ausdrücklich
   erlaubten persönlichen Producer-Routen. Die korrigierte Prüfung erzwingt
@@ -25,8 +27,19 @@
 - Worker `e26e8536-465b-48da-b319-1df0502b1b26` bestand erneut 20 öffentliche
   Prüfungen. Der Space `dff8bc3d57dd2c330c431a324ba64d31de92ac70` meldet das
   gepinnte Modell geladen und bleibt im Vorbereitungsmodus. Die öffentliche
-  KI-Sperre ist aktiv. Als Nächstes folgt die Auswertung beider Antworten
-  des normalen Wan-Identitätsendpunkts nach erneuter HF-Freigabe.
+  KI-Sperre ist aktiv. `34ee56c` und der Merge `6960b56` sind auf GitHub.
+- Der begrenzte Paarversuch nutzt denselben dokumentierten HF-Transport
+  wie die gemessenen CUDA-Aufträge. Eine kurz gültige, serverseitig
+  signierte Freigabe bindet die Kampagne, Auftrags-ID, HF-Konto und denselben
+  persönlichen Bearer an Upload und Queue. Der Producer prüft die
+  übereinstimmenden Berechtigungsheader, aktive kampagnenspezifische
+  Freigabe und unveränderten Proxy-Kontext im Scheduler. Eingabesignatur,
+  kostenloses Einzelbudget, dauerhafter Einmal-Claim und Ausgabemoderation
+  bleiben erforderlich. Die allgemeine Zuordnungsprüfung bleibt strikt.
+  41 Producer-Tests, Arbeitspaket-Build und gezielte workerd-Prüfungen ohne
+  GPU decken Header-, Konto- und Jobtausch sowie fehlenden Kontext ab.
+  Nächster Schritt ist der Byteabgleich der neuen, noch deaktivierten
+  Space-Version und danach der echte Abgleich im begrenzten Spielraum.
 
 ## Deutsch und Englisch im Spiel
 

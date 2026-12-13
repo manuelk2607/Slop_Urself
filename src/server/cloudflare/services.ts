@@ -109,7 +109,7 @@ export class ServiceDurableObject {
                     if (credential.subject !== member.subject) throw new HfRequiredError();
                     await requireFreeValidationBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
                     const identity = await probePersonalProxy(credential.token);
-                    if (identity.personalIdentityVerified !== true || identity.proxySubjectMatches !== true) throw new Error('Persönliche ZeroGPU-Zuordnung nicht bestätigt.');
+                    if (identity.personalIdentityVerified !== true || identity.testTransportVerified !== true) throw new Error('Persönlicher ZeroGPU-Prüftransport nicht bestätigt.');
                 }
                 return json({ ready: true, gpuCalls: 0 });
             }

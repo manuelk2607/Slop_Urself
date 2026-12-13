@@ -54,6 +54,7 @@ export async function probePersonalProxy(token: string, transport: ReturnType<ty
         || result.proxyClaimKeys.some(k => typeof k !== 'string' || !/^[A-Za-z0-9_]{1,64}$/.test(k))) throw new Error('proxy_response_invalid');
     return { personalIdentityVerified: true, proxySubjectMatches: result.proxySubjectMatches,
         proxyClaimKeys: result.proxyClaimKeys as string[], billingVerified: false, gpuCalls: 0,
+        ...(typeof result.testTransportVerified === 'boolean' ? { testTransportVerified: result.testTransportVerified } : {}),
         ...(transport !== 'personal' ? { credentialRoute: transport } : {}),
         ...(typeof result.proxyUserFormat === 'string' && userFormats.has(result.proxyUserFormat) ? { proxyUserFormat: result.proxyUserFormat } : {}),
         ...(typeof result.proxyActorRelation === 'string' && actorRelations.has(result.proxyActorRelation) ? { proxyActorRelation: result.proxyActorRelation } : {}),
