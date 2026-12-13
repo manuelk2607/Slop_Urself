@@ -45,8 +45,12 @@
   auf HF-Revision `850d266764b0b769871063ba48d749070c383022` stimmten bytegenau
   überein. Das Testprogramm bestätigte danach erneut die getrennten HF-Konten,
   je sieben verbleibende Läufe und 297,29 beziehungsweise 298,92 kostenlose
-  GPU-Sekunden. Beim Upload lief noch der Start der Space-Version. Als Nächstes
-  folgen der nachweisliche Start dieser Revision und der begrenzte Spielraum.
+  GPU-Sekunden. Die aktuell ausgeführte HF-Revision ist jetzt
+  `850d266764b0b769871063ba48d749070c383022`. Ihr gepinntes Modell ist
+  geladen, der unautorisierte Upload meldet HTTP 503. Die echte Gradio-HTTP-
+  Warteschlange wurde separat mit dem signierten Transport und simuliertem
+  GPU-Callback geprüft. Als Nächstes folgt der begrenzte Spielraum mit den
+  zwei authentifizierten Profilen und Ausgabeprüfung.
 
 ## Deutsch und Englisch im Spiel
 

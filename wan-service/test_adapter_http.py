@@ -446,10 +446,11 @@ class AdapterTests(unittest.TestCase):
                 self.assertFalse(image.exists())
 
     def test_scoped_signed_transport_blocks_swaps_and_anonymous_context_before_upload(self):
-        import app,base64,hmac,json,uuid
+        import app,base64,hmac,io,json,uuid
         import gradio as gr
         from fastapi.testclient import TestClient
         from gradio.context import LocalContext
+        from PIL import Image
 
         campaign,job=str(uuid.uuid4()),str(uuid.uuid4())
         expires=int(time.time())+105
@@ -471,7 +472,9 @@ class AdapterTests(unittest.TestCase):
             with (patch.dict(os.environ,env),patch.dict(sys.modules,{'spaces':spaces}),
                   patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',side_effect=lambda auth,**kw:
                       {'id':'account-a','name':'canonical-a'} if kw.get('include_username') else ('account-a' if auth==bearer else 'account-b')),
-                  patch.object(app,'claim_on_game') as claim,patch.object(app,'infer') as infer):
+                  patch.object(app,'require_free_gpu_quota') as quota,patch.object(app,'claim_on_game') as claim,
+                  patch.object(app,'write_video',side_effect=lambda _,file,**kw:file.write_bytes(b'local-fixture')),
+                  patch.object(app,'infer') as infer):
                 api,ready=app.build_app()
                 self.assertTrue(ready)
                 invalid=[{'x-slop-wan-transport':''},{'authorization':'Bearer foreign'}, {'x-hf-authorization':'Bearer foreign'},
@@ -483,11 +486,26 @@ class AdapterTests(unittest.TestCase):
                     proof=client.get('/identity',headers=headers).json()
                     self.assertTrue(proof['personalIdentityVerified']);self.assertTrue(proof['testTransportVerified'])
                     self.assertFalse(proof['proxySubjectMatches']);self.assertEqual(proof['gpuCalls'],0)
-                    files={'files':('input.png',b'fixture image','image/png')}
+                    pixels=io.BytesIO();Image.new('RGB',(640,640),'yellow').save(pixels,format='PNG');image=pixels.getvalue()
+                    files={'files':('input.png',image,'image/png')}
                     for changed in invalid:
                         self.assertEqual(client.post('/gradio_api/upload',headers={**headers,**changed},files=files).status_code,401)
                     self.assertFalse(any((Path(root)/'uploads').iterdir()))
-                    self.assertEqual(client.post('/gradio_api/upload',headers=headers,files=files).status_code,200)
+                    uploaded=client.post('/gradio_api/upload',headers=headers,files=files)
+                    self.assertEqual(uploaded.status_code,200)
+                    token,_=permit(id=job,imageSha256=hashlib.sha256(image).hexdigest())
+                    dependency=next(d['id'] for d in client.get('/config').json()['dependencies'] if d['api_name']=='generate_video')
+                    session=str(uuid.uuid4())
+                    payload={'fn_index':dependency,'session_hash':session,'data':[{'path':uploaded.json()[0],'mime_type':'image/png'},'The ball bounces.',12,50,5,token]}
+                    self.assertEqual(client.post('/gradio_api/queue/join',headers={**headers,'x-slop-wan-transport':''},json=payload).status_code,401)
+                    claim.assert_not_called();infer.assert_not_called()
+                    queued=client.post('/gradio_api/queue/join',headers=headers,json=payload)
+                    self.assertEqual(queued.status_code,200)
+                    result=client.get('/gradio_api/queue/data',params={'session_hash':session})
+                    events=[json.loads(line[6:]) for line in result.text.splitlines() if line.startswith('data: ')]
+                    self.assertTrue(any(event.get('msg')=='process_completed' and event.get('success') for event in events),events)
+                    quota.assert_called_once_with(bearer,120);claim.assert_called_once_with(token);infer.assert_called_once()
+                    self.assertFalse(Path(uploaded.json()[0]).exists())
                 request=gr.Request(headers=headers);context=LocalContext.request.set(request)
                 try:
                     with patch.dict(os.environ,{'SYSTEM':'spaces'}),patch.object(app,'scheduler_proxy_token',return_value=headers['x-ip-token']) as scheduler:
@@ -496,7 +514,7 @@ class AdapterTests(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError,'scheduler context'):
                             app.require_personal_gpu_context(request,'account-a',SECRET)
                 finally:LocalContext.request.reset(context)
-                claim.assert_not_called();infer.assert_not_called()
+                claim.assert_called_once_with(token);infer.assert_called_once()
 
     def test_real_http_private_media_range_and_durable_replay_fence_with_synthetic_encoder(self):
         import app
