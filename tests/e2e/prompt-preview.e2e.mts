@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../../src/shared/video-prompt';
+import { VALIDATION_PAIR } from '../../src/security/live-validation';
+import { imagePixelDigest, normalizeImage } from '../../src/security/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
 try {
@@ -21,7 +23,19 @@ try {
     await page.locator('#promptPreview summary').click();
     assert.equal(await page.locator('#effectivePrompt').innerText(), buildVideoPrompt(prompt));
     await page.locator('#promptInput').fill(''); assert.equal(await page.locator('#promptPreview').isVisible(), false);
+    let previousImage: string | null = null;
+    for (const [index, fixture] of ['ball', 'cube'].entries()) {
+        await page.locator('#imageInput').setInputFiles(`tests/fixtures/live-validation/${fixture}.png`);
+        await page.waitForFunction(previous => {
+            const current = document.querySelector('#imagePreview')?.getAttribute('src');
+            return current?.startsWith('data:image/') && current !== previous;
+        }, previousImage);
+        previousImage = await page.locator('#imagePreview').getAttribute('src');
+        assert.match(previousImage!, /^data:image\/png;base64,/u);
+        assert.equal(await imagePixelDigest(await normalizeImage(previousImage), { width: 640, height: 640 }),
+            VALIDATION_PAIR[index].pixelSha256, `Displayed and uploaded pixels must match the approved ${fixture} fixture`);
+    }
     await page.locator('#leaveRoomButton').click(); await page.locator('#screenLobby').waitFor({ state: 'visible' });
     assert.deepEqual(errors, []);
-    console.log('PASS: exact shared effective prompt, literal markup, keyboard details, mobile width and restored preview; no GPU calls.');
+    console.log('PASS: exact shared effective prompt, literal markup, keyboard details, mobile width, restored preview and lossless pixels on both approved PNGs; no GPU calls.');
 } finally { await browser.close(); }

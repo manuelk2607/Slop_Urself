@@ -71,6 +71,34 @@
   Freigabe erfordert weiterhin qualifizierte Moderation für Spielermedien.
 
 
+### Begrenzter Live-Versuch am selben Tag
+
+Cloudflare ist wieder autorisiert. Der Produktionsstand `a99842e7-624a-428a-8e0b-689efb76ee4e`
+auf Basis von `5abba28` bestand 20 öffentliche Prüfungen. Die produktive
+Sperre und die Ablehnung eines nicht autorisierten GPU-Claims sind bestätigt.
+Die sieben benötigten Worlds-Tabellen, die vorhandene Auditspalte und der
+Abmeldeempfänger wurden geprüft. Es gab keine Datenbankänderung.
+
+Die zwei Worlds-Spieler sind gemeinsam in der authentifizierten Lobby. Der
+kurzlebige Prüfraum bindet die zwei verifizierten Spielprofile und die zwei
+persönlichen HF-Konten an die jeweils zugewiesenen synthetischen Testmotive.
+Der Moderator meldet für diesen Umfang betriebsbereit und weist öffentliche
+Aufrufe ab. HF hat die begrenzte Aktivierung der gepinnten Revision auf
+kostenlosem ZeroGPU bestätigt. Das Neuladen des Modells läuft. Nächster
+Schritt: je einen Auftrag mit Nachmessung und Ausgabekontrolle durchführen.
+
+Die gepinnte GPU-Laufzeit meldete danach Betriebsbereitschaft auf kostenlosem
+`zero-a10g` mit maximal 120 Kontingentsekunden je Video. Die zwei angemeldeten
+Testkonten zeigten vor dem ersten Upload 297 und 298 von je 300 Sekunden.
+Der erste Browser-Upload scheiterte vor der Jobanlage: Das Frontend wandelte
+jedes PNG in verlustbehaftetes JPEG um. Die Prüfung hielt das veränderte Bild
+zurück. Weder Moderation noch GPU-Auftrag wurden für den Upload angelegt.
+Ein bereits passend dimensioniertes PNG bleibt jetzt verlustfrei. Chromium
+und natives macOS-WebKit bestätigen bei beiden Motiven die exakten Pixel
+einschließlich serverseitiger Normalisierung. Die übrigen Größen behalten
+die vorhandene Aufbereitung. Allgemeine Freigabe weiterhin gesperrt.
+
+
 ## Deutsch und Englisch im Spiel
 
 - Die Spiellobby und laufende Partien haben einen erreichbaren DE/EN-Schalter.

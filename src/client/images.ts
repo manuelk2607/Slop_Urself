@@ -12,6 +12,7 @@ export async function prepareImage(file: File) {
         context.fillStyle = '#000000'; context.fillRect(0, 0, width, height);
         const scale = Math.min(width / w, height / h);
         context.drawImage(image, (width - w * scale) / 2, (height - h * scale) / 2, w * scale, h * scale);
-        return canvas.toDataURL('image/jpeg', 0.92);
+        const preservePng = file.type === 'image/png' && w === width && h === height;
+        return canvas.toDataURL(preservePng ? 'image/png' : 'image/jpeg', 0.92);
     } finally { URL.revokeObjectURL(url); }
 }
