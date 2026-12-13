@@ -104,14 +104,57 @@ Upload-Korrektur aus. Alle 20 öffentlichen Prüfungen bestanden. Im Spiel
 bestand danach erstmals die echte Moderation des ersten PNG/PROMPT-Paars.
 Der Wan-Callback brach anschließend ausdrücklich vor dem GPU-Aufruf ab.
 Die Ursache ließ sich mit der echten lokalen Gradio-Queue reproduzieren:
-Gradio behandelt getaggtes `FileData` als Datei und ändert den Pfad, bevor
-der kontrollierte JSON-Endpunkt den ursprünglichen Upload prüft. Der Worker
-sendet dem kontrollierten Endpunkt jetzt die erwartete einfache JSON-Struktur.
+Gradio behandelt getaggtes `FileData` als Datei und ergänzt beim
+Vorverarbeiten die Felder `url`, `size` und `is_stream`. Der kontrollierte
+JSON-Endpunkt weist diese unerwarteten Felder zurück. Der Worker sendet
+ihm jetzt die einfache JSON-Struktur des ursprünglichen privaten Uploads.
 Der Regressionsfall bestätigt den alten Abbruch ohne GPU/Claim und die
 Ausführung bis zur simulierten GPU-Funktion mit dem korrigierten Format.
-Workerd, 41 Producer-Tests und Build waren erfolgreich. Noch ausstehend sind
-die persönlichen Kontingentwerte nach dem fehlgeschlagenen Live-Auftrag
-und ein neuer eng begrenzter Live-Lauf nach dem konfigurierten Einmal-Claim.
+Workerd, 41 Producer-Tests, 299 App-Tests (ein optionaler Skip) und Build
+waren erfolgreich. Beide persönlichen Kontingente blieben laut Betreiber
+bei 297 beziehungsweise 298 Sekunden. Der Space wechselt für den beendeten
+Versuch zurück in den Vorbereitungsmodus. Nächster Schritt ist ein frischer
+eng begrenzter Live-Lauf unter Wahrung des unveränderten Einmal-Claims.
+
+Das zweite Testfenster wurde mit Worker `3bbd5e01-f4ce-45f7-b2f5-bf5a22a58a0a`
+und dem gepinnten kostenlosen Space bereitgestellt. Es lief ab, bevor ein
+Auftrag eingereicht wurde. Der lokale Nachweis umfasst null Eingabejobs, null
+Ausgabejobs und null Moderationsaufrufe. Der Producer lehnte nach Ablauf die
+Generierung ab. Cloudflare wurde auf die gleichwertige Version mit aktiver
+Sperre zurückgestellt (`daae63d2-0238-40c3-81ce-7e72615940fc`). Alle 20
+öffentlichen Prüfungen bestanden, einschließlich der Ablehnung eines
+unautorisierten GPU-Claims. Der echte Video- und Kontingentnachweis bleibt offen.
+
+GitHub-Lauf `49140285655` bestand Chromium und Safety-CPU. In der zweiten
+Zehn-Spieler-Partie von WebKit endete die automatische Videovorschau, während
+der Test die bereits bestätigten Stimmen noch auf dem Abstimmungsbildschirm
+abfragte. `9708b36` trennt den Test der neun Stimmbestätigungen von der
+automatischen Wiedergabe. Beide Browser bestanden den gezielten Test unter
+workerd mit insgesamt 81 Stimmen und übereinstimmenden Endergebnissen.
+Der vollständige GitHub-Lauf `49167547702` prüft den Kandidaten erneut.
+Der neue, vom Betreiber bestätigte Testraum ist in Worker
+`7b074001-eb22-4db8-a5fa-405c07b0a08e` für genau dieselben Profile und Motive
+gebunden. Alle 20 öffentlichen Prüfungen bestätigten die aktive allgemeine
+Sperre. Der kampagnenspezifische Moderator bestätigte die exakte Version,
+gab anonym HTTP 401 zurück und meldete keine allgemeine Qualifikation.
+HF bestätigte die befristete Aktivierung der gepinnten kostenlosen Laufzeit.
+Der Space meldete anschließend `RUNNING` mit dem gepinnten Modell und
+einer Obergrenze von 120 kostenlosen Sekunden je Auftrag. Die Betreiberwerte
+vor dem Würfelauftrag waren 298 und 297 Sekunden. Das Würfelmotiv bestand
+die Eingabemoderation. Die veröffentlichte Gradio-Laufzeit wies den Auftrag
+danach ausdrücklich vor der GPU-Ausführung ab. Die allgemeine Fehlermeldung
+benennt keine konkrete Vorbedingung. Die separate Identitätsdiagnose mit
+`actor_mismatch` beweist diese Ursache nicht. Es gab keinen zweiten Auftrag
+und keine Ausgabe zur Moderation.
+
+Der Worker wurde auf `daae63d2-0238-40c3-81ce-7e72615940fc` zurückgestellt.
+Alle 20 öffentlichen Prüfungen bestanden erneut. HF hat das Ende des
+Testfensters und die Rückkehr in den Vorbereitungsmodus angenommen.
+Die getestete Producer-Änderung protokolliert jetzt die genaue Prüfphase
+vor einer Ablehnung im begrenzten Space ohne Nutzerdaten. Alle 41 lokalen
+Producer-Tests einschließlich realer Gradio-HTTP-Queue bestanden.
+Nächster Schritt: neue Producer-Revision im Vorbereitungsmodus prüfen
+und den nächsten begrenzten Versuch anhand der neuen Prüfmethode messen.
 
 
 ## Deutsch und Englisch im Spiel

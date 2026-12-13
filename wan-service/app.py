@@ -436,11 +436,15 @@ def build_app():
         if preparation_only or not generation_available():
             raise gr.Error('Producer not ready; no GPU request started')
         path=None;authorized_input=False
+        bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+        stage='personal_credential'
         try:
             authorization=personal_authorization(request)
-            bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
+            stage='hf_identity'
             subject=hf_subject(authorization,require_free_account=bounded_test)
+            stage='scheduler_context'
             transport_job=require_personal_gpu_context(request,subject,secret) if bounded_test else require_personal_gpu_context(request,subject)
+            stage='uploaded_image'
             path=input_path(input_image,upload_root)
             data=path.read_bytes()
             if data[:8]!=b'\x89PNG\r\n\x1a\n':
@@ -451,18 +455,26 @@ def build_app():
                     raise ValueError('Expected one decoded PNG')
                 parameters(prompt,*decoded.size,seed,steps,duration_seconds)
                 decoded.load(); image=decoded.convert('RGB')
+            stage='moderated_permit'
             job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
             if bounded_test and transport_job!=job_id:raise ValueError('Signed transport and moderated input disagree')
             authorized_input=True
             if bounded_test:
                 # The Worker checked before queueing. The caller's budget may
                 # have changed while waiting for this Gradio function to run.
+                stage='free_quota'
                 require_free_gpu_quota(authorization,gpu_budget[1])
                 if not validation_window():raise ValueError('Validation window expired before claiming')
+            stage='local_claim'
             ledger.prune(output_root);ledger.reserve(job_id,subject)
+            stage='durable_claim'
             claim_on_game(permit)
+            stage='allocation_readiness'
             if not generation_available():raise ValueError('Validation window or quota budget changed before allocation')
         except Exception:
+            if bounded_test:
+                # Only a fixed stage label. Never log exception details, inputs or credentials.
+                print(json.dumps({'event':'validation_video_rejected','stage':stage,'gpuCalls':0}),flush=True)
             raise gr.Error('Producer authorization or input validation failed; no GPU request started') from None
         finally:
             if authorized_input and path is not None:

@@ -474,7 +474,7 @@ class AdapterTests(unittest.TestCase):
                       {'id':'account-a','name':'canonical-a'} if kw.get('include_username') else ('account-a' if auth==bearer else 'account-b')),
                   patch.object(app,'require_free_gpu_quota') as quota,patch.object(app,'claim_on_game') as claim,
                   patch.object(app,'write_video',side_effect=lambda _,file,**kw:file.write_bytes(b'local-fixture')),
-                  patch.object(app,'infer') as infer):
+                  patch.object(app,'infer') as infer,patch.object(app,'print',create=True) as diagnostic):
                 api,ready=app.build_app()
                 self.assertTrue(ready)
                 invalid=[{'x-slop-wan-transport':''},{'authorization':'Bearer foreign'}, {'x-hf-authorization':'Bearer foreign'},
@@ -508,6 +508,8 @@ class AdapterTests(unittest.TestCase):
                     events=[json.loads(line[6:]) for line in result.text.splitlines() if line.startswith('data: ')]
                     self.assertTrue(any(event.get('msg')=='process_completed' and event.get('success') is False
                                         and 'no GPU request' in event.get('output',{}).get('error','') for event in events),events)
+                    diagnostic.assert_any_call(
+                        json.dumps({'event':'validation_video_rejected','stage':'uploaded_image','gpuCalls':0}),flush=True)
                     claim.assert_not_called();infer.assert_not_called()
                     queued=client.post('/gradio_api/queue/join',headers=headers,json=payload)
                     self.assertEqual(queued.status_code,200)
