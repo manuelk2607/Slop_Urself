@@ -131,7 +131,8 @@ der Test die bereits bestätigten Stimmen noch auf dem Abstimmungsbildschirm
 abfragte. `9708b36` trennt den Test der neun Stimmbestätigungen von der
 automatischen Wiedergabe. Beide Browser bestanden den gezielten Test unter
 workerd mit insgesamt 81 Stimmen und übereinstimmenden Endergebnissen.
-Der vollständige GitHub-Lauf `49167547702` prüft den Kandidaten erneut.
+GitHub-Lauf `49167547702` bestand Safety-CPU und Chromium. Ein neuer Push
+ersetzte den noch laufenden WebKit-Lauf.
 Der neue, vom Betreiber bestätigte Testraum ist in Worker
 `7b074001-eb22-4db8-a5fa-405c07b0a08e` für genau dieselben Profile und Motive
 gebunden. Alle 20 öffentlichen Prüfungen bestätigten die aktive allgemeine
@@ -144,17 +145,23 @@ vor dem Würfelauftrag waren 298 und 297 Sekunden. Das Würfelmotiv bestand
 die Eingabemoderation. Die veröffentlichte Gradio-Laufzeit wies den Auftrag
 danach ausdrücklich vor der GPU-Ausführung ab. Die allgemeine Fehlermeldung
 benennt keine konkrete Vorbedingung. Die separate Identitätsdiagnose mit
-`actor_mismatch` beweist diese Ursache nicht. Es gab keinen zweiten Auftrag
-und keine Ausgabe zur Moderation.
+`actor_mismatch` beweist diese Ursache nicht. Das Spiel meldete, dass Wan
+nicht abgerufen werden konnte. Beide Betreiberwerte blieben unverändert
+bei 298 und 297 Sekunden. Es gab keinen zweiten Auftrag und keine Ausgabe
+zur Moderation.
 
 Der Worker wurde auf `daae63d2-0238-40c3-81ce-7e72615940fc` zurückgestellt.
 Alle 20 öffentlichen Prüfungen bestanden erneut. HF hat das Ende des
 Testfensters und die Rückkehr in den Vorbereitungsmodus angenommen.
 Die getestete Producer-Änderung protokolliert jetzt die genaue Prüfphase
 vor einer Ablehnung im begrenzten Space ohne Nutzerdaten. Alle 41 lokalen
-Producer-Tests einschließlich realer Gradio-HTTP-Queue bestanden.
-Nächster Schritt: neue Producer-Revision im Vorbereitungsmodus prüfen
-und den nächsten begrenzten Versuch anhand der neuen Prüfmethode messen.
+Producer-Tests einschließlich realer Gradio-HTTP-Queue bestanden. Die neue
+Space-Revision `76f48463765dde14af80b3308a5a9fd6f5f7d9e6` wurde über Git-Ref
+und die Prüfsummen aller neun veröffentlichter Dateien bestätigt. Nur
+`app.py` unterscheidet sich gegenüber der letzten Space-Revision. Der
+Worker-Kandidat erwartet jetzt exakt diese Revision. Nächster Schritt:
+Vorbereitungsmodus und aktualisierten Worker verifizieren. Erst dann einen
+weiteren begrenzten Versuch mit beobachtbarer Fehlerphase durchführen.
 
 
 ## Deutsch und Englisch im Spiel
