@@ -711,7 +711,9 @@ async function deleteSelectedStatistics(urls: string[], kind: HistoryKind) {
     await loadStatistics(false, true);
     if (failed.length) {
         copy(statsActionNotice, () => [
-            t(kind === 'rooms' ? 'deletedRooms' : 'deletedVideos', urls.length - failed.length, urls.length),
+            t(kind === 'rooms'
+                ? (urls.length === 1 ? 'deletedOneRoom' : 'deletedRooms')
+                : (urls.length === 1 ? 'deletedOneVideo' : 'deletedVideos'), urls.length - failed.length, urls.length),
             [...reasons].map(reason => systemText(reason, 'deleteFailed')).join(' '),
             kind === 'rooms' ? t(failed.length === 1 ? 'remainingRoom' : 'remainingRooms') : t(failed.length === 1 ? 'remainingVideo' : 'remainingVideos'),
         ].join(' '));

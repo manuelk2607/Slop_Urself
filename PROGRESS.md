@@ -37,9 +37,10 @@
   übernimmt Slop Urself die im Hub gespeicherte Präferenz. Beim Umschalten
   bleiben Anmeldung, Raum und Formulareingaben erhalten.
 - Verifiziert: Build und Typprüfung, 299 Unit-Tests (ein optionaler Skip),
-  Chromium und WebKit mit 320-Pixel-Ansicht und simuliertem Worlds-Profil,
-  Cloudflare-Trockenlauf. Nächster Schritt: auf dem bestehenden Worker veröffentlichen
-  und beide Sprachen produktiv prüfen.
+  Chromium und WebKit mit 320-Pixel-Ansicht und simuliertem Worlds-Profil.
+  Die Prüfung der Statistik deckt den übersetzten Löschhinweis und die
+  unveränderte Auswahl beim Sprachwechsel ab. Die Cloudflare-Gerätefreigabe
+  ist abgelaufen. Nächster Schritt: Veröffentlichung und Live-Prüfung.
 
 ## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
 
