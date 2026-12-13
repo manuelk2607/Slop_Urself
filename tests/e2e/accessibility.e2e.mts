@@ -3,7 +3,7 @@ import { chromium, webkit } from 'playwright';
 import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const page = await browser.newPage({ reducedMotion: 'reduce', viewport: { width: 375, height: 812 } });
+const page = await browser.newPage({ locale: 'de-DE', reducedMotion: 'reduce', viewport: { width: 375, height: 812 } });
 const errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
 try {
     await page.goto(base); await page.locator('#screenLobby').waitFor({ state: 'visible' });

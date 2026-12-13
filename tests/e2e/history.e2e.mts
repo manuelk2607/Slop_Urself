@@ -6,7 +6,7 @@ import { artifactPath } from '../support/artifacts';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+const page = await browser.newPage({ locale: 'de-DE', viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const errors: string[] = [];
 page.on('pageerror', error => errors.push(error.message));
 const videos = Array.from({ length: 15 }, (_, index) => ({ id: String(200 - index), creatorId: index % 2 ? 'b' : 'a',

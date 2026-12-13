@@ -7,7 +7,7 @@ import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3312';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const contexts = await Promise.all([false, true].map(mobile => browser.newContext({ viewport: mobile ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
+const contexts = await Promise.all([false, true].map(mobile => browser.newContext({ locale: 'de-DE', viewport: mobile ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
 const pages = await Promise.all(contexts.map(context => context.newPage()));
 const [host, guest] = pages;
 const names = [`cH_${randomUUID().slice(0, 8)}`, `cG_${randomUUID().slice(0, 8)}`];

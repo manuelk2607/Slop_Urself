@@ -6,7 +6,7 @@ import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const contexts = await Promise.all([0, 1, 2].map(index => browser.newContext({
+const contexts = await Promise.all([0, 1, 2].map(index => browser.newContext({ locale: 'de-DE',
     reducedMotion: 'reduce', viewport: index === 1 ? { width: 375, height: 812 } : { width: 1280, height: 900 },
 })));
 const pages = await Promise.all(contexts.map(context => context.newPage()));

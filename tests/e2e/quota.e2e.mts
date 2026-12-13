@@ -23,7 +23,7 @@ let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
 try {
     await ready;
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-    const contexts = await Promise.all([0, 1, 2].map(i => browser!.newContext({ viewport: i ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
+    const contexts = await Promise.all([0, 1, 2].map(i => browser!.newContext({ locale: 'de-DE', viewport: i ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const errors: string[] = [];
     for (const [i, page] of pages.entries()) {

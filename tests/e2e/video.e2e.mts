@@ -6,7 +6,7 @@ import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+const page = await browser.newPage({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
 const errors: string[] = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('dialog', dialog => { errors.push(dialog.message()); void dialog.dismiss(); });

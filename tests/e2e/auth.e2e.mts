@@ -7,7 +7,7 @@ import { artifactPath } from '../support/artifacts';
 dotenv.config({ path: '.env.local', quiet: true });
 const base = process.argv[2] || 'http://127.0.0.1:3312';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+const context = await browser.newContext({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
 const page = await context.newPage();
 const username = `audit_${randomUUID().slice(0, 8)}`;
 let profileId: string | undefined;
@@ -103,7 +103,7 @@ try {
     await page.unroute('**/api/hf');
     await page.setViewportSize({ width: 375, height: 812 });
 
-    const second = await browser.newContext();
+    const second = await browser.newContext({ locale: 'de-DE' });
     try {
         const another = await second.newPage();
         await another.goto(base); await another.locator('#screenAuth').waitFor({ state: 'visible' });

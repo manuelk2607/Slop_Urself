@@ -1,6 +1,6 @@
 import { initializeAccount, refreshAccount } from './auth';
 import { roomInvitation } from './room-invitation';
-import { messages as worldsMessages } from '../i18n/worlds';
+import { copy, count, initializeLanguage, label, number, systemText, t } from './language';
 import { ranked } from '../shared/ranking';
 import { huggingFaceConnection } from './huggingface';
 import { createRealtimeClient, type SocketPayload } from './realtime';
@@ -21,6 +21,7 @@ import type { QuotaCapacity } from '../ai/quota';
 import type { PlayerStats, StatsOverview, VideoStats, RoomStats, VideoCreator } from '../database/types';
 import type { HistoryPage } from '../database/pagination';
 
+initializeLanguage();
 const socket = createRealtimeClient(() => currentRoomId);
 const accounts = accountManagement();
 const hfConnection = huggingFaceConnection();
@@ -138,6 +139,7 @@ let currentPhaseKey = '';
 let lobbyActionPending = false;
 let pendingRoomCreation: SocketPayload | null = null;
 let noticeTimeout: number | undefined;
+let nextRoundNotice = false;
 let currentVideoNumber = 0;
 let statisticsRequest = 0;
 
@@ -154,7 +156,7 @@ async function connectToRoom(roomId: string) {
         await socket.connectToRoom(roomId);
         return true;
     } catch (error) {
-        lobbyError.innerText = error instanceof Error ? error.message : 'Verbindung zum Raum fehlgeschlagen.';
+        copy(lobbyError, () => error instanceof Error ? systemText(error.message, 'connectRoomFailed') : t('connectRoomFailed'));
         return false;
     }
 }
@@ -205,7 +207,7 @@ function clearImagePreview() {
     imageInput.value = '';
     imagePreview.style.display = 'none';
     imagePreview.src = '';
-    if (customButton) customButton.innerText = 'Bild auswählen';
+    if (customButton) copy(customButton, () => t("chooseImage"));
 }
 
 function renderScoreList(target: HTMLUListElement, players: { id: string; name: string; score: number }[]) {
@@ -228,7 +230,7 @@ function renderScoreList(target: HTMLUListElement, players: { id: string; name: 
 
         const score = document.createElement('span');
         score.className = 'score-badge';
-        score.innerText = `${p.score} Pkt.`;
+        copy(score, () => t("pointShort", p.score));
 
         playerInfo.append(rankBadge, name);
         li.append(playerInfo, score);
@@ -252,17 +254,18 @@ function renderLobbyPlayers(players: { id: string; name: string; score: number; 
 
         const name = document.createElement('span');
         name.className = 'player-name';
-        name.innerText = player.id === currentHostId ? `${player.name} (Host)` : player.name;
+        copy(name, () => player.id === currentHostId ? t("playerHost", player.name) : player.name);
 
         playerInfo.append(rankBadge, name);
         li.appendChild(playerInfo);
-        const status = document.createElement('small'); status.textContent = player.connected === false ? 'Getrennt' : player.ready ? 'Bereit' : 'Nicht bereit'; li.append(status);
+        const status = document.createElement('small'); copy(status, () => player.connected === false ? t("playerDisconnected") : player.ready ? t("playerReady") : t("playerNotReady")); li.append(status);
         lobbyPlayerList.appendChild(li);
     });
 }
 
-function showRoomNotice(message: string) {
-    roomNotice.innerText = message;
+function showRoomNotice(render: () => string, waitingForRound = false) {
+    nextRoundNotice = waitingForRound;
+    copy(roomNotice, render);
     roomNotice.style.display = 'block';
 
     if (noticeTimeout) window.clearTimeout(noticeTimeout);
@@ -276,7 +279,7 @@ function showRoomNotice(message: string) {
 
 // --- LOBBY ACTIONS ---
 function triggerNameError() {
-    lobbyError.innerText = '⚠️ Bitte gib zuerst einen Spielernamen ein!';
+    copy(lobbyError, () => t("enterName"));
     usernameInput.classList.add('input-error');
     usernameInput.focus();
 }
@@ -289,12 +292,11 @@ usernameInput.addEventListener('input', () => {
 });
 
 function quotaHint(quota: QuotaCapacity, additional = false) {
-    if (quota.generationBlocked) return 'Neue KI-Videos sind derzeit gesperrt. Archivpartien bleiben verfügbar.';
+    if (quota.generationBlocked) return t("generationBlocked");
     const limit = quota.aiRoundLimit;
-    if (quota.quotaMode === 'archive' && quota.error) return quota.error;
-    if (quota.quotaMode === 'unavailable') return quota.sharedQuota === false ? 'Bitte prüft eure HF-Verbindungen.' : 'Rundenlimit momentan nicht verfügbar.';
-    const roundLabel = `${additional ? 'Zusatzrunde' : 'Runde'}${limit === 1 ? '' : 'n'}`;
-    return `${additional ? 'Noch' : 'Aktuell'} maximal ${limit} ${roundLabel}.`;
+    if (quota.quotaMode === 'archive' && quota.error) return systemText(quota.error, 'quotaUnavailable');
+    if (quota.quotaMode === 'unavailable') return quota.sharedQuota === false ? t("checkHfConnections") : t("quotaUnavailable");
+    return additional ? count(limit, 'quotaExtraOne', 'quotaExtraMany') : count(limit, 'quotaCurrentOne', 'quotaCurrentMany');
 }
 
 function refreshQuota() {
@@ -341,7 +343,7 @@ async function joinRoom(role: 'player' | 'spectator') {
     const code = roomCodeInput.value.trim().toUpperCase();
     if (!username) return triggerNameError();
     if (!/^[A-Z0-9]{4}$/.test(code)) {
-        lobbyError.innerText = 'Bitte gib einen 4-stelligen Raumcode ein.';
+        copy(lobbyError, () => t("badRoomCode"));
         roomCodeInput.focus(); return;
     }
     clearSession();
@@ -363,7 +365,7 @@ function enterRoom(roomId: string, sessionId: string, playerId?: string) {
         startGameButton.disabled = true; startGameButton.style.display = 'none';
         roomRoundCountInput.disabled = true;
         renderLobbyPlayers([]);
-        hostNotice.textContent = 'Der Raum wird verbunden …';
+        copy(hostNotice, () => t("connectingRoom"));
     }
     document.body.classList.add('room-open');
     clearInvitation();
@@ -379,7 +381,7 @@ socket.on('roomCreated', data => enterRoom(data.roomId, data.sessionId, data.pla
 socket.on('joinedSuccess', data => enterRoom(data.roomId, data.sessionId, data.playerId));
 socket.on('resumeSuccess', data => {
     enterRoom(data.roomId, data.sessionId, data.playerId);
-    showRoomNotice('Verbindung wiederhergestellt.');
+    showRoomNotice(() => t("connectionRestored"));
 });
 socket.on('roomTransfer', (data: { roomId: string; sessionId: string; playerId: string }) => {
     if (!/^[A-Z0-9]{4}$/.test(data.roomId)) return;
@@ -391,23 +393,23 @@ socket.on('resumeFailed', () => {
     clearSession(); setLobbyPending(false);
     gameHeader.style.display = 'none';
     showScreen(screenLobby);
-    lobbyError.innerText = 'Deine vorige Sitzung ist nicht mehr verfügbar.';
+    copy(lobbyError, () => t("previousSessionUnavailable"));
 });
 socket.on('sessionReplaced', () => {
     clearSession(true); gameHeader.style.display = 'none'; showScreen(screenLobby);
-    lobbyError.innerText = 'Diese Sitzung wurde in einem anderen Tab geöffnet.';
+    copy(lobbyError, () => t("sessionMoved"));
 });
 socket.on('disconnect', () => {
     extensionPending = false;
     extendGameButton.disabled = true;
-    if (currentRoomId) showRoomNotice('Verbindung unterbrochen. Verbinde erneut...');
+    if (currentRoomId) showRoomNotice(() => t("reconnecting"));
 });
 
 function showCreateState(data: { activeCreatorId?: string; activeCreatorName?: string; hostId: string; gameState?: string; reset?: boolean; generation?: GenerationView; serverTime?: number }) {
     showScreen(screenCreate);
     currentHostId = data.hostId;
     uploadButton.disabled = false;
-    uploadButton.innerText = 'KI-Video generieren';
+    copy(uploadButton, () => t("generateVideo"));
 
     const isGenerating = data.gameState === 'GENERATING';
     const isMe = Boolean(data.activeCreatorId) && isCurrentSocket(data.activeCreatorId || '');
@@ -418,11 +420,11 @@ function showCreateState(data: { activeCreatorId?: string; activeCreatorName?: s
     creatorControls.style.display = !isGenerating && isMe ? 'block' : 'none';
     waitControls.style.display = !isGenerating && !isMe ? 'block' : 'none';
     loadingSection.style.display = isGenerating ? 'block' : 'none';
-    waitNoticeText.innerText = `${data.activeCreatorName || 'Ein Spieler'} denkt sich gerade ein Meisterwerk aus...`;
+    copy(waitNoticeText, () => t("preparingCreation", data.activeCreatorName || t("unnamedPlayer")));
     if (isGenerating && data.generation) generationClock.update(data.generation, data.serverTime || Date.now());
     else {
         generationClock.stop();
-        loadingText.innerText = `⏳ ${data.activeCreatorName || 'Ein Spieler'} generiert gerade ein Video...`;
+        copy(loadingText, () => t("creatingVideo", data.activeCreatorName || t("unnamedPlayer")));
     }
 }
 
@@ -434,16 +436,19 @@ function showVotingState(data: { videoUrl?: string; authorId?: string; authorNam
     if (entering || newVideo) votingPlayback.load(data.videoUrl, true);
     const isMe = Boolean(data.authorId) && isCurrentSocket(data.authorId || '');
     finishPreviewButton.hidden = spectator || (!isMe && data.total !== 0) || Boolean(data.previewConfirmed);
-    finishPreviewButton.textContent = data.total === 0 && !data.previewDeadline ? 'Ergebnis ansehen' : 'Vorschau beenden – Ergebnis freigeben';
+    copy(finishPreviewButton, () => data.total === 0 && !data.previewDeadline ? t("viewResult") : t("finishPreview"));
 
     if (spectator || isMe || data.hasVoted) {
-        authorNotice.innerText = isMe ? 'Das ist dein Video!' : `Video von: ${data.authorName || 'Spieler'}`;
+        copy(authorNotice, () => isMe ? t("ownedVideo") : t("videoBy", data.authorName || t("player")));
         votingActionBox.style.display = 'none';
         votingWaitingBox.style.display = 'block';
-        votingStatusText.innerText = data.total === 0 && !data.previewDeadline ? 'Solo-Vorschau ohne Bewertung.' : `${data.hasAbstained ? 'Enthaltung gespeichert. ' : data.hasVoted ? 'Bewertung gespeichert. ' : ''}Abgaben: ${data.voted || 0}/${data.total || 0}`;
-        if (data.previewDeadline && !data.previewConfirmed) votingStatusText.innerText += isMe ? ' Die Wertung wartet auf deine Vorschau oder Bestätigung, höchstens 45 Sekunden.' : ' Die Vorschau des Erstellers läuft noch (höchstens 45 Sekunden).';
+        copy(votingStatusText, () => [
+            data.total === 0 && !data.previewDeadline ? t('soloPreview')
+                : [data.hasAbstained ? t('abstentionSaved') : data.hasVoted ? t('ratingSaved') : '', t('submissions', data.voted || 0, data.total || 0)].filter(Boolean).join(' '),
+            data.previewDeadline && !data.previewConfirmed ? t(isMe ? 'waitOwnPreview' : 'waitCreatorPreview') : '',
+        ].filter(Boolean).join(' '));
     } else {
-        authorNotice.innerText = `🎬 Video erstellt von: ${data.authorName || 'Spieler'}`;
+        copy(authorNotice, () => t("videoCreatedBy", data.authorName || t("player")));
         votingActionBox.style.display = 'block';
         votingWaitingBox.style.display = 'none';
         voteButtons.forEach(btn => btn.disabled = false);
@@ -480,7 +485,7 @@ socket.on('roomDataUpdate', (data: {
     document.getElementById('spectatorRole')!.hidden = !spectator;
     document.getElementById('spectatorCount')!.textContent = String(data.spectatorCount || 0);
     const viewers = document.getElementById('spectatorNames')!;
-    viewers.hidden = !data.spectators?.length; viewers.textContent = `Zuschauer: ${(data.spectators || []).map(p => p.name).join(', ')}`;
+    viewers.hidden = !data.spectators?.length; copy(viewers, () => t("spectatorNames", (data.spectators || []).map(p => p.name).join(', ')));
     hfConnection.lock(!['LOBBY', 'GAME_OVER'].includes(data.gameState));
     const phaseKey = `${currentRoomId}:${data.currentRound}:${data.activeCreatorId}`;
     const phaseChanged = phaseKey !== currentPhaseKey;
@@ -493,27 +498,32 @@ socket.on('roomDataUpdate', (data: {
     currentHostId = data.hostId;
     currentVideoNumber = data.videoNumber || data.currentRound;
     const options = gameOptions(data.options), archiveVote = options.mode === 'archive-vote';
-    if (data.gameState !== 'RESULTS' && roomNotice.innerText === 'Warte darauf, dass der Host die nächste Runde startet.') roomNotice.style.display = 'none';
+    if (data.gameState !== 'RESULTS' && nextRoundNotice) roomNotice.style.display = 'none';
 
     if (data.gameState === 'LOBBY') {
         const isHost = isCurrentSocket(data.hostId);
         renderLobbyPlayers(data.players);
-        hostNotice.innerText = isHost
-            ? 'Alle bereit? Starte die Partie, sobald genug Spieler im Raum sind.'
-            : 'Warte darauf, dass der Host die Partie startet.';
+        copy(hostNotice, () => isHost
+            ? t("hostStart")
+            : t("guestStart"));
         startGameButton.style.display = isHost ? 'block' : 'none';
         startGameButton.disabled = Boolean(data.startProblem) || !data.quota?.aiRoundLimit || Boolean(data.options?.sharedImage && !data.sharedImageUrl);
         const ready = document.getElementById('readyInput') as HTMLInputElement;
         document.getElementById('readyControl')!.hidden = spectator;
         ready.checked = data.players.find(p => p.id === currentPlayerId)?.ready === true;
-        document.getElementById('readyStatus')!.textContent = data.options?.requireReady ? `${data.players.filter(p => p.ready && p.connected).length}/${data.players.length} bereit. ${data.startProblem || 'Alle Spieler sind bereit.'}` : 'Bereitschaft ist freiwillig.';
+        const readyCount = data.players.filter(p => p.ready && p.connected).length;
+        copy(document.getElementById('readyStatus')!, () => data.options?.requireReady
+            ? t('readyCount', readyCount, data.players.length) + ' ' + (data.startProblem
+                ? t(data.players.some(player => !player.connected) ? 'waitEveryoneConnected' : 'waitEveryoneReady')
+                : t('everyoneReady'))
+            : t('readyOptional'));
         roomRoundCountInput.disabled = !isHost || !data.quota?.aiRoundLimit;
         roomRoundCountInput.min = data.quota?.aiRoundLimit ? '1' : '0';
         roomRoundCountInput.max = String(data.quota?.aiRoundLimit || 0);
         const editingValidCount = editingRoundCount && document.activeElement === roomRoundCountInput && isHost
             && roomRoundCountInput.validity.valid && Boolean(data.quota?.aiRoundLimit);
         if (!editingValidCount) { roomRoundCountInput.value = String(data.maxRounds); editingRoundCount = false; }
-        roomRoundLimitHint.innerText = data.quota ? quotaHint(data.quota) : 'Rundenlimit wird geprüft.';
+        copy(roomRoundLimitHint, () => data.quota ? quotaHint(data.quota) : t("roundLimit"));
         showScreen(screenRoomLobby);
     } else if (data.gameState === 'IDLE' || data.gameState === 'GENERATING') {
         showCreateState({ ...data, reset: phaseChanged && data.gameState === 'IDLE' });
@@ -528,15 +538,15 @@ socket.on('roomDataUpdate', (data: {
             total: data.voting?.total ?? data.players.length - Number(!archiveVote)
         });
     } else if (data.gameState === 'RESULTS') {
-        showResultsState({ ...data, authorName: data.lastResult?.authorName || data.activeCreatorName || 'Spieler', roundPoints: data.lastResult?.roundPoints || 0, abstentions: data.lastResult?.abstentions, isFinalRound: false });
+        showResultsState({ ...data, authorName: data.lastResult?.authorName || data.activeCreatorName || '', roundPoints: data.lastResult?.roundPoints || 0, abstentions: data.lastResult?.abstentions, isFinalRound: false });
     } else if (data.gameState === 'GAME_OVER') {
         showGameOverState({ ...data, players: [...data.players].sort((a, b) => b.score - a.score) });
     }
     variants.render(data);
     party.render(data);
     if (data.gameState === 'GAME_OVER' && options.mode !== 'classic') {
-        extendGameButton.style.display = 'none'; extensionQuotaHint.textContent = 'Archivpartie · keine Änderung der Dauerstatistik';
-        if (archiveVote) { winnerName.textContent = 'Best-of · eure Videowertung'; finalScoreList.hidden = true; }
+        extendGameButton.style.display = 'none'; copy(extensionQuotaHint, () => t("archiveNoStats"));
+        if (archiveVote) { copy(winnerName, () => t("archiveBestOf")); finalScoreList.hidden = true; }
     } else finalScoreList.hidden = false;
 });
 
@@ -545,18 +555,18 @@ socket.on('errorMsg', (msg: string) => {
     extensionPending = false;
     if (latestGameOver && screenGameOver.style.display !== 'none') showGameOverState(latestGameOver);
     if (screenLobby.style.display !== 'none') {
-        lobbyError.innerText = msg;
+        copy(lobbyError, () => systemText(msg, 'roomActFailed'));
     } else {
-        alert(msg);
+        alert(systemText(msg, 'roomActFailed'));
         uploadButton.disabled = false;
-        uploadButton.innerText = 'KI-Video generieren';
+        copy(uploadButton, () => t("generateVideo"));
         loadingSection.style.display = 'none';
     }
 });
 socket.on('hfRequired', () => {
     setLobbyPending(false);
     uploadButton.disabled = false;
-    uploadButton.innerText = 'KI-Video generieren';
+    copy(uploadButton, () => t("generateVideo"));
     loadingSection.style.display = 'none';
     hfConnection.require();
 });
@@ -572,7 +582,7 @@ function updateHistoryButtons() {
     for (const [button, kind, cursor] of [[moreVideosButton, 'videos', videoCursor], [moreRoomsButton, 'rooms', roomCursor]] as const) {
         button.hidden = !cursor;
         button.disabled = loading || historyLoading[kind];
-        button.textContent = historyLoading[kind] ? 'Wird geladen …' : kind === 'videos' ? 'Mehr Videos laden' : 'Mehr Räume laden';
+        copy(button, () => historyLoading[kind] ? t("loading") : kind === 'videos' ? t("moreVideos") : t("moreRooms"));
     }
 }
 async function historyRequest<T>(kind: HistoryKind, cursor: string, creator: string): Promise<HistoryPage<T>> {
@@ -581,7 +591,7 @@ async function historyRequest<T>(kind: HistoryKind, cursor: string, creator: str
     if (kind === 'videos' && creator) params.set('player', creator);
     const response = await fetch(`/api/stats/${kind}?${params}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Die Historie konnte nicht geladen werden.');
+    if (!response.ok) throw new Error(data.error || t("historyFailed"));
     return data;
 }
 async function retainHistory<T>(kind: HistoryKind, items: T[], cursor: string | null, target: number, creator: string, requestId: number) {
@@ -611,7 +621,7 @@ async function loadMoreHistory(kind: HistoryKind) {
             renderRooms(added, true);
         }
     } catch (error) {
-        if (requestId === statisticsRequest) { statsActionNotice.textContent = (error as Error).message; statsActionNotice.hidden = false; }
+        if (requestId === statisticsRequest) { copy(statsActionNotice, () => systemText((error as Error).message, 'historyFailed')); statsActionNotice.hidden = false; }
     } finally { if (requestId === statisticsRequest) { historyLoading[kind] = false; updateHistoryButtons(); } }
 }
 moreVideosButton.addEventListener('click', () => { void loadMoreHistory('videos'); });
@@ -637,7 +647,7 @@ async function loadStatistics(videosOnly = false, retainDepth = false) {
             return;
         }
         const response = await fetch(`/api/stats${creator ? `?player=${encodeURIComponent(creator)}` : ''}`, { cache: 'no-store', signal: AbortSignal.timeout(30_000) });
-        if (!response.ok) throw new Error('Statistik-Request fehlgeschlagen');
+        if (!response.ok) throw new Error(t("statsRequestFailed"));
 
         const data = await response.json() as {
             databaseEnabled: boolean;
@@ -654,7 +664,7 @@ async function loadStatistics(videosOnly = false, retainDepth = false) {
 
         if (requestId !== statisticsRequest || screenStats.style.display === 'none') return;
         if (!data.databaseEnabled) {
-            statsNotice.innerText = 'Statistiken sind momentan nicht verfügbar.';
+            copy(statsNotice, () => t("statsUnavailable"));
             return;
         }
 
@@ -669,9 +679,9 @@ async function loadStatistics(videosOnly = false, retainDepth = false) {
         renderStatsOverview(data.overview); renderStats(data.players, data.videoCreators); renderRooms(roomHistory);
         if (videoPlayerFilter.value !== creator) { void loadStatistics(true); return; }
         renderVideoStats(videoHistory, videoStorageMode);
-        document.getElementById('archiveUsage')!.innerText = data.archive ? `${data.archive.videoCount} archivierte Videos · ${(data.archive.usedBytes / 1024 / 1024).toFixed(1)} / ${Math.round(data.archive.maxBytes / 1024 / 1024)} MB` : '';
+        copy(document.getElementById('archiveUsage')!, () => data.archive ? t("archiveUsage", data.archive.videoCount, number(data.archive.usedBytes / 1024 / 1024, { minimumFractionDigits: 1, maximumFractionDigits: 1 }), Math.round(data.archive.maxBytes / 1024 / 1024)) : '');
     } catch {
-        if (requestId === statisticsRequest) { statsActionNotice.textContent = 'Statistiken konnten nicht geladen werden.'; statsActionNotice.hidden = false; }
+        if (requestId === statisticsRequest) { copy(statsActionNotice, () => t("statsFailed")); statsActionNotice.hidden = false; }
     } finally { if (requestId === statisticsRequest) { screenStats.removeAttribute('aria-busy'); updateHistoryButtons(); } }
 }
 statsButton.addEventListener('click', () => {
@@ -684,7 +694,7 @@ async function removeStatistic(url: string) {
     const response = await fetch(url, { method: 'DELETE', signal: AbortSignal.timeout(30_000) });
     if (response.status === 404) return;
     const data = await response.json() as { error?: string; undoUntil?: number };
-    if (!response.ok) throw new Error(data.error || 'Der Eintrag konnte nicht gelöscht werden.');
+    if (!response.ok) throw new Error(data.error || t("removeItemFailed"));
     return data;
 }
 
@@ -696,15 +706,15 @@ async function deleteSelectedStatistics(urls: string[], kind: HistoryKind) {
             const result = await removeStatistic(url);
             if (kind === 'videos' && result?.undoUntil) undoVideos.remember([{ url, undoUntil: result.undoUntil }]);
         }
-        catch (error) { failed.push(url); reasons.add(error instanceof Error ? error.message : 'Löschen fehlgeschlagen.'); }
+        catch (error) { failed.push(url); reasons.add(error instanceof Error ? error.message : t("deleteFailed")); }
     }
     await loadStatistics(false, true);
     if (failed.length) {
-        const items = kind === 'rooms' ? 'Räume' : 'Videos';
-        const item = kind === 'rooms' ? 'Raum' : 'Video';
-        const total = urls.length === 1 ? item : kind === 'rooms' ? 'Räumen' : 'Videos';
-        const remaining = failed.length === 1 ? `Der übrige ${item} bleibt ausgewählt.` : `Die übrigen ${items} bleiben ausgewählt.`;
-        statsActionNotice.textContent = `${urls.length - failed.length} von ${urls.length} ${total} gelöscht. ${[...reasons].join(' ')} ${remaining}`;
+        copy(statsActionNotice, () => [
+            t(kind === 'rooms' ? 'deletedRooms' : 'deletedVideos', urls.length - failed.length, urls.length),
+            [...reasons].map(reason => systemText(reason, 'deleteFailed')).join(' '),
+            kind === 'rooms' ? t(failed.length === 1 ? 'remainingRoom' : 'remainingRooms') : t(failed.length === 1 ? 'remainingVideo' : 'remainingVideos'),
+        ].join(' '));
         statsActionNotice.hidden = false;
     }
     return failed;
@@ -723,9 +733,9 @@ copyRoomCodeButton.addEventListener('click', async () => {
     try {
         const invitation = new URL('/', location.origin); invitation.searchParams.set('room', roomCode);
         await navigator.clipboard.writeText(invitation.href);
-        showRoomNotice(`Einladungslink für Raum ${roomCode} kopiert.`);
+        showRoomNotice(() => t("invitationCopied", roomCode));
     } catch {
-        showRoomNotice(`Raumcode: ${roomCode}`);
+        showRoomNotice(() => t("roomCodeValue", roomCode));
     }
 });
 
@@ -742,7 +752,7 @@ socket.on('leftRoom', () => {
 });
 
 socket.on('roomNotice', (message: string) => {
-    showRoomNotice(message);
+    showRoomNotice(() => systemText(message, 'roomActFailed'));
 });
 
 async function resumeStoredSession() {
@@ -791,13 +801,13 @@ imageInput.addEventListener('change', async (event: Event) => {
     const file = target.files?.[0];
     if (file) {
         if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-            alert('Bitte wähle eine Bilddatei aus.');
+            alert(t("imageFileRequired"));
             clearImagePreview();
             return;
         }
 
         if (file.size > 8 * 1024 * 1024) {
-            alert('Das Bild ist zu groß. Bitte nutze maximal 8 MB.');
+            alert(t("imageTooLarge"));
             clearImagePreview();
             return;
         }
@@ -807,8 +817,8 @@ imageInput.addEventListener('change', async (event: Event) => {
             const prepared = await prepareImage(file);
             if (imageInput.files?.[0] !== file || currentPhaseKey !== phase) return;
             imagePreview.src = prepared; imagePreview.style.display = 'block';
-            customButton.innerText = 'Anderes Bild auswählen';
-        } catch (error) { clearImagePreview(); alert((error as Error).message); }
+            copy(customButton, () => t("chooseOtherImage"));
+        } catch (error) { clearImagePreview(); alert(systemText((error as Error).message, 'couldNotReadImage')); }
     } else {
         clearImagePreview();
     }
@@ -818,19 +828,19 @@ uploadButton.addEventListener('click', async () => {
     const file = imageInput.files?.[0];
     const promptText = promptInput.value.trim();
 
-    if (!file && !variants.shared()) return alert('Bitte wähle zuerst ein Bild aus!');
+    if (!file && !variants.shared()) return alert(t("imageRequired"));
     if (!variants.shared() && file && (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024)) {
-        alert('Bitte wähle ein gültiges Bild bis maximal 8 MB aus.');
+        alert(t("invalidImage"));
         return;
     }
     if (!promptText) {
-        alert('Bitte gib eine Anweisung ein!');
+        alert(t("promptRequired"));
         promptInput.focus();
         return;
     }
 
     uploadButton.disabled = true;
-    uploadButton.innerText = 'Wird hochgeladen...';
+    copy(uploadButton, () => t("uploading"));
     const uploadRoomId = currentRoomId;
     const uploadTurnKey = currentPhaseKey;
 
@@ -843,9 +853,9 @@ uploadButton.addEventListener('click', async () => {
             prompt: promptText
         });
     } catch (error) {
-        alert((error as Error).message || 'Das Bild konnte nicht gelesen werden.');
+        alert(systemText((error as Error).message || t('couldNotReadImage'), 'couldNotReadImage'));
         uploadButton.disabled = false;
-        uploadButton.innerText = 'KI-Video generieren';
+        copy(uploadButton, () => t("generateVideo"));
     }
 });
 
@@ -860,7 +870,7 @@ socket.on('showVotingScreen', (data: { videoUrl: string; authorId: string; autho
 });
 
 socket.on('voteProgress', (data: { voted: number; total: number }) => {
-    votingStatusText.innerText = `Stimmen erhalten: ${data.voted}/${data.total}`;
+    copy(votingStatusText, () => t("votesReceived", data.voted, data.total));
 });
 
 voteButtons.forEach(btn => {
@@ -871,7 +881,7 @@ voteButtons.forEach(btn => {
         voteButtons.forEach(button => button.disabled = true);
         votingActionBox.style.display = 'none';
         votingWaitingBox.style.display = 'block';
-        votingStatusText.innerText = `Du hast ${points} Sterne gegeben! Warte auf die anderen...`;
+        copy(votingStatusText, () => count(points, 'starGiven', 'starsGiven'));
     });
 });
 
@@ -880,12 +890,13 @@ function showResultsState(data: { authorName: string; roundPoints: number; abste
     showScreen(screenResult);
     const isHost = isCurrentSocket(currentHostId);
 
-    resultAuthorName.innerText = `Video von ${data.authorName}`;
-    resultPointsSummary.innerText = `+${data.roundPoints} Punkte für dieses Video${data.abstentions ? ` · ${data.abstentions} ${data.abstentions === 1 ? 'Enthaltung' : 'Enthaltungen'}` : ''}`;
+    copy(resultAuthorName, () => t('resultVideoBy', data.authorName || t('player')));
+    copy(resultPointsSummary, () => count(data.roundPoints, 'onePointForVideo', 'pointsForVideo')
+        + (data.abstentions ? ' · ' + count(data.abstentions, 'oneAbstention', 'manyAbstentions') : ''));
     nextRoundButton.style.display = !data.isFinalRound && isHost ? 'block' : 'none';
-    nextRoundButton.innerText = data.nextRound === data.currentRound ? 'Nächstes Video' : `Runde ${data.nextRound || data.currentRound + 1} starten`;
+    copy(nextRoundButton, () => data.nextRound === data.currentRound ? t("nextVideo") : t("startRound", data.nextRound || data.currentRound + 1));
     if (!data.isFinalRound && !isHost) {
-        showRoomNotice('Warte darauf, dass der Host die nächste Runde startet.');
+        showRoomNotice(() => t("waitNextRound"), true);
     }
 
     renderScoreList(scoreList, data.players);
@@ -899,11 +910,11 @@ nextRoundButton.addEventListener('click', () => {
 
 function showGameOverState(data: GameOverData) {
     latestGameOver = data;
-    if (roomNotice.innerText === 'Warte darauf, dass der Host die nächste Runde startet.') roomNotice.style.display = 'none';
+    if (nextRoundNotice) roomNotice.style.display = 'none';
     showScreen(screenGameOver);
     const winner = data.players[0];
     const winners = data.players.filter(player => player.score === winner?.score);
-    winnerName.innerText = winner ? `${winners.map(p => p.name).join(', ')} ${winners.length > 1 ? 'teilen den Sieg' : 'gewinnt'} mit ${winner.score} Punkten` : 'Keine Wertung vorhanden';
+    copy(winnerName, () => winner ? t(winners.length > 1 ? 'jointWinners' : 'oneWinner', winners.map(p => p.name).join(', '), winner.score) : t("noScores"));
     renderScoreList(finalScoreList, data.players);
     const isHost = isCurrentSocket(currentHostId);
     const quota = data.extensionQuota;
@@ -912,9 +923,9 @@ function showGameOverState(data: GameOverData) {
     rematch.hidden = !isHost; rematch.disabled = disconnected;
     extendGameButton.style.display = isHost ? 'block' : 'none';
     extendGameButton.disabled = extensionPending || !quota?.aiRoundLimit || disconnected;
-    extendGameButton.innerText = extensionPending ? 'Bitte warten...' : 'Zusatzrunde spielen';
-    extensionQuotaHint.innerText = !quota ? 'Rundenlimit wird geprüft.'
-        : disconnected ? 'Warte auf die Wiederverbindung aller Spieler.' : quotaHint(quota, true);
+    copy(extendGameButton, () => extensionPending ? t("waitPlain") : t("extraRound"));
+    copy(extensionQuotaHint, () => !quota ? t("roundLimit")
+        : disconnected ? t("waitReconnect") : quotaHint(quota, true));
 }
 socket.on('showGameOverScreen', showGameOverState);
 
@@ -931,9 +942,9 @@ restartButton.addEventListener('click', () => {
     }
 });
 
-socket.on('authExpired', () => { void refreshAccount(); showRoomNotice('Anmeldung wird erneuert. Bitte die Aktion erneut ausführen.'); });
+socket.on('authExpired', () => { void refreshAccount(); showRoomNotice(() => t("renewingSignIn")); });
 void initializeAccount({
-    signedIn: async (name, hfRequired, locale) => {
+    signedIn: async (name, hfRequired) => {
         hfConnection.lock(false);
         hfConnection.signedIn(hfRequired);
         if (name) usernameInput.value = name.slice(0, 15);
@@ -943,7 +954,7 @@ void initializeAccount({
         if (invited) {
             roomCodeInput.value = invited;
             const notice = document.getElementById('invitationNotice')!;
-            notice.textContent = worldsMessages[locale].roomInvitation.replace('{code}', invited);
+            label(notice, 'roomInvitation', invited);
             notice.hidden = false;
         }
         if (socket.isNativeWebSocket) await resumeStoredSession(); else await socket.connectToRoom('');

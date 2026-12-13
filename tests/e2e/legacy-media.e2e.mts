@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium, webkit } from 'playwright';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const page = await browser.newPage();
+const page = await browser.newPage({ locale: 'de-DE' });
 try {
     // Only a local public fixture is served. No request reaches Hugging Face.
     const bytes = await readFile('public/assets/mock-video.mp4');

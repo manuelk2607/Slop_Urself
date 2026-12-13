@@ -3,7 +3,7 @@ import { chromium, webkit } from 'playwright';
 import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-const contexts = await Promise.all([0,1,2].map(() => browser.newContext({ reducedMotion: 'reduce' })));
+const contexts = await Promise.all([0,1,2].map(() => browser.newContext({ locale: 'de-DE', reducedMotion: 'reduce' })));
 const pages = await Promise.all(contexts.map(c => c.newPage())); const [host, guest, third] = pages;
 const errors: string[] = []; pages.forEach(p => p.on('pageerror', e => errors.push(e.message)));
 const visible = (p: typeof host, id: string) => p.locator(`#${id}`).waitFor({ state: 'visible' });

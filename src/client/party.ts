@@ -1,3 +1,4 @@
+import { copy, number, t } from './language';
 import { createElement, SkipForward } from 'lucide';
 import type { GameOptions } from '../game/options';
 
@@ -11,10 +12,10 @@ export function partyControls(playerId: () => string, emit: (payload: Record<str
     close.prepend(createElement(SkipForward, { width: 18, height: 18, 'aria-hidden': 'true' }));
     let snapshot: PartySnapshot | undefined, clockOffset = 0;
     close.addEventListener('click', () => {
-        if (snapshot && confirm('Diese Phase jetzt abschließen? Fehlende Bewertungen zählen nicht; offene Rateversuche erhalten keine Bonuspunkte.')) emit({ phaseKey: snapshot.phaseKey });
+        if (snapshot && confirm(t("confirmEndPhase"))) emit({ phaseKey: snapshot.phaseKey });
     });
     function tick() {
-        countdown.textContent = snapshot?.phaseDeadline ? `Noch ${Math.max(0, Math.ceil((snapshot.phaseDeadline - Date.now() - clockOffset) / 1000))} s` : '';
+        copy(countdown, () => snapshot?.phaseDeadline ? t("timeLeft", Math.max(0, Math.ceil((snapshot.phaseDeadline - Date.now() - clockOffset) / 1000))) : '');
     }
     window.setInterval(tick, 250);
     return {
@@ -27,7 +28,8 @@ export function partyControls(playerId: () => string, emit: (payload: Record<str
             list.hidden = !data.archiveResults?.length || data.gameState !== 'GAME_OVER'; list.replaceChildren();
             if (!list.hidden) for (const clip of [...data.archiveResults!].sort((a, b) => b.points / (b.votes || 1) - a.points / (a.votes || 1))) {
                 const li = document.createElement('li'); li.className = 'score-item';
-                li.textContent = `${clip.creatorName}: ${clip.prompt} · ${clip.votes ? (clip.points / clip.votes).toFixed(1) : '0'} / 5 (${clip.votes} Stimmen)`; list.append(li);
+                copy(li, () => t(clip.votes === 1 ? 'archiveRatingOne' : 'archiveRating', clip.creatorName, clip.prompt,
+                    clip.votes ? number(clip.points / clip.votes, { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : '0', clip.votes)); list.append(li);
             }
         }
     };

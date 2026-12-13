@@ -1,3 +1,4 @@
+import { copy, count, systemText, t } from './language';
 import { createElement, ImagePlus, RotateCcw } from 'lucide';
 import { gameOptions, type GameOptions } from '../game/options';
 import { prepareImage } from './images';
@@ -36,12 +37,12 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
     imageInput.addEventListener('change', async () => {
         const file = imageInput.files?.[0], code = roomId();
         if (!file || uploading) return;
-        uploading = true; imageButton.disabled = true; imageStatus.textContent = 'Bild wird vorbereitet …';
+        uploading = true; imageButton.disabled = true; copy(imageStatus, () => t("preparingImage"));
         try {
             const imageBase64 = await prepareImage(file);
             if (roomId() !== code) return;
-            emit('setSharedImage', { imageBase64 }); imageStatus.textContent = 'Bild wird übertragen …';
-        } catch (error) { imageStatus.textContent = (error as Error).message; }
+            emit('setSharedImage', { imageBase64 }); copy(imageStatus, () => t("transferringImage"));
+        } catch (error) { copy(imageStatus, () => systemText((error as Error).message, 'couldNotReadImage')); }
         finally { uploading = false; imageButton.disabled = false; imageInput.value = ''; }
     });
     function vote(points?: number, abstain = false) {
@@ -70,7 +71,7 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
     function rating() {
         const task = element<HTMLInputElement>('taskRating').value, fun = element<HTMLInputElement>('funRating').value;
         element('taskRatingValue').textContent = task; element('funRatingValue').textContent = fun;
-        element('combinedRating').textContent = `${Math.round((Number(task) + Number(fun)) / 2)} Punkte`;
+        copy(element('combinedRating'), () => count(Math.round((Number(task) + Number(fun)) / 2), 'pointLabel', 'pointsLabel'));
     }
     element('taskRating').addEventListener('input', rating); element('funRating').addEventListener('input', rating);
     element('confirmGuesses').addEventListener('click', () => {
@@ -81,12 +82,16 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
     function reveal(id: string, data: VariantSnapshot['reveal']) {
         const target = element(id); target.replaceChildren(); target.hidden = !data;
         if (!data) return;
-        for (const [name, value] of [['Prompt', data.prompt], ['Auftrag', data.task]]) if (value) {
-            const line = document.createElement('p'), label = document.createElement('strong'); label.textContent = `${name}: `;
-            line.append(label, document.createTextNode(value)); target.append(line);
+        for (const [key, value] of [['promptLabel', data.prompt], ['taskPrefix', data.task]] as const) if (value) {
+            const line = document.createElement('p'), label = document.createElement('strong');
+            copy(label, () => t(key) + ' ');
+            const content = document.createElement('span');
+            if (key === 'taskPrefix') copy(content, () => systemText(value));
+            else content.textContent = value;
+            line.append(label, content); target.append(line);
         }
         for (const guess of data.guesses) {
-            const line = document.createElement('p'); line.textContent = `${guess.name}: ${guess.text} · ${guess.correct ? '+2 Ratepunkte' : 'kein Treffer'}`; target.append(line);
+            const line = document.createElement('p'); copy(line, () => `${guess.name}: ${guess.text} · ${guess.correct ? t("guessTwoPoints") : t("guessMiss")}`); target.append(line);
         }
     }
     function render(data: VariantSnapshot) {
@@ -105,8 +110,8 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
         quality.disabled = controls.disabled || options.mode !== 'classic'; mode.disabled = controls.disabled; timer.disabled = controls.disabled;
         settings.hidden = options.mode !== 'classic';
         const activeOptions = Number(options.sharedImage) + Number(options.secretTasks) + Number(options.guessPrompt);
-        element('gameModeName').textContent = options.mode === 'archive-vote' ? 'Archiv · Best-of' : options.mode === 'archive-guess' ? 'Archiv · Prompt erraten' : activeOptions ? 'Mit Zusatzregeln' : 'Klassisch';
-        element('variantSettingsLabel').textContent = activeOptions ? `Zusatzregeln (${activeOptions} aktiv)` : 'Optionale Zusatzregeln';
+        copy(element('gameModeName'), () => options.mode === 'archive-vote' ? t("archiveVoteName") : options.mode === 'archive-guess' ? t("archiveGuessName") : activeOptions ? t("withOptionalRules") : t("classic"));
+        copy(element('variantSettingsLabel'), () => activeOptions ? t("activeOptions", activeOptions) : t("optionalRules"));
         classic.hidden = (!activeOptions && options.mode === 'classic') || !host; classic.disabled = controls.disabled;
         if (newRoom) { settingsRoom = roomId(); settings.open = activeOptions > 0; }
         shared.checked = options.sharedImage; tasks.checked = options.secretTasks; guessing.checked = options.guessPrompt; quality.value = options.quality;
@@ -120,16 +125,16 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
             sharedUrl = data.sharedImageUrl || '';
             const preview = element<HTMLImageElement>('sharedImagePreview'); preview.hidden = !sharedUrl;
             if (sharedUrl) preview.src = sharedUrl; else preview.removeAttribute('src');
-            imageStatus.textContent = sharedUrl ? 'Bild bereit.' : 'Noch kein gemeinsames Bild vorhanden.';
+            copy(imageStatus, () => sharedUrl ? t("imageReady") : t("noSharedImage"));
         }
-        if (!uploading) imageStatus.textContent = data.sharedImagePending ? 'Das gemeinsame Bild wird geprüft …' : sharedUrl ? 'Bild bereit.' : 'Noch kein gemeinsames Bild vorhanden.';
+        if (!uploading) copy(imageStatus, () => data.sharedImagePending ? t("checkingSharedImage") : sharedUrl ? t("imageReady") : t("noSharedImage"));
         if (data.sharedImagePending) element<HTMLButtonElement>('startGameButton').disabled = true;
         element('personalImagePicker').hidden = options.sharedImage;
         if (options.sharedImage && creator && data.gameState === 'IDLE') element<HTMLButtonElement>('uploadButton').disabled = missingImage || Boolean(data.sharedImagePending);
         const common = element<HTMLImageElement>('sharedCreationImage'); common.hidden = !options.sharedImage || !sharedUrl;
         if (sharedUrl && common.getAttribute('src') !== sharedUrl) common.src = sharedUrl;
-        element('secretTask').hidden = !data.ownTask; element('secretTask').textContent = data.ownTask ? `Dein geheimer Auftrag: ${data.ownTask}` : '';
-        element('votingTask').hidden = !data.task; element('votingTask').textContent = data.task ? `Auftrag: ${data.task}` : '';
+        element('secretTask').hidden = !data.ownTask; copy(element('secretTask'), () => data.ownTask ? t("yourTask", systemText(data.ownTask)) : '');
+        element('votingTask').hidden = !data.task; copy(element('votingTask'), () => data.task ? t("taskLabel", systemText(data.task)) : '');
         element('guessEntry').hidden = data.role === 'spectator' || !options.guessPrompt || creator || data.gameState !== 'VOTING' || Boolean(data.votedPlayerIds?.includes(playerId()));
         if (data.ownGuess) element<HTMLInputElement>('guessInput').value = data.ownGuess;
         element('taskVoteControls').hidden = !options.secretTasks;
@@ -141,15 +146,15 @@ export function gameVariants(roomId: () => string, playerId: () => string, emit:
         if (reviewing) {
             element('votingActionBox').style.display = 'none';
             element('votingWaitingBox').style.display = creator ? 'none' : 'block';
-            element('votingStatusText').textContent = 'Der Ersteller bewertet die Rateversuche.';
-            element('reviewPrompt').textContent = `Dein Prompt: ${data.reviewPrompt || ''}`;
+            copy(element('votingStatusText'), () => t("creatorReviews"));
+            copy(element('reviewPrompt'), () => t("yourPrompt", data.reviewPrompt || ''));
         }
         const nextReviewKey = `${key}:${JSON.stringify(data.reviewGuesses || [])}`;
         if (reviewKey !== nextReviewKey) {
             reviewKey = nextReviewKey; const list = element('guessReviewList'); list.replaceChildren();
             for (const guess of data.reviewGuesses || []) {
                 const li = document.createElement('li'), label = document.createElement('label'), input = document.createElement('input');
-                input.type = 'checkbox'; input.value = guess.playerId; input.setAttribute('aria-label', `Treffer von ${guess.name}`);
+                input.type = 'checkbox'; input.value = guess.playerId; copy(input, () => t('guessCorrect', guess.name), 'aria-label');
                 label.append(input, document.createTextNode(`${guess.name}: ${guess.text}`)); li.append(label); list.append(li);
             }
         }

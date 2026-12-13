@@ -1,3 +1,4 @@
+import { copy, t } from './language';
 export type HistoryKind = 'videos' | 'rooms';
 
 interface HistorySelection {
@@ -8,7 +9,7 @@ interface HistorySelection {
 }
 
 export function historySelection({ kind, list, confirmation, remove }: HistorySelection) {
-    const plural = kind === 'videos' ? 'Videos' : 'Rooms';
+    const plural = kind === 'videos' ? t("videos") : 'Rooms';
     const singular = kind === 'videos' ? 'video' : 'room';
     const edit = document.getElementById(`edit${plural}Button`) as HTMLButtonElement;
     const toolbar = document.getElementById(`${singular}EditToolbar`)!;
@@ -33,9 +34,9 @@ export function historySelection({ kind, list, confirmation, remove }: HistorySe
         deleteSelected.disabled = deleting || selected.size === 0;
         edit.disabled = deleting;
         edit.setAttribute('aria-pressed', String(editing));
-        edit.textContent = editing ? 'Fertig' : 'Bearbeiten';
+        copy(edit, () => editing ? t("done") : t("edit"));
         toolbar.hidden = !editing;
-        count.textContent = `${selected.size} ausgewählt`;
+        copy(count, () => t("selected", selected.size));
     }
 
     function forget(matches: (url: string) => boolean) {
@@ -45,18 +46,20 @@ export function historySelection({ kind, list, confirmation, remove }: HistorySe
 
     function reset() { editing = false; selected.clear(); update(); }
 
-    function checkbox(url: string, description: string) {
+    function checkbox(url: string, description: () => string) {
         const label = document.createElement('label');
         label.className = `history-selection ${singular}-selection history-select-label`;
         label.hidden = !editing;
         const input = document.createElement('input');
         input.type = 'checkbox'; input.value = url;
-        input.setAttribute('aria-label', description);
+        copy(input, description, 'aria-label');
         input.addEventListener('change', () => {
             if (input.checked) selected.add(url); else selected.delete(url);
             update();
         });
-        label.append(input, document.createTextNode('Auswählen'));
+        const caption = document.createElement('span');
+        copy(caption, () => t('select'));
+        label.append(input, caption);
         return label;
     }
 
