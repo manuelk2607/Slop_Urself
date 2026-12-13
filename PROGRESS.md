@@ -39,8 +39,15 @@
 - Verifiziert: Build und Typprüfung, 299 Unit-Tests (ein optionaler Skip),
   Chromium und WebKit mit 320-Pixel-Ansicht und simuliertem Worlds-Profil.
   Die Prüfung der Statistik deckt den übersetzten Löschhinweis und die
-  unveränderte Auswahl beim Sprachwechsel ab. Die Cloudflare-Gerätefreigabe
-  ist abgelaufen. Nächster Schritt: Veröffentlichung und Live-Prüfung.
+  unveränderte Auswahl beim Sprachwechsel ab. Im Archivspiel wurden 4,0/5
+  auf Deutsch und 4.0/5 auf Englisch im selben Spielergebnis geprüft.
+- Spieloberfläche bis `6040b67` veröffentlicht. Worker
+  `bd882a82-283e-466a-80d4-0d38497fc9f1`, Rollback-Version
+  `e26e8536-465b-48da-b319-1df0502b1b26`. Produktiv geprüft in Chromium
+  (1280 Pixel) und WebKit (320 Pixel), jeweils DE/EN, Sprachwahl nach
+  Neuladen und Worlds-Anmeldelink. Die ausgelieferten Dateien entsprechen
+  dem geprüften Paket. Zentrale Anmeldung und Generierungssperre sind aktiv.
+  [GitHub-Testlauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/49100323270)
 
 ## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
 
