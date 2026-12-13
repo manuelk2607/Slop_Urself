@@ -178,6 +178,10 @@ try {
     assert.match(await page.locator('#statsActionNotice').innerText(), /noch gespielt/);
     assert.equal(await page.locator('#deleteSelectedRooms').isEnabled(), true);
     assert.equal(await activeRoom.getByRole('checkbox').isChecked(), true);
+    await page.getByRole('button', { name: 'English', exact: true }).click();
+    assert.match(await page.locator('#statsActionNotice').innerText(), /Deleted 0 of 1 room\. This room is still playing\./);
+    assert.equal(await page.getByRole('checkbox', { name: 'Select room LIVE', exact: true }).isChecked(), true);
+    await page.getByRole('button', { name: 'Deutsch', exact: true }).click();
     await page.locator('#editRoomsButton').click();
     assert.equal(await page.locator('#roomSelectionCount').innerText(), '0 ausgewählt');
     assert.equal(await page.locator('#roomEditToolbar').isVisible(), false);

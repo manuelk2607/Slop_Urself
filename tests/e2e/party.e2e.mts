@@ -83,7 +83,9 @@ try {
     await guest.locator('[data-points="5"]').click(); await visible(guest, 'screenGameOver');
     const results = await guest.locator('#archiveRanking li').allTextContents();
     assert.equal(results.length, 2);
-    assert.ok(results.some(result => /4\.0 \/ 5 \(2 Stimmen\)/.test(result)), 'The first clip retains both ratings.');
+    assert.ok(results.some(result => /4,0 \/ 5 \(2 Stimmen\)/.test(result)), 'The German ranking retains both ratings and localizes the score.');
+    await guest.getByRole('button', { name: 'English', exact: true }).click();
+    assert.match(await guest.locator('#archiveRanking').innerText(), /4\.0 \/ 5 \(2 votes\)/);
     await guest.locator('#leaveRoomButton').click(); await visible(guest, 'screenLobby');
     assert.deepEqual(errors, []);
     console.log('PASS: both archive modes with zero GPU quota, independent scores, every-voter best-of, rotating guessing judge, invitations, playback, reload, mobile layout and accepted votes surviving host departure.');
