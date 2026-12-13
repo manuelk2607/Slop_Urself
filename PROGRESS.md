@@ -52,6 +52,25 @@
   GPU-Callback geprüft. Als Nächstes folgt der begrenzte Spielraum mit den
   zwei authentifizierten Profilen und Ausgabeprüfung.
 
+- Abnahme des Testzweigs `9442ede`: GitHub Safety-CPU, Chromium und
+  macOS-WebKit bestanden ([Lauf 49101202683](https://github.com/manuelk2607/Slop_Urself/actions/runs/49101202683)).
+  Die lokale macOS-WebKit-Matrix war ebenfalls erfolgreich. `main` ergänzte
+  die Prüfung jeder im Zehn-Spieler-Test bestätigten Stimme und bestand
+  dieselben Jobs ([Lauf 49101522392](https://github.com/manuelk2607/Slop_Urself/actions/runs/49101522392)).
+  Beide Stände sind im Testzweig zusammengeführt.
+- Produktiv erneut bestätigt: Worker `bd882a82-283e-466a-80d4-0d38497fc9f1`,
+  alle 20 öffentlichen Prüfungen bestanden; der GPU-Claim bleibt gesperrt.
+  Der HF-Space läuft mit geladenem festgelegtem Modell und begrenztem Gratisbudget
+  im Vorbereitungsmodus. Die neue Worker-Fassung ist dort noch nicht veröffentlicht.
+  Die kurzlebige Cloudflare-Anmeldung und die lokalen HF-Prüfsitzungen sind
+  abgelaufen. Kein Videoauftrag wurde gestartet. Nächster konkreter Schritt:
+  neue Cloudflare-Anmeldung und beide Worlds-Spielprofile mit zugehöriger
+  HF-Verbindung in denselben neuen Testraum bringen. Dann den begrenzten
+  Prüfumfang an diesen Raum binden, den Transport je Konto kostenlos prüfen
+  und je Konto genau ein genehmigtes Motiv einreichen. Die allgemeine
+  Freigabe erfordert weiterhin qualifizierte Moderation für Spielermedien.
+
+
 ## Deutsch und Englisch im Spiel
 
 - Die Spiellobby und laufende Partien haben einen erreichbaren DE/EN-Schalter.
