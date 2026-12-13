@@ -107,6 +107,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     if (path === '/gradio_api/upload') { uploaded = true; return Response.json(['/tmp/fixture/input.png']); }
     if (path === '/gradio_api/queue/join') {
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
+        assert.deepEqual(body.data[0], { path: '/tmp/fixture/input.png', orig_name: 'input.png', mime_type: 'image/png' });
         assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
         assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 50); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });

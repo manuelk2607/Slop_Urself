@@ -496,8 +496,18 @@ class AdapterTests(unittest.TestCase):
                     token,_=permit(id=job,imageSha256=hashlib.sha256(image).hexdigest())
                     dependency=next(d['id'] for d in client.get('/config').json()['dependencies'] if d['api_name']=='generate_video')
                     session=str(uuid.uuid4())
-                    payload={'fn_index':dependency,'session_hash':session,'data':[{'path':uploaded.json()[0],'mime_type':'image/png'},'The ball bounces.',12,50,5,token]}
+                    image_value={'path':uploaded.json()[0],'orig_name':'input.png','mime_type':'image/png'}
+                    data=[image_value,'The ball bounces.',12,50,5,token]
+                    payload={'fn_index':dependency,'session_hash':session,'data':data}
                     self.assertEqual(client.post('/gradio_api/queue/join',headers={**headers,'x-slop-wan-transport':''},json=payload).status_code,401)
+                    old_session=str(uuid.uuid4())
+                    tagged_image={**image_value,'meta':{'_type':'gradio.FileData'}}
+                    legacy={**payload,'session_hash':old_session,'data':[tagged_image,*data[1:]]}
+                    self.assertEqual(client.post('/gradio_api/queue/join',headers=headers,json=legacy).status_code,200)
+                    result=client.get('/gradio_api/queue/data',params={'session_hash':old_session})
+                    events=[json.loads(line[6:]) for line in result.text.splitlines() if line.startswith('data: ')]
+                    self.assertTrue(any(event.get('msg')=='process_completed' and event.get('success') is False
+                                        and 'no GPU request' in event.get('output',{}).get('error','') for event in events),events)
                     claim.assert_not_called();infer.assert_not_called()
                     queued=client.post('/gradio_api/queue/join',headers=headers,json=payload)
                     self.assertEqual(queued.status_code,200)

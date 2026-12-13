@@ -99,6 +99,21 @@ einschließlich serverseitiger Normalisierung. Die übrigen Größen behalten
 die vorhandene Aufbereitung. Allgemeine Freigabe weiterhin gesperrt.
 
 
+Worker `7249a967-b31d-4c76-b2ae-2c8f4a556b18` (`1a3a983`) lieferte die
+Upload-Korrektur aus. Alle 20 öffentlichen Prüfungen bestanden. Im Spiel
+bestand danach erstmals die echte Moderation des ersten PNG/PROMPT-Paars.
+Der Wan-Callback brach anschließend ausdrücklich vor dem GPU-Aufruf ab.
+Die Ursache ließ sich mit der echten lokalen Gradio-Queue reproduzieren:
+Gradio behandelt getaggtes `FileData` als Datei und ändert den Pfad, bevor
+der kontrollierte JSON-Endpunkt den ursprünglichen Upload prüft. Der Worker
+sendet dem kontrollierten Endpunkt jetzt die erwartete einfache JSON-Struktur.
+Der Regressionsfall bestätigt den alten Abbruch ohne GPU/Claim und die
+Ausführung bis zur simulierten GPU-Funktion mit dem korrigierten Format.
+Workerd, 41 Producer-Tests und Build waren erfolgreich. Noch ausstehend sind
+die persönlichen Kontingentwerte nach dem fehlgeschlagenen Live-Auftrag
+und ein neuer eng begrenzter Live-Lauf nach dem konfigurierten Einmal-Claim.
+
+
 ## Deutsch und Englisch im Spiel
 
 - Die Spiellobby und laufende Partien haben einen erreichbaren DE/EN-Schalter.

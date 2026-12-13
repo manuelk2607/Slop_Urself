@@ -305,7 +305,10 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             // Upload can outlast a deployment. Recheck before the irreversible
             // generation POST; do not silently run a newly merged model.
             await verifyPinnedProvider(providerIdentity!, root, async url => boundedJson(await get(url), 512 * 1024));
-            const file = { path: uploaded[0], orig_name: filename, mime_type: image.mime, meta: { _type: 'gradio.FileData' } };
+            const uploadedImage = { path: uploaded[0], orig_name: filename, mime_type: image.mime };
+            // The controlled endpoint takes JSON. Gradio would rewrite a tagged
+            // FileData path before the producer can verify the private upload.
+            const file = official ? uploadedImage : { ...uploadedImage, meta: { _type: 'gradio.FileData' } };
             const values = buildProviderValues(provider, prompt, file, config);
             if (validation) values.seed = validationMember(validation, validation.accountId).seed;
             if (provider === 'wan22-official') values.permit = await officialPermit(config.WAN_PRODUCER_SECRET!, subject!, bytes, String(values.prompt), Number(values.seed), Date.now(), validation?.jobId);
