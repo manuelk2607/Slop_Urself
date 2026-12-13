@@ -31,8 +31,18 @@ try {
         await creator.locator('#promptInput').fill(`The subject waves, turn ${i}.`); await creator.locator('#uploadButton').click();
         await Promise.all(pages.map(page => visible(page, 'screenVoting')));
         if (i === 1) { await pages[9].reload(); await visible(pages[9], 'screenVoting'); }
-        for (const [voter, page] of pages.entries()) if (voter !== i) await page.locator('[data-points="4"]').click();
-        await creator.waitForFunction(() => document.getElementById('votingStatusText')?.textContent?.includes('9/9'));
+        const voters = pages.filter(page => page !== creator);
+        for (const page of voters) await page.locator('[data-points="4"]').click();
+        await Promise.all(voters.map(async page => {
+            try {
+                await page.locator('#votingStatusText').filter({ hasText: 'Bewertung gespeichert.' }).waitFor();
+            } catch (error) {
+                const player = pages.indexOf(page);
+                await page.screenshot({ path: artifactPath(`slopurself-ten-player-failed-${i}-${player}.png`), timeout: 3000 }).catch(() => undefined);
+                throw new Error(`The server did not confirm player ${player}'s vote in turn ${i}.`, { cause: error });
+            }
+        }));
+        await creator.locator('#votingStatusText').filter({ hasText: '9/9' }).waitFor();
         assert.equal(await creator.locator('#screenVoting').isVisible(), true, 'All votes still preserve the creator preview.');
         await creator.locator('#finishPreviewButton').click();
         await Promise.all(pages.map(page => visible(page, i === 9 ? 'screenGameOver' : 'screenResult')));
