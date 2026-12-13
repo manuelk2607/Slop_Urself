@@ -28,6 +28,9 @@
   Prüfungen. Der Space `dff8bc3d57dd2c330c431a324ba64d31de92ac70` meldet das
   gepinnte Modell geladen und bleibt im Vorbereitungsmodus. Die öffentliche
   KI-Sperre ist aktiv. `34ee56c` und der Merge `6960b56` sind auf GitHub.
+  Die inzwischen separat veröffentlichte Worker-Version
+  `bd882a82-283e-466a-80d4-0d38497fc9f1` bestand ebenfalls alle 20 Prüfungen
+  einschließlich der Ablehnung eines GPU-Claims.
 - Der begrenzte Paarversuch nutzt denselben dokumentierten HF-Transport
   wie die gemessenen CUDA-Aufträge. Eine kurz gültige, serverseitig
   signierte Freigabe bindet die Kampagne, Auftrags-ID, HF-Konto und denselben
@@ -36,10 +39,14 @@
   Freigabe und unveränderten Proxy-Kontext im Scheduler. Eingabesignatur,
   kostenloses Einzelbudget, dauerhafter Einmal-Claim und Ausgabemoderation
   bleiben erforderlich. Die allgemeine Zuordnungsprüfung bleibt strikt.
-  41 Producer-Tests, Arbeitspaket-Build und gezielte workerd-Prüfungen ohne
-  GPU decken Header-, Konto- und Jobtausch sowie fehlenden Kontext ab.
-  Nächster Schritt ist der Byteabgleich der neuen, noch deaktivierten
-  Space-Version und danach der echte Abgleich im begrenzten Spielraum.
+  41 Producer-Tests, 299 App-Tests (ein optionaler Skip), Build und die
+  gezielten workerd-Prüfungen bestanden ohne GPU. Commit `62d58cd` ist auf
+  `codex/worlds-audit-release`. Die neun Dateien des Vorbereitungspakets
+  auf HF-Revision `850d266764b0b769871063ba48d749070c383022` stimmten bytegenau
+  überein. Das Testprogramm bestätigte danach erneut die getrennten HF-Konten,
+  je sieben verbleibende Läufe und 297,29 beziehungsweise 298,92 kostenlose
+  GPU-Sekunden. Beim Upload lief noch der Start der Space-Version. Als Nächstes
+  folgen der nachweisliche Start dieser Revision und der begrenzte Spielraum.
 
 ## Deutsch und Englisch im Spiel
 
