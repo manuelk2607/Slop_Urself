@@ -4,7 +4,7 @@ import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../../src/shared/video-
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
 try {
-    const page = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    const page = await browser.newPage({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(base); await page.locator('#usernameInput').fill('PromptPreview');
     await page.locator('#createRoomButton').click(); await page.locator('#screenRoomLobby').waitFor({ state: 'visible' });

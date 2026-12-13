@@ -7,7 +7,7 @@ const base = process.argv[2] || 'http://127.0.0.1:3311';
 const engine = process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium;
 const browser = await engine.launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
 const errors: string[] = [];
-const contexts = await Promise.all([0, 1, 2].map(i => browser.newContext({ viewport: i === 1 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
+const contexts = await Promise.all([0, 1, 2].map(i => browser.newContext({ locale: 'de-DE', viewport: i === 1 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
 const pages = await Promise.all(contexts.map(c => c.newPage()));
 const snapshots = new Map<Page, { gameState?: string; playerCount?: number }>();
 const wireEvents = new Map<Page, string[]>();

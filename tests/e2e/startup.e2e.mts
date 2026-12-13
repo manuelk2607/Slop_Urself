@@ -5,16 +5,16 @@ import { chromium, webkit } from 'playwright';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
 try {
-    const broken = await browser.newPage();
+    const broken = await browser.newPage({ locale: 'de-DE' });
     await broken.route('**/script.js', route => route.abort());
     await broken.goto(base);
     await broken.locator('#screenStartup').waitFor({ state: 'visible' });
     assert.match(await broken.locator('#startupStatus').innerText(), /konnte nicht geladen/);
-    const unavailable = await browser.newPage();
+    const unavailable = await browser.newPage({ locale: 'de-DE' });
     await unavailable.route('**/api/config', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{}' }));
     await unavailable.goto(base); await unavailable.locator('#screenAuth').waitFor({ state: 'visible' });
     assert.match(await unavailable.locator('#authError').innerText(), /nicht erreichbar/);
-    const quota = await browser.newPage({ viewport: { width: 375, height: 812 } });
+    const quota = await browser.newPage({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
     let configRequests = 0;
     await quota.route('**/api/config', route => {
         configRequests++;
@@ -39,7 +39,7 @@ try {
     assert.equal(configRequests, 1, 'The homepage must not fetch or poll a separate round limit.');
     assert.equal(await quota.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     await quota.screenshot({ path: artifactPath('slopurself-quota-mobile.png'), fullPage: true });
-    const central=await browser.newPage({viewport:{width:320,height:740}});
+    const central=await browser.newPage({ locale: 'de-DE',viewport:{width:320,height:740}});
     await central.route('**/api/config',route=>route.fulfill({json:{authEnabled:true,worldsEnabled:true,mockAi:true,hfRequired:false,quotaMode:'unavailable',aiRoundLimit:0}}));
     await central.route('**/api/session',route=>route.fulfill({status:401,json:{}}));
     await central.goto(base);await central.locator('#screenAuth').waitFor({state:'visible'});
@@ -61,7 +61,7 @@ try {
     assert.equal(await transition.getByRole('button', {name: 'Vorhandenen Benutzer anmelden'}).isVisible(), false);
     assert.equal(await transition.locator('#authSubmit').isVisible(), false);
     await transition.close();
-    const hfUnavailable = await browser.newPage();
+    const hfUnavailable = await browser.newPage({ locale: 'de-DE' });
     let unblockHf!: () => void;
     const finishHf = new Promise<void>(resolve => { unblockHf = resolve; });
     await hfUnavailable.route('**/api/config', route => route.fulfill({json: {

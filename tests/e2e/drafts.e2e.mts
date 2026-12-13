@@ -4,7 +4,7 @@ import { testImage } from '../support/images';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
 try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'de-DE' });
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     await page.goto(base); await page.locator('#usernameInput').fill('DraftPlayer');
     await page.locator('#createRoomButton').click(); await page.locator('#screenRoomLobby').waitFor({ state: 'visible' });

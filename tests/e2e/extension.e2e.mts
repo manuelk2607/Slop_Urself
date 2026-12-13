@@ -27,7 +27,7 @@ try {
         server.once('error', reject); server.once('exit', code => reject(new Error(`Server exited: ${code}`)));
     });
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-    const contexts = await Promise.all([false, true].map(mobile => browser!.newContext({ viewport: mobile ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
+    const contexts = await Promise.all([false, true].map(mobile => browser!.newContext({ locale: 'de-DE', viewport: mobile ? { width: 375, height: 812 } : { width: 1280, height: 900 } })));
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const [host, guest] = pages;
     const errors: string[] = [];

@@ -1,3 +1,4 @@
+import { copy, systemText, t } from './language';
 import { RESTORE_BATCH_SIZE, type RestoreResult } from '../shared/history';
 interface UndoVideo { url: string; undoUntil: number }
 const STORAGE_KEY = 'slopurself-video-undo';
@@ -23,7 +24,7 @@ export function historyUndo(refresh: () => Promise<void>) {
         button.disabled = busy || pending.size === 0;
         if (pending.size) {
             const seconds = Math.max(1, Math.ceil((Math.min(...[...pending.values()].map(item => item.undoUntil)) - Date.now()) / 1000));
-            label.textContent = `${pending.size} ${pending.size === 1 ? 'Video gelöscht' : 'Videos gelöscht'} · ${seconds} s`;
+            copy(label, () => t(pending.size === 1 ? 'undoOne' : 'undoMany', pending.size, seconds));
             timer ??= window.setInterval(update, 1000);
         } else { window.clearInterval(timer); timer = undefined; }
     }
@@ -39,14 +40,14 @@ export function historyUndo(refresh: () => Promise<void>) {
                 try {
                     const response = await fetch('/api/stats/videos/restore', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids: batch.map(item => item.url.split('/').pop()) }), signal: AbortSignal.timeout(15_000) });
                     const data = await response.json() as { error?: string; results?: RestoreResult[] };
-                    if (!response.ok) throw new Error(data.error || 'Das Video konnte nicht wiederhergestellt werden.');
+                    if (!response.ok) throw new Error(data.error || t('restoreUnavailable'));
                     for (const result of data.results || []) {
                         const url = `/api/stats/videos/${result.id}`;
                         if (batch.some(item => item.url === url) && ['restored', 'expired', 'not_found', 'unavailable', 'forbidden'].includes(result.status)) pending.delete(url);
-                        if (result.status === 'expired') reasons.add('Bei einigen Videos ist die Frist bereits abgelaufen.');
-                        if (result.status === 'forbidden') reasons.add('Einige Videos gehören zu einem anderen Konto und können hier nicht wiederhergestellt werden.');
+                        if (result.status === 'expired') reasons.add(t('restoreExpired'));
+                        if (result.status === 'forbidden') reasons.add(t('restoreForbidden'));
                     }
-                } catch (reason) { reasons.add(reason instanceof Error ? reason.message : 'Wiederherstellen fehlgeschlagen.'); }
+                } catch (reason) { reasons.add(reason instanceof Error ? systemText(reason.message, 'requestFailed') : t('restoreFailed')); }
             }));
             await refresh();
             if (reasons.size) { error.textContent = [...reasons].join(' '); error.hidden = false; }

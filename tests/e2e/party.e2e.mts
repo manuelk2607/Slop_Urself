@@ -24,7 +24,7 @@ const visible = (page: Page, id: string) => page.locator(`#${id}`).waitFor({ sta
 try {
     await ready;
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-    const host = await (await browser.newContext()).newPage(), guest = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+    const host = await (await browser.newContext({ locale: 'de-DE' })).newPage(), guest = await (await browser.newContext({ locale: 'de-DE', viewport: { width: 375, height: 812 } })).newPage();
     const pages = [host, guest], errors: string[] = [];
     for (const [i, page] of pages.entries()) {
         page.on('pageerror', error => errors.push(error.message));

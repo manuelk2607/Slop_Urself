@@ -11,7 +11,7 @@ const password = 'optional-profile-test-password';
 let expectedDenial = false;
 try {
     for (let i = 0; i < 3; i++) {
-        const page = await (await browser.newContext({ viewport: i === 2 ? { width: 320, height: 740 } : { width: 1280, height: 900 } })).newPage(); pages.push(page);
+        const page = await (await browser.newContext({ locale: 'de-DE', viewport: i === 2 ? { width: 320, height: 740 } : { width: 1280, height: 900 } })).newPage(); pages.push(page);
         page.on('pageerror', e => errors.push(e.message)); page.on('dialog', d => { if (!expectedDenial || !/Zuschauer/.test(d.message())) errors.push(d.message()); void d.dismiss(); });
         await page.addInitScript(() => {
             const send = WebSocket.prototype.send;

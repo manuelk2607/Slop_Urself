@@ -922,6 +922,10 @@ body.worlds-page { justify-content: flex-start; padding: clamp(12px, 4vw, 32px);
 .worlds-languages { display: flex; padding: 3px; border: 1px solid #57606f; border-radius: 24px; gap: 3px; }
 .worlds-languages button { width: 44px; min-height: 44px; color: #c6cbd5; background: transparent; border-radius: 24px; }
 .worlds-languages button[aria-pressed=true] { background: #f1f2f6; color: #12141a; }
+.game-language-bar { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.game-language-bar button { padding: 0; margin: 0; }
+.game-language-bar button:focus-visible { outline: 2px solid #2ed573; outline-offset: 3px; }
+.header-info span[data-ui-text], .history-select-label span[data-ui-text] { margin: 0; }
 .worlds-account { max-width: none; text-align: left; padding: clamp(20px, 5vw, 36px); border: 1px solid #353c4b; border-radius: 18px; }
 .worlds-account h1 { font-size: clamp(1.8rem, 5vw, 2.4rem); letter-spacing: -.035em; }
 .worlds-account h2 { margin-top: 8px; font-size: 1.2rem; }

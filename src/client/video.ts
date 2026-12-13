@@ -1,3 +1,5 @@
+import { label, type Key } from './language';
+
 interface PlaybackElements {
     video: HTMLVideoElement;
     notice: HTMLElement;
@@ -14,26 +16,26 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
         retry.hidden = true;
     }
 
-    function report(message: string, canRetry = true) {
-        notice.textContent = message;
+    function report(message: Key, canRetry = true) {
+        label(notice, message);
         notice.hidden = false;
         retry.hidden = !canRetry;
     }
 
     async function diagnose() {
         const current = revision;
-        let message = video.error?.code === 3
-            ? 'Das Video konnte nicht decodiert werden. Die Datei kann beschädigt sein.'
-            : 'Das Video konnte nicht geladen werden. Der Link ist nicht erreichbar oder das Format wird nicht unterstützt.';
+        let message: Key = video.error?.code === 3
+            ? 'videoDecodeFailed'
+            : 'videoLoadDetail';
         const source = new URL(video.getAttribute('src') || '', location.href);
         if (source.origin === location.origin && source.pathname.startsWith('/api/videos/')) {
             try {
                 const response = await fetch(source, { headers: { range: 'bytes=0-1' }, cache: 'no-store', signal: AbortSignal.timeout(10_000) });
                 await response.body?.cancel();
-                if (response.status === 401) message = 'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.';
-                else if (response.status === 404 || response.status === 410) message = 'Dieses Video ist nicht mehr im Archiv vorhanden.';
-                else if (!response.ok) message = 'Das Videoarchiv ist gerade nicht erreichbar. Versuche es erneut.';
-            } catch { message = 'Das Videoarchiv konnte nicht erreicht werden. Prüfe deine Verbindung und versuche es erneut.'; }
+                if (response.status === 401) message = 'videoSessionExpired';
+                else if (response.status === 404 || response.status === 410) message = 'videoGone';
+                else if (!response.ok) message = 'videoArchiveUnavailable';
+            } catch { message = 'videoArchiveConnection'; }
         }
         if (revision === current && !loaded) report(message);
     }
@@ -43,8 +45,8 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
         try { await video.play(); }
         catch (error) {
             if (revision !== current || (error instanceof DOMException && error.name === 'AbortError')) return;
-            if (error instanceof DOMException && error.name === 'NotAllowedError') report('Bitte starte das Video mit dem Play-Button.');
-            else { report('Das Video konnte nicht gestartet werden.'); void diagnose(); }
+            if (error instanceof DOMException && error.name === 'NotAllowedError') report('playVideoManually');
+            else { report('videoPlayFailed'); void diagnose(); }
         }
     }
 
@@ -62,7 +64,7 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
     video.addEventListener('playing', clear);
     video.addEventListener('error', () => {
         loaded = false;
-        report('Das Video konnte nicht geladen werden.');
+        report('videoLoadFailed');
         void diagnose();
     });
     retry.addEventListener('click', () => {

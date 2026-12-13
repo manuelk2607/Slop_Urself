@@ -42,50 +42,56 @@
 </head>
 <body>
 <main class="game-container" id="game">
+    <div class="game-language-bar">
+        <div class="worlds-languages" role="group" aria-label="Sprache wählen" data-ui-label-worlds>
+            <button type="button" lang="de" data-game-locale="de" aria-label="Deutsch" aria-pressed="true">DE</button>
+            <button type="button" lang="en" data-game-locale="en" aria-label="English" aria-pressed="false">EN</button>
+        </div>
+    </div>
     <section id="screenStartup" class="game-screen" role="status">
         <h1>Slop Urself!</h1>
-        <p id="startupStatus">Verbindung zum Spiel wird hergestellt...</p>
-        <noscript>JavaScript muss zum Spielen aktiviert sein.</noscript>
+        <p id="startupStatus" data-ui-text="startup">Verbindung zum Spiel wird hergestellt...</p>
+        <noscript data-ui-text="enableJavaScript">JavaScript muss zum Spielen aktiviert sein.</noscript>
     </section>
     <div id="accountBar" class="account-bar" hidden>
         <span id="accountName"></span>
-        <button id="hfAccountButton" class="btn-muted" type="button" title="Hugging-Face-Konto verwalten">KI-Konto</button>
-        <a id="worldsAccount" href="/auth/worlds" hidden>Worlds-Konto</a>
-        <button id="signOutButton" class="btn-muted" type="button">Abmelden</button>
+        <button id="hfAccountButton" class="btn-muted" type="button" title="Hugging-Face-Konto verwalten" data-ui-title="manageHf"><span data-ui-text="aiAccount">KI-Konto</span></button>
+        <a id="worldsAccount" href="/auth/worlds" hidden data-ui-text="worldsAccount">Worlds-Konto</a>
+        <button id="signOutButton" class="btn-muted" type="button" data-ui-text="signOut">Abmelden</button>
     </div>
-    <p id="identityNotice" class="hint-text" role="status" hidden>Bestätige dieses Profil über „KI-Konto“ mit dem bereits verbundenen HF-Konto, bevor du spielen oder private Statistiken öffnen kannst. Noch nie HF verbunden? Bitte den Betreiber um eine einmalige sichere Zuordnung.</p>
+    <p id="identityNotice" class="hint-text" role="status" hidden data-ui-text="identityCheck">Bestätige dieses Profil über „KI-Konto“ mit dem bereits verbundenen HF-Konto, bevor du spielen oder private Statistiken öffnen kannst. Noch nie HF verbunden? Bitte den Betreiber um eine einmalige sichere Zuordnung.</p>
     <dialog id="hfDialog" aria-labelledby="hfTitle">
         <div class="hf-dialog-heading">
-            <h2 id="hfTitle">KI-Konto</h2>
-            <button id="hfCloseButton" class="icon-button" type="button" aria-label="Schließen" title="Schließen">Schließen</button>
+            <h2 id="hfTitle" data-ui-text="aiAccount">KI-Konto</h2>
+            <button id="hfCloseButton" class="icon-button" type="button" aria-label="Schließen" title="Schließen" data-ui-aria-label="close" data-ui-title="close">Schließen</button>
         </div>
         <p id="hfStatus" role="status"></p>
-        <p class="hint-text">Verbinde dein eigenes Hugging-Face-Konto. Die Verbindung ist auch für Archivpartien erforderlich.</p>
+        <p class="hint-text" data-ui-text="hfArchiveRequired">Verbinde dein eigenes Hugging-Face-Konto. Die Verbindung ist auch für Archivpartien erforderlich.</p>
         <p id="hfError" class="error-msg" role="alert"></p>
         <div id="hfDevice" hidden>
-            <div class="hf-device-code"><code id="hfDeviceCode"></code><button id="hfCopyCode" class="icon-button" type="button" title="Code kopieren" aria-label="Code kopieren"></button></div>
-            <p>Öffne Hugging Face, gib den Code dort ein und bestätige die Verbindung.</p>
-            <a id="hfDeviceLink" class="btn-primary" target="_blank" rel="noopener noreferrer">Bei Hugging Face bestätigen</a>
-            <button id="hfDeviceCancel" class="btn-muted" type="button">Abbrechen</button>
+            <div class="hf-device-code"><code id="hfDeviceCode"></code><button id="hfCopyCode" class="icon-button" type="button" title="Code kopieren" aria-label="Code kopieren" data-ui-title="copyCode" data-ui-aria-label="copyCode"></button></div>
+            <p data-ui-text="hfInstructions">Öffne Hugging Face, gib den Code dort ein und bestätige die Verbindung.</p>
+            <a id="hfDeviceLink" class="btn-primary" target="_blank" rel="noopener noreferrer" data-ui-text="hfConfirm">Bei Hugging Face bestätigen</a>
+            <button id="hfDeviceCancel" class="btn-muted" type="button" data-ui-text="cancel">Abbrechen</button>
         </div>
-        <button id="hfConnectButton" class="btn-primary" type="button" disabled>Hugging Face verbinden</button>
-        <button id="hfDisconnectButton" class="btn-muted" type="button" hidden>Verbindung trennen</button>
-        <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer">Kostenloses HF-Konto erstellen</a>
+        <button id="hfConnectButton" class="btn-primary" type="button" disabled data-ui-text="connectHf">Hugging Face verbinden</button>
+        <button id="hfDisconnectButton" class="btn-muted" type="button" hidden data-ui-text="disconnectHf">Verbindung trennen</button>
+        <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer" data-ui-text="hfRegister">Kostenloses HF-Konto erstellen</a>
     </dialog>
     <section id="screenAuth" class="game-screen" style="display:none;">
         <h1>Slop Urself!</h1>
-        <h2>Anmelden oder registrieren</h2>
-        <p id="authHint" class="subtitle">Neu dabei? Registriere dich und verbinde dein HF-Konto. Schon gespielt? Nutze deinen Benutzernamen und das zugeordnete HF-Konto oder dein Profilpasswort. Der Name allein gibt keinen Zugriff auf deine Daten.</p>
-        <p id="worldsSignIn" hidden><a class="worlds-auth-link" href="/auth/start">Mit Worlds anmelden</a></p>
+        <h2 data-ui-text="authTitle">Anmelden oder registrieren</h2>
+        <p id="authHint" class="subtitle" data-ui-text="authLegacyIntro">Neu dabei? Registriere dich und verbinde dein HF-Konto. Schon gespielt? Nutze deinen Benutzernamen und das zugeordnete HF-Konto oder dein Profilpasswort. Der Name allein gibt keinen Zugriff auf deine Daten.</p>
+        <p id="worldsSignIn" hidden><a class="worlds-auth-link" href="/auth/start" data-ui-text="signIn">Mit Worlds anmelden</a></p>
         <form id="authForm">
-            <label>Benutzername<input id="authUsername" type="text" autocomplete="nickname" maxlength="30" aria-describedby="authHint authError" required></label>
+            <label><span data-ui-text="username">Benutzername</span><input id="authUsername" type="text" autocomplete="nickname" maxlength="30" aria-describedby="authHint authError" required></label>
             <details id="authPasswordSection" class="variant-settings">
-                <summary>Passwortschutz (optional)</summary>
-                <label>Passwort<input id="authPassword" type="password" autocomplete="current-password" maxlength="200" aria-describedby="authPasswordHint authError"></label>
-                <p id="authPasswordHint" class="hint-text">Neue Profile: freiwillig 12 bis 200 Zeichen. Geschützte Profile: bisheriges Passwort eingeben.</p>
+                <summary data-ui-text="optionalPassword">Passwortschutz (optional)</summary>
+                <label><span data-ui-text="password">Passwort</span><input id="authPassword" type="password" autocomplete="current-password" maxlength="200" aria-describedby="authPasswordHint authError"></label>
+                <p id="authPasswordHint" class="hint-text" data-ui-text="passwordHint">Neue Profile: freiwillig 12 bis 200 Zeichen. Geschützte Profile: bisheriges Passwort eingeben.</p>
             </details>
-            <button id="authSubmit" class="btn-primary" type="submit">Neuen Benutzer registrieren</button>
-            <button id="existingNameButton" class="btn-muted" type="button">Vorhandenen Benutzer anmelden</button>
+            <button id="authSubmit" class="btn-primary" type="submit" data-ui-text="registerUser">Neuen Benutzer registrieren</button>
+            <button id="existingNameButton" class="btn-muted" type="button" data-ui-text="existingUser">Vorhandenen Benutzer anmelden</button>
         </form>
         <p id="authError" class="error-msg" role="alert"></p>
     </section>
@@ -93,86 +99,86 @@
     <!-- HEADER (Immer sichtbar im Spiel) -->
     <header id="gameHeader" style="display: none;">
         <div class="header-info">
-            <span>Raum: <strong id="displayRoomCode">----</strong></span>
-            <span>Spieler: <strong id="playerCount">1</strong></span>
-            <span>Zuschauer: <strong id="spectatorCount">0</strong></span>
-            <span id="spectatorRole" hidden>Du schaust zu</span>
-            <span>Runden: <strong id="roundCounter">1/1</strong></span>
-            <span id="turnInfo" style="display:none;">Video: <strong id="turnCounter">1/1</strong></span>
+            <span><span data-ui-text="roomLabel">Raum:</span> <strong id="displayRoomCode">----</strong></span>
+            <span><span data-ui-text="playersLabel">Spieler:</span> <strong id="playerCount">1</strong></span>
+            <span><span data-ui-text="viewersLabel">Zuschauer:</span> <strong id="spectatorCount">0</strong></span>
+            <span id="spectatorRole" hidden data-ui-text="spectating">Du schaust zu</span>
+            <span><span data-ui-text="roundsLabel">Runden:</span> <strong id="roundCounter">1/1</strong></span>
+            <span id="turnInfo" style="display:none;"><span data-ui-text="videoLabel">Video:</span> <strong id="turnCounter">1/1</strong></span>
         </div>
-        <button id="copyRoomCodeButton" class="icon-button" type="button" title="Einladungslink kopieren" aria-label="Einladungslink kopieren">Einladungslink kopieren</button>
-        <button id="leaveRoomButton" class="icon-button danger" type="button" title="Spiel verlassen">Spiel verlassen</button>
+        <button id="copyRoomCodeButton" class="icon-button" type="button" title="Einladungslink kopieren" aria-label="Einladungslink kopieren" data-ui-title="copyInvitation" data-ui-aria-label="copyInvitation" data-ui-text="copyInvitation">Einladungslink kopieren</button>
+        <button id="leaveRoomButton" class="icon-button danger" type="button" title="Spiel verlassen" data-ui-title="leaveGame" data-ui-text="leaveGame">Spiel verlassen</button>
         <p id="roomNotice" class="room-notice" role="status"></p>
         <div id="phaseToolbar" class="phase-toolbar" hidden>
             <output id="phaseCountdown" aria-live="off"></output>
-            <button id="closePhaseButton" class="btn-muted" type="button">Phase abschließen</button>
+            <button id="closePhaseButton" class="btn-muted" type="button"><span data-ui-text="closePhase">Phase abschließen</span></button>
         </div>
     </header>
 
     <section id="screenLobby" class="game-screen active-screen" style="display:none;">
         <h1>Slop Urself!</h1>
-        <input type="text" id="usernameInput" placeholder="Dein Spielername" maxlength="15" aria-label="Spielername" autocomplete="nickname">
+        <input type="text" id="usernameInput" placeholder="Dein Spielername" maxlength="15" aria-label="Spielername" autocomplete="nickname" data-ui-placeholder="yourPlayerName" data-ui-aria-label="playerName">
 
-        <p>Erstelle einen Raum oder tritt mit einem Code bei:</p>
-        <p id="hfRequirement" class="hint-text" hidden>Zum Mitspielen ist dein persönliches Hugging-Face-Konto erforderlich. Verbinde es über „HF verbinden“.</p>
-        <button id="createRoomButton" class="btn-primary">Neuen Raum erstellen</button>
-        <button id="statsButton" class="btn-muted" type="button">Statistiken ansehen</button>
+        <p data-ui-text="lobbyHint">Erstelle einen Raum oder tritt mit einem Code bei:</p>
+        <p id="hfRequirement" class="hint-text" hidden data-ui-text="hfPlayRequired">Zum Mitspielen ist dein persönliches Hugging-Face-Konto erforderlich. Verbinde es über „HF verbinden“.</p>
+        <button id="createRoomButton" class="btn-primary" data-ui-text="createRoom">Neuen Raum erstellen</button>
+        <button id="statsButton" class="btn-muted" type="button" data-ui-text="viewStats">Statistiken ansehen</button>
 
-        <div class="divider">oder</div>
+        <div class="divider" data-ui-text="or">oder</div>
 
         <div class="join-group">
-            <input type="text" id="roomCodeInput" placeholder="CODE" maxlength="4" aria-label="Raumcode" autocapitalize="characters">
-            <button id="joinRoomButton" class="btn-secondary">Beitreten</button>
+            <input type="text" id="roomCodeInput" placeholder="CODE" maxlength="4" aria-label="Raumcode" autocapitalize="characters" data-ui-aria-label="roomCode">
+            <button id="joinRoomButton" class="btn-secondary" data-ui-text="joinRoom">Beitreten</button>
         </div>
-        <button id="watchRoomButton" class="btn-muted" type="button">Mit diesem Code zuschauen</button>
+        <button id="watchRoomButton" class="btn-muted" type="button" data-ui-text="watchRoom">Mit diesem Code zuschauen</button>
         <p id="lobbyError" class="error-msg" role="alert"></p>
         <p id="invitationNotice" class="room-notice" hidden></p>
     </section>
 
     <section id="screenStats" class="game-screen" style="display: none;">
-        <h2>Statistiken</h2>
+        <h2 data-ui-text="statistics">Statistiken</h2>
         <p id="statsNotice" class="subtitle" role="status"></p>
         <p id="statsActionNotice" class="error-msg" role="alert" hidden></p>
         <div id="statsOverview" class="stats-overview"></div>
-        <h3>Spieler</h3>
+        <h3 data-ui-text="players">Spieler</h3>
         <ul id="statsList" class="scoreboard-list"></ul>
         <div class="stats-section-heading">
-            <h3>Video-Historie</h3>
-            <button id="editVideosButton" class="btn-muted" type="button" aria-pressed="false">Bearbeiten</button>
+            <h3 data-ui-text="videoHistory">Video-Historie</h3>
+            <button id="editVideosButton" class="btn-muted" type="button" aria-pressed="false" data-ui-text="edit">Bearbeiten</button>
         </div>
-        <label class="field-label" for="videoPlayerFilter">Erstellt von</label>
-        <select id="videoPlayerFilter"><option value="">Alle Spieler</option></select>
+        <label class="field-label" for="videoPlayerFilter" data-ui-text="createdBy">Erstellt von</label>
+        <select id="videoPlayerFilter"><option value="" data-ui-text="allPlayers">Alle Spieler</option></select>
         <p id="videoStatsNotice" class="hint-text"></p>
         <p id="archiveUsage" class="hint-text"></p>
         <div id="videoEditToolbar" class="history-edit-toolbar" hidden>
-            <label class="history-select-label"><input id="selectAllVideos" type="checkbox"> Alle angezeigten auswählen</label>
-            <span id="videoSelectionCount" role="status" aria-live="polite">0 ausgewählt</span>
-            <button id="deleteSelectedVideos" class="stats-delete-button" type="button" disabled>Auswahl löschen</button>
+            <label class="history-select-label"><input id="selectAllVideos" type="checkbox"> <span data-ui-text="selectVisible">Alle angezeigten auswählen</span></label>
+            <span id="videoSelectionCount" role="status" aria-live="polite" data-ui-text="noneSelected">0 ausgewählt</span>
+            <button id="deleteSelectedVideos" class="stats-delete-button" type="button" disabled data-ui-text="deleteSelection">Auswahl löschen</button>
         </div>
         <ul id="videoStatsList" class="video-stats-list"></ul>
-        <button id="moreVideosButton" class="btn-muted history-more" type="button" hidden>Mehr Videos laden</button>
+        <button id="moreVideosButton" class="btn-muted history-more" type="button" hidden data-ui-text="moreVideos">Mehr Videos laden</button>
         <div class="stats-section-heading">
-            <h3>Räume</h3>
-            <button id="editRoomsButton" class="btn-muted" type="button" aria-pressed="false">Bearbeiten</button>
+            <h3 data-ui-text="rooms">Räume</h3>
+            <button id="editRoomsButton" class="btn-muted" type="button" aria-pressed="false" data-ui-text="edit">Bearbeiten</button>
         </div>
         <p id="roomStatsNotice" class="hint-text"></p>
         <div id="roomEditToolbar" class="history-edit-toolbar" hidden>
-            <label class="history-select-label"><input id="selectAllRooms" type="checkbox"> Alle angezeigten auswählen</label>
-            <span id="roomSelectionCount" role="status" aria-live="polite">0 ausgewählt</span>
-            <button id="deleteSelectedRooms" class="stats-delete-button" type="button" disabled>Auswahl löschen</button>
+            <label class="history-select-label"><input id="selectAllRooms" type="checkbox"> <span data-ui-text="selectVisible">Alle angezeigten auswählen</span></label>
+            <span id="roomSelectionCount" role="status" aria-live="polite" data-ui-text="noneSelected">0 ausgewählt</span>
+            <button id="deleteSelectedRooms" class="stats-delete-button" type="button" disabled data-ui-text="deleteSelection">Auswahl löschen</button>
         </div>
         <ul id="roomStatsList" class="scoreboard-list"></ul>
-        <button id="moreRoomsButton" class="btn-muted history-more" type="button" hidden>Mehr Räume laden</button>
+        <button id="moreRoomsButton" class="btn-muted history-more" type="button" hidden data-ui-text="moreRooms">Mehr Räume laden</button>
         <section id="accountManagement" hidden>
             <div class="stats-section-heading">
-                <h3>Benutzerverwaltung</h3>
-                <button id="lockAccountsButton" class="btn-muted" type="button" hidden>Sperren</button>
+                <h3 data-ui-text="manageUsers">Benutzerverwaltung</h3>
+                <button id="lockAccountsButton" class="btn-muted" type="button" hidden data-ui-text="lock">Sperren</button>
             </div>
             <form id="adminUnlockForm" hidden>
-                <label class="field-label" for="adminKey">Verwaltungsschlüssel</label>
+                <label class="field-label" for="adminKey" data-ui-text="adminKey">Verwaltungsschlüssel</label>
                 <div class="join-group">
                     <input id="adminKey" type="password" autocomplete="off" required maxlength="200">
-                    <button class="btn-muted" type="submit">Freischalten</button>
+                    <button class="btn-muted" type="submit" data-ui-text="unlock">Freischalten</button>
                 </div>
             </form>
             <p id="accountManagementNotice" class="error-msg" role="alert" hidden></p>
@@ -180,97 +186,97 @@
             <div id="contentReports" aria-live="polite"></div>
         </section>
         <dialog id="contentReportDialog" aria-labelledby="contentReportTitle">
-            <h2 id="contentReportTitle">Inhalt melden</h2>
+            <h2 id="contentReportTitle" data-ui-text="reportContent">Inhalt melden</h2>
             <form id="contentReportForm">
-                <label for="contentReportReason">Was ist das Problem?</label>
+                <label for="contentReportReason" data-ui-text="reportIssue">Was ist das Problem?</label>
                 <select id="contentReportReason" required>
-                    <option value="sexual_exploitation">Sexuelle Ausbeutung</option>
-                    <option value="nonconsensual">Intime Darstellung ohne Einwilligung</option>
-                    <option value="graphic_abuse">Grafische Gewalt oder Missbrauch</option>
-                    <option value="other">Anderer Regelverstoß</option>
+                    <option value="sexual_exploitation" data-ui-text="reportExploitation">Sexuelle Ausbeutung</option>
+                    <option value="nonconsensual" data-ui-text="reportIntimate">Intime Darstellung ohne Einwilligung</option>
+                    <option value="graphic_abuse" data-ui-text="reportAbuse">Grafische Gewalt oder Missbrauch</option>
+                    <option value="other" data-ui-text="reportOther">Anderer Regelverstoß</option>
                 </select>
-                <p>Der Betreiber prüft die Meldung. Es erfolgt keine automatische Sperre allein durch Meldungen.</p>
+                <p data-ui-text="reportNotice">Der Betreiber prüft die Meldung. Es erfolgt keine automatische Sperre allein durch Meldungen.</p>
                 <p id="contentReportNotice" role="status"></p>
-                <button type="submit">Meldung senden</button>
-                <button id="contentReportCancel" type="button" class="btn-muted">Schließen</button>
+                <button type="submit" data-ui-text="sendReport">Meldung senden</button>
+                <button id="contentReportCancel" type="button" class="btn-muted" data-ui-text="close">Schließen</button>
             </form>
         </dialog>
         <div id="videoUndoNotice" class="history-undo" role="status" hidden>
             <span id="videoUndoLabel"></span>
-            <button id="undoVideoDeletion" class="btn-secondary" type="button">Rückgängig</button>
+            <button id="undoVideoDeletion" class="btn-secondary" type="button" data-ui-text="undo">Rückgängig</button>
         </div>
-        <button id="backToLobbyButton" class="btn-secondary" type="button">Zurück</button>
+        <button id="backToLobbyButton" class="btn-secondary" type="button" data-ui-text="back">Zurück</button>
     </section>
 
     <section id="screenRoomLobby" class="game-screen" style="display: none;">
-        <h2>Raum-Lobby</h2>
-        <p id="hostNotice" class="subtitle">Warte auf den Host...</p>
+        <h2 data-ui-text="roomLobby">Raum-Lobby</h2>
+        <p id="hostNotice" class="subtitle" data-ui-text="waitingForHost">Warte auf den Host...</p>
 
         <ul id="lobbyPlayerList" class="scoreboard-list"></ul>
         <p id="spectatorNames" class="hint-text" hidden></p>
-        <label id="readyControl" class="ready-control"><input id="readyInput" type="checkbox"> Ich bin bereit</label>
+        <label id="readyControl" class="ready-control"><input id="readyInput" type="checkbox"> <span data-ui-text="ready">Ich bin bereit</span></label>
         <p id="readyStatus" class="hint-text" role="status"></p>
         <div class="room-mode">
-            <span>Spielmodus: <strong id="gameModeName">Klassisch</strong></span>
-            <button id="classicModeButton" class="icon-button" type="button" title="Klassisch spielen" aria-label="Klassisch spielen" hidden></button>
+            <span><span data-ui-text="modeLabel">Spielmodus:</span> <strong id="gameModeName" data-ui-text="classic">Klassisch</strong></span>
+            <button id="classicModeButton" class="icon-button" type="button" title="Klassisch spielen" aria-label="Klassisch spielen" hidden data-ui-title="playClassic" data-ui-aria-label="playClassic"></button>
         </div>
-        <label class="field-label" for="gameMode">Spielmodus</label>
+        <label class="field-label" for="gameMode" data-ui-text="mode">Spielmodus</label>
         <select id="gameMode">
-            <option value="classic">Klassisch: Bild + Prompt</option>
-            <option value="archive-vote">Archiv: Best-of wählen</option>
-            <option value="archive-guess">Archiv: Prompt erraten</option>
+            <option value="classic" data-ui-text="classicOption">Klassisch: Bild + Prompt</option>
+            <option value="archive-vote" data-ui-text="archiveVoteOption">Archiv: Best-of wählen</option>
+            <option value="archive-guess" data-ui-text="archiveGuessOption">Archiv: Prompt erraten</option>
         </select>
         <details id="variantSettings" class="variant-settings">
-            <summary id="variantSettingsLabel">Optionale Zusatzregeln</summary>
+            <summary id="variantSettingsLabel" data-ui-text="optionalRules">Optionale Zusatzregeln</summary>
             <fieldset id="gameOptions" class="game-options">
-                <legend>Zusatzregeln</legend>
-                <label><input id="sharedImageOption" type="checkbox"> Gemeinsames Ausgangsbild</label>
-                <label><input id="secretTasksOption" type="checkbox"> Geheime Aufgaben</label>
-                <label><input id="guessPromptOption" type="checkbox"> Prompt erraten</label>
+                <legend data-ui-text="additionalRules">Zusatzregeln</legend>
+                <label><input id="sharedImageOption" type="checkbox"> <span data-ui-text="sharedImage">Gemeinsames Ausgangsbild</span></label>
+                <label><input id="secretTasksOption" type="checkbox"> <span data-ui-text="secretTasks">Geheime Aufgaben</span></label>
+                <label><input id="guessPromptOption" type="checkbox"> <span data-ui-text="guessPrompt">Prompt erraten</span></label>
             </fieldset>
         </details>
-        <label class="ready-control"><input id="requireReadyOption" type="checkbox"> Nur starten, wenn alle bereit sind</label>
-        <label class="field-label" for="generationQuality">KI-Modus</label>
+        <label class="ready-control"><input id="requireReadyOption" type="checkbox"> <span data-ui-text="requireReady">Nur starten, wenn alle bereit sind</span></label>
+        <label class="field-label" for="generationQuality" data-ui-text="aiMode">KI-Modus</label>
         <select id="generationQuality">
-            <option value="auto">Automatisch: Qualität nach Budget</option>
-            <option value="quality">Hohe Qualität (8 Schritte)</option>
-            <option value="economy">Sparmodus (4 Schritte)</option>
+            <option value="auto" data-ui-text="automaticQuality">Automatisch: Qualität nach Budget</option>
+            <option value="quality" data-ui-text="highQuality">Hohe Qualität (8 Schritte)</option>
+            <option value="economy" data-ui-text="economyQuality">Sparmodus (4 Schritte)</option>
         </select>
         <div id="sharedImageLobbySlot">
             <div id="sharedImagePanel" class="shared-image-panel" hidden>
-                <strong>Gemeinsames Ausgangsbild</strong>
+                <strong data-ui-text="sharedImage">Gemeinsames Ausgangsbild</strong>
                 <input id="sharedImageInput" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                <button id="chooseSharedImage" class="btn-muted" type="button" title="Gemeinsames Bild auswählen">Bild auswählen</button>
-                <img id="sharedImagePreview" alt="Gemeinsames Ausgangsbild" hidden>
-                <p id="sharedImageStatus" class="hint-text" role="status">Noch kein gemeinsames Bild vorhanden.</p>
+                <button id="chooseSharedImage" class="btn-muted" type="button" title="Gemeinsames Bild auswählen" data-ui-title="chooseSharedImage"><span data-ui-text="chooseImage">Bild auswählen</span></button>
+                <img id="sharedImagePreview" alt="Gemeinsames Ausgangsbild" hidden data-ui-alt="sharedImage">
+                <p id="sharedImageStatus" class="hint-text" role="status" data-ui-text="noSharedImage">Noch kein gemeinsames Bild vorhanden.</p>
             </div>
         </div>
 
-        <label class="field-label" for="phaseSeconds">Zeit pro Eingabe, Bewertung und Rateauflösung</label>
+        <label class="field-label" for="phaseSeconds" data-ui-text="phaseTime">Zeit pro Eingabe, Bewertung und Rateauflösung</label>
         <select id="phaseSeconds">
-            <option value="0">Ohne Zeitlimit</option>
-            <option value="60">1 Minute</option><option value="120">2 Minuten</option>
-            <option value="180">3 Minuten</option><option value="300">5 Minuten</option>
+            <option value="0" data-ui-text="noTimeLimit">Ohne Zeitlimit</option>
+            <option value="60" data-ui-text="oneMinute">1 Minute</option><option value="120" data-ui-text="twoMinutes">2 Minuten</option>
+            <option value="180" data-ui-text="threeMinutes">3 Minuten</option><option value="300" data-ui-text="fiveMinutes">5 Minuten</option>
         </select>
-        <label class="field-label" for="roomRoundCountInput">Runden pro Spieler</label>
+        <label class="field-label" for="roomRoundCountInput" data-ui-text="roundsPerPlayer">Runden pro Spieler</label>
         <input type="number" id="roomRoundCountInput" min="1" value="1" disabled>
-        <p id="roomRoundLimitHint" class="hint-text" role="status">Rundenlimit wird geprüft.</p>
+        <p id="roomRoundLimitHint" class="hint-text" role="status" data-ui-text="roundLimit">Rundenlimit wird geprüft.</p>
 
-        <button id="startGameButton" class="btn-primary">Spiel starten</button>
+        <button id="startGameButton" class="btn-primary" data-ui-text="startGame">Spiel starten</button>
     </section>
 
     <section id="screenCreate" class="game-screen" style="display: none;">
         <div id="sharedImageCreateSlot"></div>
         <div id="creatorControls" style="display: none;">
-            <h2>🎨 Du bist an der Reihe!</h2>
+            <h2 data-ui-text="yourTurn">🎨 Du bist an der Reihe!</h2>
             <p id="secretTask" class="task-assignment" hidden></p>
-            <img id="sharedCreationImage" class="shared-creation-image" alt="Gemeinsames Ausgangsbild" hidden>
+            <img id="sharedCreationImage" class="shared-creation-image" alt="Gemeinsames Ausgangsbild" hidden data-ui-alt="sharedImage">
 
             <div class="upload-section">
                 <div id="personalImagePicker">
                 <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp" style="display: none;">
-                <label for="imageInput" class="custom-file-btn" tabindex="0" role="button">📸 Bild auswählen</label>
-                <img id="imagePreview" alt="Vorschau" style="display: none;">
+                <label for="imageInput" class="custom-file-btn" tabindex="0" role="button" data-ui-text="chooseImageWithIcon">📸 Bild auswählen</label>
+                <img id="imagePreview" alt="Vorschau" style="display: none;" data-ui-alt="preview">
                 </div>
 
                 <input
@@ -279,48 +285,48 @@
                         aria-label="Video-Anweisung"
                         placeholder="Was soll sich bewegen? z.B. Person winkt langsam in die Kamera"
                         maxlength="150"
-                >
-                <p class="hint-text">Kurze, konkrete Bewegungen funktionieren am besten: winken, tanzen, laufen, lachen, Kopf drehen.</p>
+                 data-ui-aria-label="videoPrompt" data-ui-placeholder="promptPlaceholder">
+                <p class="hint-text" data-ui-text="promptHint">Kurze, konkrete Bewegungen funktionieren am besten: winken, tanzen, laufen, lachen, Kopf drehen.</p>
 
-                <button id="uploadButton" class="btn-primary">KI-Video generieren</button>
+                <button id="uploadButton" class="btn-primary" data-ui-text="generateVideo">KI-Video generieren</button>
             </div>
         </div>
 
         <div id="waitControls" style="display: none;">
-            <h2>⏳ Bitte warten...</h2>
+            <h2 data-ui-text="pleaseWait">⏳ Bitte warten...</h2>
             <div class="spinner"></div>
             <p id="waitNoticeText" style="font-size: 1.1rem; margin-top: 15px;">
-                <strong>Spieler</strong> erstellt gerade ein Video...
+                <strong data-ui-text="players">Spieler</strong> <span data-ui-text="creatingVideoTail">erstellt gerade ein Video...</span>
             </p>
         </div>
 
         <div id="loadingSection" style="display: none;">
             <div class="spinner"></div>
-            <p id="loadingText" role="status">KI berechnet das Video...</p>
+            <p id="loadingText" role="status" data-ui-text="renderingVideo">KI berechnet das Video...</p>
             <p id="loadingElapsed" aria-live="off"></p>
         </div>
     </section>
 
     <section id="screenVoting" class="game-screen" style="display: none;">
-        <h2 id="votingTitle">🎬 Film ab!</h2>
+        <h2 id="votingTitle" data-ui-text="actionTitle">🎬 Film ab!</h2>
         <p id="authorNotice" class="subtitle"></p>
         <p id="votingTask" class="task-assignment" hidden></p>
 
         <div class="video-container">
-            <video id="votingVideoPlayer" controls muted loop playsinline>
+            <video id="votingVideoPlayer" controls muted loop playsinline data-ui-text="noVideoSupport">
                 Dein Browser unterstützt keine Videos.
             </video>
         </div>
         <p id="videoPlaybackNotice" class="error-msg" role="alert" hidden></p>
-        <button id="retryVideoButton" class="btn-muted" type="button" hidden>Video erneut laden</button>
-        <button id="finishPreviewButton" class="btn-secondary" type="button" hidden>Ergebnis ansehen</button>
+        <button id="retryVideoButton" class="btn-muted" type="button" hidden data-ui-text="retryVideo">Video erneut laden</button>
+        <button id="finishPreviewButton" class="btn-secondary" type="button" hidden data-ui-text="viewResult">Ergebnis ansehen</button>
 
         <div id="votingActionBox">
             <div id="guessEntry" hidden>
-                <label class="field-label" for="guessInput">Was war der Prompt?</label>
-                <input id="guessInput" type="text" maxlength="150" placeholder="Dein Rateversuch (optional)" autocomplete="off">
+                <label class="field-label" for="guessInput" data-ui-text="guessQuestion">Was war der Prompt?</label>
+                <input id="guessInput" type="text" maxlength="150" placeholder="Dein Rateversuch (optional)" autocomplete="off" data-ui-placeholder="guessPlaceholder">
             </div>
-            <h3>Bewerte das Meisterwerk:</h3>
+            <h3 data-ui-text="rateVideo">Bewerte das Meisterwerk:</h3>
             <div class="vote-buttons">
                 <button class="voteBtn" data-points="1">⭐ 1</button>
                 <button class="voteBtn" data-points="2">⭐⭐ 2</button>
@@ -329,52 +335,52 @@
                 <button class="voteBtn" data-points="5">⭐⭐⭐⭐⭐ 5</button>
             </div>
             <div id="taskVoteControls" hidden>
-                <label class="field-label" for="taskRating">Auftrag umgesetzt</label>
+                <label class="field-label" for="taskRating" data-ui-text="taskFulfillment">Auftrag umgesetzt</label>
                 <input id="taskRating" type="range" min="1" max="5" step="1" value="3">
                 <output id="taskRatingValue" for="taskRating">3</output>
-                <label class="field-label" for="funRating">Unterhaltungswert</label>
+                <label class="field-label" for="funRating" data-ui-text="funRating">Unterhaltungswert</label>
                 <input id="funRating" type="range" min="1" max="5" step="1" value="3">
                 <output id="funRatingValue" for="funRating">3</output>
-                <output id="combinedRating">3 Punkte</output>
-                <button id="submitTaskVote" class="btn-secondary" type="button">Bewertung abgeben</button>
+                <output id="combinedRating" data-ui-text="threePoints">3 Punkte</output>
+                <button id="submitTaskVote" class="btn-secondary" type="button" data-ui-text="submitRating">Bewertung abgeben</button>
             </div>
-            <button id="abstainVoteButton" class="btn-muted" type="button">Nicht bewerten / Video nicht abspielbar</button>
-            <p class="hint-text">Eine Enthaltung gibt keine Punkte und zählt nicht als Bewertung.</p>
+            <button id="abstainVoteButton" class="btn-muted" type="button" data-ui-text="abstain">Nicht bewerten / Video nicht abspielbar</button>
+            <p class="hint-text" data-ui-text="abstainHint">Eine Enthaltung gibt keine Punkte und zählt nicht als Bewertung.</p>
         </div>
         <section id="guessReview" hidden>
-            <h3>Rateversuche bewerten</h3>
+            <h3 data-ui-text="reviewGuesses">Rateversuche bewerten</h3>
             <p id="reviewPrompt"></p>
             <ul id="guessReviewList" class="guess-list"></ul>
-            <button id="confirmGuesses" class="btn-secondary" type="button">Ratepunkte vergeben</button>
+            <button id="confirmGuesses" class="btn-secondary" type="button" data-ui-text="awardGuessPoints">Ratepunkte vergeben</button>
         </section>
 
         <div id="votingWaitingBox" style="display: none;">
             <div class="pulse-dot"></div>
-            <p id="votingStatusText">Warte auf Bewertungen der anderen Spieler...</p>
+            <p id="votingStatusText" data-ui-text="waitingForVotes">Warte auf Bewertungen der anderen Spieler...</p>
         </div>
     </section>
 
     <section id="screenResult" class="game-screen" style="display: none;">
-        <h2>🏆 Runden-Ergebnis</h2>
+        <h2 data-ui-text="roundResult">🏆 Runden-Ergebnis</h2>
 
         <div class="round-card">
-            <h3 id="resultAuthorName">Spieler</h3>
-            <p id="resultPointsSummary">+0 Punkte erhalten</p>
+            <h3 id="resultAuthorName" data-ui-text="players">Spieler</h3>
+            <p id="resultPointsSummary" data-ui-text="initialRoundPoints">+0 Punkte erhalten</p>
         </div>
 
-        <h3>Rangliste</h3>
+        <h3 data-ui-text="leaderboard">Rangliste</h3>
         <div id="roundReveal" class="round-reveal" hidden></div>
         <ul id="scoreList" class="scoreboard-list"></ul>
 
-        <button id="nextRoundButton" class="btn-primary">Nächste Runde starten 🚀</button>
+        <button id="nextRoundButton" class="btn-primary" data-ui-text="nextRound">Nächste Runde starten 🚀</button>
     </section>
 
     <section id="screenGameOver" class="game-screen" style="display: none;">
-        <h2>Spiel beendet</h2>
+        <h2 data-ui-text="gameOver">Spiel beendet</h2>
 
         <div class="round-card">
-            <h3 id="winnerName">Gewinner</h3>
-            <p>Finale Rangliste</p>
+            <h3 id="winnerName" data-ui-text="winner">Gewinner</h3>
+            <p data-ui-text="finalLeaderboard">Finale Rangliste</p>
         </div>
 
         <ul id="finalScoreList" class="scoreboard-list"></ul>
@@ -382,31 +388,31 @@
         <div id="finalReveal" class="round-reveal" hidden></div>
         <div id="sharedImageFinalSlot"></div>
 
-        <p id="extensionQuotaHint" class="hint-text" role="status">Rundenlimit wird geprüft.</p>
-        <button id="extendGameButton" class="btn-secondary" type="button" disabled>Zusatzrunde spielen</button>
-        <button id="rematchGameButton" class="btn-secondary" type="button" hidden>Revanche mit dieser Gruppe</button>
-        <button id="restartButton" class="btn-primary">Neues Spiel starten</button>
+        <p id="extensionQuotaHint" class="hint-text" role="status" data-ui-text="roundLimit">Rundenlimit wird geprüft.</p>
+        <button id="extendGameButton" class="btn-secondary" type="button" disabled data-ui-text="extraRound">Zusatzrunde spielen</button>
+        <button id="rematchGameButton" class="btn-secondary" type="button" hidden data-ui-text="rematch">Revanche mit dieser Gruppe</button>
+        <button id="restartButton" class="btn-primary" data-ui-text="newGame">Neues Spiel starten</button>
     </section>
 
 </main>
 
 <aside id="aboutGame" class="about-game" aria-labelledby="aboutGameTitle">
-    <h2 id="aboutGameTitle">KI-Videos mit Freunden</h2>
+    <h2 id="aboutGameTitle" data-ui-text="aboutTitle">KI-Videos mit Freunden</h2>
     <p id="publicGenerationStatus" role="status" hidden></p>
-    <p>Slop Urself ist ein kostenloses Partyspiel im Browser für bis zu zehn Spieler. In Archivpartien bewertet ihr zugängliche Clips oder erratet die Prompts dazu.</p>
-    <p>Melde dich über Worlds Hub an, verbinde dein persönliches <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer">Hugging-Face-Konto</a> und teile den Raumcode. Zuschauer können mit Raumcode beitreten.</p>
+    <p data-ui-text="aboutGame">Slop Urself ist ein kostenloses Partyspiel im Browser für bis zu zehn Spieler. In Archivpartien bewertet ihr zugängliche Clips oder erratet die Prompts dazu.</p>
+    <p><span data-ui-text="aboutHowStart">Melde dich über Worlds Hub an, verbinde dein persönliches</span> <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer">Hugging-Face-Konto</a> <span data-ui-text="aboutHowEnd">und teile den Raumcode. Zuschauer können mit Raumcode beitreten.</span></p>
     <p><a id="worldsHubLink" href="https://worlds-hub.maki26.workers.dev/">Worlds Hub</a></p>
 </aside>
 
 <dialog id="profilePasswordDialog" aria-labelledby="profilePasswordTitle">
     <form id="profilePasswordForm">
-        <h2 id="profilePasswordTitle">Profil schützen</h2>
+        <h2 id="profilePasswordTitle" data-ui-text="protectProfile">Profil schützen</h2>
         <p id="profilePasswordTarget"></p>
-        <label>Benutzernamen zur Bestätigung eingeben<input id="profilePasswordConfirmation" type="text" autocomplete="off" required></label>
-        <label>Neues Passwort<input id="profilePasswordValue" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
+        <label><span data-ui-text="confirmUsername">Benutzernamen zur Bestätigung eingeben</span><input id="profilePasswordConfirmation" type="text" autocomplete="off" required></label>
+        <label><span data-ui-text="newPassword">Neues Passwort</span><input id="profilePasswordValue" type="password" autocomplete="new-password" minlength="12" maxlength="200" required></label>
         <p id="profilePasswordError" class="error-msg" role="alert"></p>
-        <button class="btn-primary" type="submit">Passwort speichern</button>
-        <button id="profilePasswordCancel" class="btn-muted" type="button">Abbrechen</button>
+        <button class="btn-primary" type="submit" data-ui-text="savePassword">Passwort speichern</button>
+        <button id="profilePasswordCancel" class="btn-muted" type="button" data-ui-text="cancel">Abbrechen</button>
     </form>
 </dialog>
 

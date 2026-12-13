@@ -20,7 +20,7 @@ try {
         server.once('error', reject); server.once('exit', () => { clearTimeout(timeout); reject(new Error('Status fixture stopped')); });
     });
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: 'de-DE' });
     const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => { errors.push(dialog.message()); void dialog.dismiss(); });
     await page.goto('http://127.0.0.1:3327'); await page.locator('#usernameInput').fill('StatusTest'); await page.locator('#createRoomButton').click();

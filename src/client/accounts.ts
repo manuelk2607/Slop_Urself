@@ -1,3 +1,4 @@
+import { copy, systemText, t } from './language';
 import { createElement, KeyRound } from 'lucide';
 import { loadContentReports } from './content-reports';
 interface ManagedAccount { id: string; name: string; protected: boolean; passwordProtected?: boolean }
@@ -27,16 +28,16 @@ export function accountManagement() {
         const button = passwordForm.querySelector('button')!, id = target.id;
         button.disabled = true; passwordError.textContent = '';
         try { await request(`/api/admin/accounts/${encodeURIComponent(id)}/password`, 'POST', { confirmation: confirmation.value, password: password.value }); closePassword(); await load(); }
-        catch (error) { passwordError.textContent = (error as Error).message; }
+        catch (error) { copy(passwordError, () => systemText((error as Error).message, 'requestFailed')); }
         finally { button.disabled = false; }
     });
     let revision = 0;
-    const showError = (error: unknown) => { notice.textContent = error instanceof Error ? error.message : 'Benutzerverwaltung nicht erreichbar.'; notice.hidden = false; };
+    const showError = (error: unknown) => { copy(notice, () => error instanceof Error ? systemText(error.message, 'requestFailed') : t("accountManagementUnavailable")); notice.hidden = false; };
     async function request(url: string, method = 'GET', body?: unknown) {
         const response = await fetch(url, { method, cache: 'no-store', signal: AbortSignal.timeout(15_000),
             ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
         const data = await response.json() as AccountAccess & { error?: string };
-        if (!response.ok) throw new Error(data.error || 'Benutzerverwaltung nicht erreichbar.');
+        if (!response.ok) throw new Error(data.error || t("accountManagementUnavailable"));
         return data;
     }
     function reset() {
@@ -59,18 +60,20 @@ export function accountManagement() {
                 const name = document.createElement('strong'); name.textContent = account.name;
                 li.append(name);
                 const protect = document.createElement('button'); protect.type = 'button'; protect.className = 'icon-button';
-                protect.title = protect.ariaLabel = account.passwordProtected ? 'Passwort erneuern' : 'Passwort setzen';
+                const protectLabel = () => t(account.passwordProtected ? 'renewPassword' : 'setPassword');
+                copy(protect, protectLabel, 'title');
+                copy(protect, protectLabel, 'aria-label');
                 protect.append(createElement(KeyRound, { width: 18, height: 18, 'aria-hidden': 'true' }));
                 protect.addEventListener('click', () => {
-                    target = account; document.getElementById('profilePasswordTarget')!.textContent = `Benutzer: ${account.name}. Alle bisherigen Sitzungen werden ungültig.`;
+                    target = account; copy(document.getElementById('profilePasswordTarget')!, () => t('profilePasswordTarget', account.name));
                     dialog.showModal(); confirmation.focus();
                 }); li.append(protect);
                 if (account.protected) {
-                    const label = document.createElement('small'); label.textContent = 'Besitzer'; li.append(label);
+                    const label = document.createElement('small'); copy(label, () => t("accountOwner")); li.append(label);
                 } else {
-                    const button = document.createElement('button'); button.type = 'button'; button.className = 'stats-delete-button'; button.textContent = 'Benutzer löschen';
+                    const button = document.createElement('button'); button.type = 'button'; button.className = 'stats-delete-button'; copy(button, () => t("deleteUser"));
                     button.addEventListener('click', async () => {
-                        if (!window.confirm(`Benutzer „${account.name}“ wirklich dauerhaft löschen? Seine bisherigen Spiele, Videos und Punkte bleiben erhalten. Seine alten Sitzungen werden ungültig.`)) return;
+                        if (!window.confirm(t('confirmDeleteUser', account.name))) return;
                         button.disabled = true; notice.hidden = true;
                         try { await request(`/api/admin/accounts/${encodeURIComponent(account.id)}`, 'DELETE', { confirmation: account.name }); await load(); }
                         catch (error) { showError(error); }

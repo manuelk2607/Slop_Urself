@@ -16,9 +16,9 @@ try {
         child.once('exit', code => { clearTimeout(timer); reject(new Error(`Admin server exited ${code}`)); });
     });
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
-    const owner = await browser.newContext({ viewport: { width: 375, height: 812 } });
-    const friend = await browser.newContext();
-    const clone = await browser.newContext();
+    const owner = await browser.newContext({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
+    const friend = await browser.newContext({ locale: 'de-DE' });
+    const clone = await browser.newContext({ locale: 'de-DE' });
     const errors: string[] = [];
     async function login(page: Page, name: string, password = 'ci-initial-profile-password') {
         page.on('pageerror', error => errors.push(error.message));

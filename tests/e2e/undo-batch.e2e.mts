@@ -3,7 +3,7 @@ import { chromium, webkit } from 'playwright';
 const base = process.argv[2] || 'http://127.0.0.1:3310';
 const browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH });
 try {
-    const page = await browser.newPage(); let calls = 0, failed = false, release!: () => void;
+    const page = await browser.newPage({ locale: 'de-DE' }); let calls = 0, failed = false, release!: () => void;
     const allStarted = new Promise<void>(resolve => { release = resolve; });
     await page.addInitScript(() => {
         if (!sessionStorage.getItem('undo-test-seeded')) {

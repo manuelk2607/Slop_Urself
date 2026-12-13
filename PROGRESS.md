@@ -1,5 +1,18 @@
 # Slop Urself – Worlds-Integration
 
+## Deutsch und Englisch im Spiel
+
+- Die Spiellobby und laufende Partien haben einen erreichbaren DE/EN-Schalter.
+  Oberfläche, Dialoge, Statusmeldungen und Statistik verwenden getrennte
+  Übersetzungskataloge. Spielernamen, Prompts und Antworten bleiben erhalten.
+- Der Schalter speichert die Wahl auf Slop Urself. Nach der zentralen Anmeldung
+  übernimmt Slop Urself die im Hub gespeicherte Präferenz. Beim Umschalten
+  bleiben Anmeldung, Raum und Formulareingaben erhalten.
+- Verifiziert: Build und Typprüfung, 299 Unit-Tests (ein optionaler Skip),
+  Chromium und WebKit mit 320-Pixel-Ansicht und simuliertem Worlds-Profil,
+  Cloudflare-Trockenlauf. Nächster Schritt: auf dem bestehenden Worker veröffentlichen
+  und beide Sprachen produktiv prüfen.
+
 ## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
 
 - Commit `5ef1bf0` begrenzt die effektive Wan-Zeit auch nach der Skalierung

@@ -9,7 +9,7 @@ const visible = (page: Page, id: string) => page.locator(`#${id}`).waitFor({ sta
 try {
     const pages: Page[] = [], errors: string[] = [];
     for (let i = 0; i < 10; i++) {
-        const page = await (await browser.newContext({ reducedMotion: 'reduce', viewport: i === 9 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })).newPage();
+        const page = await (await browser.newContext({ locale: 'de-DE', reducedMotion: 'reduce', viewport: i === 9 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })).newPage();
         page.on('pageerror', error => errors.push(error.message)); pages.push(page);
         await page.goto(base); await page.locator('#usernameInput').fill(`TenPlayer${i}`);
     }

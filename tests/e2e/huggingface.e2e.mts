@@ -25,7 +25,7 @@ try {
         server.once('error', reject); server.once('exit', () => { clearTimeout(timer); reject(new Error('HF test server exited early')); });
     });
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
-    const contexts = await Promise.all([1280, 375].map(width => browser!.newContext({ viewport: { width, height: 900 } })));
+    const contexts = await Promise.all([1280, 375].map(width => browser!.newContext({ locale: 'de-DE', viewport: { width, height: 900 } })));
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const errors: string[] = [];
     for (const [i, page] of pages.entries()) {
@@ -117,7 +117,7 @@ try {
     // cannot acquire a second voting slot. No extra generation is needed.
     await guest.locator('#leaveRoomButton').click(); await guest.locator('#screenLobby').waitFor({ state: 'visible' });
     await guest.locator('#createRoomButton').click(); await guest.locator('#screenRoomLobby').waitFor({ state: 'visible' });
-    const alias = await (await browser.newContext()).newPage();
+    const alias = await (await browser.newContext({ locale: 'de-DE' })).newPage();
     alias.on('pageerror', error => errors.push(error.message));
     await alias.goto(base); await alias.locator('#screenAuth').waitFor({ state: 'visible' });
     await alias.locator('#authUsername').fill('PersonalBAlias'); await alias.locator('#authSubmit').click();
