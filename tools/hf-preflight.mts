@@ -4,6 +4,7 @@ import { appendFile, readFile, writeFile } from 'node:fs/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parse } from 'dotenv';
 import { fetchGpuQuota } from '../src/ai/quota.js';
+import { personalProxyFailure, probePersonalProxy } from '../src/ai/personal-proxy.js';
 import { HfPreflight, quotaProbeDebit, readOnlyHfFetch, type TestSlot } from '../src/auth/hf-preflight.js';
 import { boundedJson } from '../src/server/body.js';
 
@@ -14,6 +15,7 @@ const client = process.env.HF_OAUTH_CLIENT_ID || local.HF_OAUTH_CLIENT_ID;
 if (!client) throw new Error('Public HF_OAUTH_CLIENT_ID is required; no access token should be supplied.');
 const compareEnabled = process.argv.includes('--compare-wan-proxy');
 const measureEnabled = process.argv.includes('--measure-zero-gpu');
+const identityEnabled = process.argv.includes('--verify-wan-identity');
 const observationKey = compareEnabled || measureEnabled ? local.WAN_PRODUCER_SECRET : undefined;
 if ((compareEnabled || measureEnabled) && (!observationKey || observationKey.length < 32)) throw new Error('Producer signing configuration required.');
 const origin = 'http://127.0.0.1:3398';
@@ -23,13 +25,32 @@ globalThis.fetch = readOnlyHfFetch(globalThis.fetch);
 const check = new HfPreflight({ HF_OAUTH_CLIENT_ID: client, AUTH_COOKIE_SECRET: randomBytes(48).toString('base64') }, origin);
 const report = process.argv.find(arg => arg.startsWith('--report='))?.slice(9);
 const expectedSpaceRevision = process.argv.find(arg => arg.startsWith('--space-revision='))?.slice(17);
-if (measureEnabled && (!report || compareEnabled || !expectedSpaceRevision || !/^[a-f0-9]{40}$/.test(expectedSpaceRevision)))
-    throw new Error('Specify a reviewed Space revision and new private report path for the GPU probe.');
+if ((measureEnabled || identityEnabled) && (!report || compareEnabled || measureEnabled && identityEnabled
+    || !expectedSpaceRevision || !/^[a-f0-9]{40}$/.test(expectedSpaceRevision)))
+    throw new Error('Specify one operation, a reviewed Space revision and a new private report path.');
 const observations = ['sameNetwork', 'personalContextObserved', 'anonymousContextObserved', 'distinctAccounts',
     'personalContextStable', 'accountsUseDifferentContexts', 'differsFromAnonymous'] as const;
 class ObservationError extends Error {}
 const quotaProbeUrl = 'https://manuel2607-slopurself-wan22-validated.hf.space/identity/quota-probe';
 let measurementStarted = false;
+async function requireReviewedSpace() {
+    const response = await network('https://huggingface.co/api/spaces/Manuel2607/SlopUrself-Wan22-Validated/runtime',
+        { redirect: 'error', signal: AbortSignal.timeout(10_000) });
+    const runtime = await boundedJson(response, 16_384) as { sha?: string; stage?: string; hardware?: { current?: string; requested?: string } } | null;
+    if (!response.ok || runtime?.sha !== expectedSpaceRevision || runtime?.stage !== 'RUNNING'
+        || runtime.hardware?.current !== 'zero-a10g' || runtime.hardware.requested !== 'zero-a10g')
+        throw new ObservationError('Die geprüfte Revision des kostenlosen Test-Space ist nicht betriebsbereit.');
+    return runtime.sha;
+}
+async function verifyWanIdentities(tokens: [string, string]) {
+    const revision = await requireReviewedSpace();
+    const accounts = await Promise.all((['A', 'B'] as const).map(async (slot, index) => {
+        try { return { slot, ...await probePersonalProxy(tokens[index], 'personal', new URL(quotaProbeUrl).origin, network) }; }
+        catch (error) { return { slot, error: personalProxyFailure(error) }; }
+    }));
+    await requireReviewedSpace();
+    return { checkedAt: new Date().toISOString(), revision, accounts, gpuCalls: 0 };
+}
 const probeStages = new Set(['hf_authorization_header', 'request_body', 'free_account', 'proxy_token', 'proxy_actor',
     'scheduler_context', 'free_quota', 'grant_consumed_expired_or_budget_changed', 'quota_probe_rejected']);
 async function requestQuotaProbe(method: 'GET' | 'POST', challenge: string, slot: TestSlot, credential: string) {
@@ -52,12 +73,7 @@ async function measureQuota(tokens: [string, string]) {
     const game = await boundedJson(config, 16384) as { generationBlocked?: boolean; mockAi?: boolean; hfRequired?: boolean };
     if (!config.ok || game?.generationBlocked !== true || game.mockAi !== false || game.hfRequired !== true)
         throw new ObservationError('Die produktive Generierungssperre konnte nicht bestätigt werden.');
-    const runtimeResponse = await network('https://huggingface.co/api/spaces/Manuel2607/SlopUrself-Wan22-Validated/runtime',
-        { redirect: 'error', signal: AbortSignal.timeout(10_000) });
-    const runtime = await boundedJson(runtimeResponse, 16384) as { sha?: string; stage?: string; hardware?: { current?: string; requested?: string } };
-    if (!runtimeResponse.ok || !runtime || runtime.sha !== expectedSpaceRevision || runtime.stage !== 'RUNNING'
-        || runtime.hardware?.current !== 'zero-a10g' || runtime.hardware?.requested !== 'zero-a10g')
-        throw new ObservationError('Der kostenlose Test-Space ist nicht betriebsbereit.');
+    const revision = await requireReviewedSpace();
     const healthResponse = await network(new URL('/healthz', quotaProbeUrl), { redirect: 'error', signal: AbortSignal.timeout(10_000) });
     const health = await boundedJson(healthResponse, 4096) as { preparationOnly?: boolean; modelLoaded?: boolean; generationAvailable?: boolean };
     if (!healthResponse.ok || health?.preparationOnly !== true || health.modelLoaded !== true || health.generationAvailable !== false)
@@ -76,7 +92,7 @@ async function measureQuota(tokens: [string, string]) {
     if (before.some(balance => balance.current < quotaSeconds || !balance.runs?.remaining))
         throw new ObservationError('Die bestätigten Gratisbudgets reichen für die Messung nicht aus.');
     const line = (value: object) => JSON.stringify({ at: new Date().toISOString(), ...value }) + '\n';
-    await writeFile(report!, line({ event: 'baseline', revision: runtime.sha, quotaSeconds, before }), { flag: 'wx', mode: 0o600, flush: true });
+    await writeFile(report!, line({ event: 'baseline', revision, quotaSeconds, before }), { flag: 'wx', mode: 0o600, flush: true });
     measurementStarted = true;
     const record = (value: object) => appendFile(report!, line(value), { flush: true });
     for (const [index, slot] of (['A', 'B'] as const).entries()) {
@@ -133,7 +149,7 @@ const page = `<!doctype html><html lang="de"><meta charset="utf-8"><meta name="v
 <p>Für Konto B bei Hugging Face zum zweiten Testkonto wechseln. Niemals Tokens oder Passwörter hier oder im Chat eingeben.</p>
 <section id="A"><h2>Konto A</h2><button data-start="A">Konto A verbinden</button><p class="status">Nicht verbunden</p><code></code><p><a hidden target="_blank" rel="noopener noreferrer">Bei Hugging Face anmelden und freigeben</a></p></section>
 <section id="B"><h2>Konto B</h2><button data-start="B">Konto B verbinden</button><p class="status">Nicht verbunden</p><code></code><p><a hidden target="_blank" rel="noopener noreferrer">Bei Hugging Face anmelden und freigeben</a></p></section>
-<button id="verify">Identität, Kontingente und lokale Kontoisolation prüfen</button>${compareEnabled ? '<button id="compare">ZeroGPU-Kontexte vergleichen</button>' : ''}${measureEnabled ? '<button id="measure">Kontingent messen (höchstens 5 Gratis-Sekunden je Konto)</button>' : ''}<p id="notice" role="status"></p><pre id="result"></pre>
+<button id="verify">Identität, Kontingente und lokale Kontoisolation prüfen</button>${compareEnabled ? '<button id="compare">ZeroGPU-Kontexte vergleichen</button>' : ''}${measureEnabled ? '<button id="measure">Kontingent messen (höchstens 5 Gratis-Sekunden je Konto)</button>' : ''}${identityEnabled ? '<button id="wan-identity">Konto-Zuordnung am Wan-Endpunkt prüfen</button>' : ''}<p id="notice" role="status"></p><pre id="result"></pre>
 <script nonce="${nonce}">
 let busy=false; const notice=document.querySelector('#notice');
 async function command(path){const r=await fetch(path,{method:'POST'});const v=await r.json();if(!r.ok)throw Error(v.error);return v;}
@@ -142,8 +158,10 @@ for(const b of document.querySelectorAll('[data-start]'))b.onclick=async()=>{try
 document.querySelector('#verify').onclick=async()=>{try{notice.textContent='Prüfung läuft …';const v=await command('/verify');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Lesende Prüfung abgeschlossen. Keine reale Abrechnung nachgewiesen.';}catch(e){notice.textContent=e.message;}};
 const compare=document.querySelector('#compare');if(compare)compare.onclick=async()=>{try{notice.textContent='Kontextvergleich läuft …';const v=await command('/compare');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Vergleich abgeschlossen. Kein GPU-Auftrag gestartet.';}catch(e){notice.textContent=e.message;}};
 const measure=document.querySelector('#measure');if(measure)measure.onclick=async()=>{try{measure.disabled=true;notice.textContent='Kontingentmessung läuft …';const v=await command('/measure');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Messung abgeschlossen.';}catch(e){notice.textContent=e.message;}};
+const identity=document.querySelector('#wan-identity');if(identity)identity.onclick=async()=>{try{identity.disabled=true;notice.textContent='Wan-Endpunkt wird geprüft …';const v=await command('/wan-identity');document.querySelector('#result').textContent=JSON.stringify(v,null,2);notice.textContent='Zuordnung geprüft. Kein GPU-Auftrag gestartet.';}catch(e){notice.textContent=e.message;}};
 setInterval(refresh,5000);refresh();</script></html>`;
 let serial: Promise<unknown> = Promise.resolve(), lastCheck = 0, lastComparison = 0;
+let wanIdentityEvidence: Awaited<ReturnType<typeof verifyWanIdentities>> | undefined;
 const server = createServer((request, response) => {
     response.setHeader('cache-control', 'no-store'); response.setHeader('referrer-policy', 'no-referrer');
     response.setHeader('x-frame-options', 'DENY'); response.setHeader('x-content-type-options', 'nosniff');
@@ -162,7 +180,7 @@ const server = createServer((request, response) => {
             if (mutating && path === '/verify') {
                 if (Date.now() - lastCheck < 60_000) { response.writeHead(429).end(JSON.stringify({ error: 'Bitte eine Minute bis zur nächsten Prüfung warten.' })); return; }
                 lastCheck = Date.now(); const evidence = await check.check();
-                if (report && !compareEnabled && !measureEnabled) await writeFile(report, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+                if (report && !compareEnabled && !measureEnabled && !identityEnabled) await writeFile(report, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
                 response.end(JSON.stringify(evidence)); console.info('HF read-only check completed; no inference or billing proof.'); return;
             }
             if (mutating && path === '/compare' && compareEnabled) {
@@ -174,6 +192,14 @@ const server = createServer((request, response) => {
             if (mutating && path === '/measure' && measureEnabled) {
                 const evidence = await check.compareProxy(measureQuota);
                 response.end(JSON.stringify(evidence)); return;
+            }
+            if (mutating && path === '/wan-identity' && identityEnabled) {
+                if (!wanIdentityEvidence) {
+                    const evidence = await check.compareProxy(verifyWanIdentities);
+                    await writeFile(report!, JSON.stringify(evidence, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+                    wanIdentityEvidence = evidence;
+                }
+                response.end(JSON.stringify(wanIdentityEvidence)); return;
             }
             response.writeHead(404).end('{}');
         } catch (error) {

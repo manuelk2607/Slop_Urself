@@ -1,5 +1,33 @@
 # Slop Urself – Worlds-Integration
 
+## Wan-Vorprüfung und Moderationsnachweis für zwei feste Motive, 13. Dezember 2026 (M02/M03/M17)
+
+- Das lokale HF-Prüffenster prüft die beiden persönlichen OAuth-Zugänge
+  über den Identitätsendpunkt des normalen Wan-Spielclients. Es kontrolliert
+  die festgelegte kostenlose Space-Revision vor und nach den beiden
+  Leseaufrufen. OAuth-Zugänge bleiben flüchtig. Es gibt keinen GPU-Aufruf.
+  Das vorige Prüffenster und seine Sitzungen waren nach der Unterbrechung
+  weg. Das neue Fenster ist erreichbar. Der Befund für beide Konten steht aus.
+- Die beiden bestätigten synthetischen Testmotive bestanden die erneute
+  Eingabeprüfung mit ihrem effektiven Prompt und der aktuellen
+  Moderationsimplementierung (`90ded04a…`). Zwei erlaubte Fälle, zwei
+  kostenlose Anbieteranfragen, null GPU-Aufträge. Unautorisierter Zugriff,
+  falscher Digest, nicht qualifizierte Freigabe und ungültige Videodaten
+  wurden vor der Anbieteranfrage abgewiesen. Das Kampagnenwerkzeug bindet
+  den lokalen Bericht an die beiden exakten PNG-Dateien, die effektiven
+  Prompts und die Version der Prüfregeln. Die allgemeine Moderation für
+  Spielermedien und die Moderation realer Wan-Ausgaben bleiben offen.
+- GitHub-Lauf `49035872314` scheiterte im workerd-Vertragstest. Die alte
+  Testannahme verbot `Authorization` auch auf den drei ausdrücklich
+  erlaubten persönlichen Producer-Routen. Die korrigierte Prüfung erzwingt
+  die Weitergabe ausschließlich auf diesen Routen. Workerd-Integration,
+  299 App-Tests (ein optionaler Skip), Build und Typprüfung bestanden lokal.
+- Worker `e26e8536-465b-48da-b319-1df0502b1b26` bestand erneut 20 öffentliche
+  Prüfungen. Der Space `dff8bc3d57dd2c330c431a324ba64d31de92ac70` meldet das
+  gepinnte Modell geladen und bleibt im Vorbereitungsmodus. Die öffentliche
+  KI-Sperre ist aktiv. Als Nächstes folgt die Auswertung beider Antworten
+  des normalen Wan-Identitätsendpunkts nach erneuter HF-Freigabe.
+
 ## Direkte ZeroGPU-Kontingentmessung, 12. Dezember 2026 (M17)
 
 - Commit `5ef1bf0` begrenzt die effektive Wan-Zeit auch nach der Skalierung

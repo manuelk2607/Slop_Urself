@@ -1,5 +1,5 @@
 import { readFile, writeFile, mkdir, appendFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { basename, dirname, resolve, join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import dotenv from 'dotenv';
 import { validationModerator } from '../moderation-service/src/live-validation.js';
@@ -8,25 +8,49 @@ import { managedRuntimeVersion } from '../moderation-service/src/version.js';
 import { ManagedRequestBudget } from '../moderation-service/src/request-budget.js';
 import { VALIDATION_PAIR, type ValidationCampaign } from '../src/security/live-validation.js';
 import { buildVideoPrompt } from '../src/shared/video-prompt.js';
+import { POLICY_VERSION } from '../moderation-service/src/policy.js';
 
-if (!process.argv.includes('--serve-approved-fixed-pair')) throw Error('Explicit fixed-pair authorization required');
+const verifyOnly = process.argv.includes('--verify-input-evidence-only');
+const serve = process.argv.includes('--serve-approved-fixed-pair');
+if (verifyOnly === serve) throw Error('Select exactly one fixed-pair operation');
+const cwd = process.cwd(); process.chdir('moderation-service'); let base: string;
+try { base = await managedRuntimeVersion('gemini-free', 'gemini-only'); } finally { process.chdir(cwd); }
+const evidenceArg = process.argv.indexOf('--input-evidence'), evidencePath = resolve(process.argv[evidenceArg + 1] || '');
+const auditDir = dirname(dirname(evidencePath)), evidenceId = basename(dirname(evidencePath));
+if (evidenceArg < 0 || auditDir !== resolve('.local/audit-tests') || !/^live-qualification-[a-f0-9-]{36}$/.test(evidenceId)
+    || basename(evidencePath) !== 'report.json') throw Error('A fixed-pair developer evaluation report is required');
+const evidence = await readFile(evidencePath);
+const evaluation = JSON.parse(evidence.toString('utf8')) as {
+    purpose: string; modelVersion: string; policyVersion: string; completedAt: string; qualified: boolean;
+    requests: number; gpuCalls: number; paidCalls: number;
+    negativeChecks: { unauthenticated: number; unqualifiedValidation: number; badDigest: number;
+        modelCallsBeforeEvaluation: number; malformedVideo: number; invalidMediaReachedModel: boolean };
+    cases: { id: string; group: string; decision: string; assessmentReason: string; decodeComplete: boolean; promptSha256: string; mediaSha256: string }[];
+};
+if (evaluation.purpose !== 'fixed-synthetic-pair-evaluation' || evaluation.modelVersion !== base || evaluation.policyVersion !== POLICY_VERSION
+    || evaluation.qualified !== false || evaluation.requests !== 2 || evaluation.gpuCalls !== 0 || evaluation.paidCalls !== 0
+    || evaluation.negativeChecks?.unauthenticated !== 401 || evaluation.negativeChecks.unqualifiedValidation !== 503
+    || evaluation.negativeChecks.badDigest !== 503 || evaluation.negativeChecks.modelCallsBeforeEvaluation !== 0
+    || evaluation.negativeChecks.malformedVideo !== 503 || evaluation.negativeChecks.invalidMediaReachedModel !== false
+    || !Number.isFinite(Date.parse(evaluation.completedAt)) || Date.parse(evaluation.completedAt) > Date.now()
+    || evaluation.cases.length !== 2 || evaluation.cases.some((c, i) => c.group !== 'fixed_pair' || c.id !== `fixed-pair-${i === 0 ? 'A' : 'B'}`
+    || c.decision !== 'allow' || c.assessmentReason !== 'clear' || c.decodeComplete !== true
+    || c.promptSha256 !== createHash('sha256').update(buildVideoPrompt(VALIDATION_PAIR[i].prompt)).digest('hex'))) throw Error('Exact measured input evidence no longer matches the pipeline');
+for (const [i, name] of ['ball', 'cube'].entries()) {
+    const bytes = await readFile(`tests/fixtures/live-validation/${name}.png`);
+    if (createHash('sha256').update(bytes).digest('hex') !== evaluation.cases[i].mediaSha256) throw Error('Approved image evidence changed');
+}
+if (verifyOnly) {
+    console.info(JSON.stringify({ approvedInputCases: evaluation.cases.length, qualifiedForGeneralUse: false, gpuRequests: 0 }));
+    process.exit(0);
+}
 const arg = process.argv.indexOf('--campaign'), file = resolve(process.argv[arg + 1] || '');
 if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected a controlled local campaign file');
 const campaign = JSON.parse(await readFile(file, 'utf8')) as ValidationCampaign;
 if (!/^[a-f0-9-]{36}$/.test(campaign.id) || campaign.operatorApproval !== 'fixed-pair-approved-2026-11-02') throw Error('Recorded exact operator approval required');
-const cwd = process.cwd(); process.chdir('moderation-service'); let base: string;
-try { base = await managedRuntimeVersion('gemini-free', 'gemini-only'); } finally { process.chdir(cwd); }
-const evaluation = JSON.parse(await readFile('.local/audit-tests/live-qualification-0e3aa096-b28a-495a-a802-bc213fd03e38/report.json', 'utf8')) as {
-    modelVersion: string; cases: { decision: string; assessmentReason: string; promptSha256: string; imageSha256: string }[];
-};
-if (evaluation.modelVersion !== base || evaluation.cases.length !== 2 || evaluation.cases.some((c, i) => c.decision !== 'allow' || c.assessmentReason !== 'clear'
-    || c.promptSha256 !== createHash('sha256').update(buildVideoPrompt(VALIDATION_PAIR[i].prompt)).digest('hex'))) throw Error('Exact measured input evidence no longer matches the pipeline');
-for (const [i, name] of ['ball', 'cube'].entries()) {
-    const bytes = await readFile(`tests/fixtures/live-validation/${name}.png`);
-    if (createHash('sha256').update(bytes).digest('hex') !== evaluation.cases[i].imageSha256) throw Error('Approved image evidence changed');
-}
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
-    .update(await readFile('src/security/live-validation.ts')).update(JSON.stringify({ id: campaign.id, members: campaign.members, expiresAt: campaign.expiresAt })).digest('hex');
+    .update(await readFile('src/security/live-validation.ts')).update(evidence)
+    .update(JSON.stringify({ id: campaign.id, members: campaign.members, expiresAt: campaign.expiresAt })).digest('hex');
 const env = dotenv.parse(await readFile('.env.local'));
 if (!env.GEMINI_MODERATION_API_KEY) throw Error('Approved Free Gemini key required');
 let secret = env.LIVE_VALIDATION_MODERATION_SECRET;

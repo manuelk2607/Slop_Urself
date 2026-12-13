@@ -18,7 +18,8 @@ export function proxyTransport(value: unknown) {
     throw new Error('proxy_transport_invalid');
 }
 const validationRoot = controlledSpaceOrigin('Manuel2607/SlopUrself-Wan22-Validated')!;
-export async function probePersonalProxy(token: string, transport: ReturnType<typeof proxyTransport> = 'personal', root = validationRoot) {
+export async function probePersonalProxy(token: string, transport: ReturnType<typeof proxyTransport> = 'personal', root = validationRoot,
+    fetcher: typeof fetch = globalThis.fetch) {
     if (!/^https:\/\/[a-z0-9-]+\.hf\.space(?:\/--replicas\/[a-z0-9][a-z0-9-]{0,79})?$/.test(root)
         || transport !== 'personal' && root !== validationRoot) throw new Error('proxy_transport_invalid');
     let url = `${root}/identity`;
@@ -40,7 +41,7 @@ export async function probePersonalProxy(token: string, transport: ReturnType<ty
     let response: Response;
     // Workers rejects redirect:'error' before sending anything. Manual mode plus
     // explicit rejection preserves the no-credential-forwarding boundary.
-    try { response = await fetch(url, { redirect: 'manual', headers, signal: AbortSignal.timeout(20_000) }); }
+    try { response = await fetcher(url, { redirect: 'manual', headers, signal: AbortSignal.timeout(20_000) }); }
     catch { throw new Error('producer_unreachable'); }
     if (response.status >= 300 && response.status < 400) { await response.body?.cancel(); throw new Error('producer_redirect'); }
     let result: Record<string, unknown>;

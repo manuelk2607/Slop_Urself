@@ -74,8 +74,9 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     const path = url.pathname.startsWith(replica + '/') ? url.pathname.slice(replica.length) : url.pathname;
     const authorization = request.headers.get(isHub ? 'authorization' : 'x-hf-authorization');
     assert.ok(authorization === 'Bearer personal-fixture-a' || authorization === 'Bearer personal-fixture-b');
-    assert.equal(request.headers.get(isHub ? 'x-hf-authorization' : 'authorization'), null);
     const needsApplicationCredential = ['/identity', '/gradio_api/upload', '/gradio_api/queue/join'].includes(path);
+    if (isHub) assert.equal(request.headers.get('x-hf-authorization'), null);
+    else assert.equal(request.headers.get('authorization'), needsApplicationCredential ? authorization : null);
     assert.equal(request.headers.get('x-slop-hf-authorization'), needsApplicationCredential ? authorization : null);
     if (needsApplicationCredential) assert.ok(url.pathname.startsWith(replica + '/'));
     const subject = authorization!.endsWith('-a') ? 'fixture-a' : 'fixture-b';

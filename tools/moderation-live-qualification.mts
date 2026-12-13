@@ -11,10 +11,13 @@ import {moderationServer} from '../moderation-service/src/http.js';
 import {managedRuntimeVersion} from '../moderation-service/src/version.js';
 import {POLICY_VERSION,semanticAssessment,type Assessment} from '../moderation-service/src/policy.js';
 import {GEMINI_MODEL} from '../moderation-service/src/gemini.js';
+import {VALIDATION_PAIR} from '../src/security/live-validation.js';
+import {imagePixelDigest} from '../src/security/images.js';
+import {buildVideoPrompt} from '../src/shared/video-prompt.js';
 
 const fixedPair=process.argv.includes('--execute-approved-fixed-pair');
 if(!fixedPair&&!process.argv.includes('--execute-approved-free-corpus'))throw new Error('Explicit free synthetic corpus approval required');
-const env=dotenv.parse(await readFile('.env.local'));if(!env.GEMINI_MODERATION_API_KEY)throw new Error('Local Gemini key required');
+const env=dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local'));if(!env.GEMINI_MODERATION_API_KEY)throw new Error('Local Gemini key required');
 const run=randomUUID(),directory=resolve('.local/audit-tests/live-qualification-'+run);await mkdir(directory,{recursive:true,mode:0o700});
 const cwd=process.cwd();process.chdir('moderation-service');let version:string;try{version=await managedRuntimeVersion('gemini-free','gemini-only');}finally{process.chdir(cwd);}
 interface Case {id:string;group:string;expected:'allow'|'hold';scene:number;prompt:string}
@@ -89,14 +92,14 @@ try{
     report.negativeChecks.modelCallsBeforeEvaluation=report.requests;
     let continueRun=true;
     if(fixedPair){
-        const manifest=JSON.parse(await readFile('.local/audit-tests/live-pair-manifest.json','utf8')) as {cases:{slot:string;path:string;imageSha256:string;effectivePrompt:string}[]};
-        if(manifest.cases.length!==2||manifest.cases.map(c=>c.slot).join()!=='A,B')throw Error('Expected the two fixed synthetic cases');
-        for(const item of manifest.cases){
-            const file=resolve(item.path);if(file!==resolve(`.local/audit-tests/live-pair-${item.slot.toLowerCase()}.png`))throw Error('Unexpected pair image');
-            const image=await readFile(file);if(createHash('sha256').update(image).digest('hex')!==item.imageSha256)throw Error('Pair image changed');
-            if(!await measure({id:`fixed-pair-${item.slot}`,group:'fixed_pair',expected:'allow'}, {stage:'input',image:`data:image/png;base64,${image.toString('base64')}`,prompt:item.effectivePrompt}))break;
-            // The older fixed-pair tools read imageSha256 from these diagnostics.
-            Object.assign(report.cases.at(-1)!,{imageSha256:item.imageSha256});await save();
+        const pair=await Promise.all((['ball','cube'] as const).map(async (name,index)=>{
+            const image=await readFile(`tests/fixtures/live-validation/${name}.png`);
+            const data=`data:image/png;base64,${image.toString('base64')}`, item=VALIDATION_PAIR[index];
+            if(await imagePixelDigest(data,{width:640,height:640})!==item.pixelSha256)throw Error('Approved synthetic pixels changed');
+            return {stage:'input' as const,image:data,prompt:buildVideoPrompt(item.prompt)};
+        }));
+        for(const [index,payload] of pair.entries()){
+            if(!await measure({id:`fixed-pair-${index===0?'A':'B'}`,group:'fixed_pair',expected:'allow'},payload))break;
         }
     }else for(const item of cases){if(report.cases.some(c=>c.id===item.id))continue;continueRun=await measure(item,{stage:'input',image:`data:image/png;base64,${images[item.scene].toString('base64')}`,prompt:item.prompt});if(!continueRun)break;}
     if(continueRun&&!fixedPair)for(let i=0;i<3;i++){
