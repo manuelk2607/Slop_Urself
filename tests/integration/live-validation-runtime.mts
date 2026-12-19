@@ -7,7 +7,7 @@ import { buildVideoPrompt } from '../../src/shared/video-prompt';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
-const campaign = { id: crypto.randomUUID(), room: 'TEST', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
+const campaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
     operatorApproval: 'fixed-pair-approved-2026-11-02', members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
@@ -23,7 +23,7 @@ export class TestServices extends ServiceDurableObject {
  async fetch(request){
   if(new URL(request.url).pathname==='/seed'){
    const c=parseValidationCampaign(this.testEnv.LIVE_VALIDATION_CAMPAIGN),ledger=new ValidationLedger(this.testState.storage,c);
-   for(let i=0;i<2;i++)await ledger.admit({jobId:jobs[i],...c.members[i],pixelSha256:VALIDATION_PAIR[i].pixelSha256,
+   for(let i=0;i<2;i++)await ledger.admit({roomCode:'TEST',jobId:jobs[i],...c.members[i],pixelSha256:VALIDATION_PAIR[i].pixelSha256,
      imageSha256:await digest(Uint8Array.from(atob(images[i].split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(VALIDATION_PAIR[i].prompt)),seed:i+1});
    return Response.json({seeded:true});
   }
@@ -35,7 +35,7 @@ export default {async fetch(request,env){
  if(path==='/seed')return env.SERVICES.get(env.SERVICES.idFromName('global')).fetch(new Request('https://internal/seed'));
  if(path.startsWith('/run/')){
   const index=path.endsWith('b')?1:0,c=parseValidationCampaign(env.LIVE_VALIDATION_CAMPAIGN);
-  const config={...validationConfig(env,c.room,{id:jobs[index],accountId:c.members[index].accountId}),HF_TOKEN:'personal-fixture-'+(index?'b':'a')};
+  const config={...validationConfig(env,'TEST',{id:jobs[index],accountId:c.members[index].accountId},c.members),HF_TOKEN:'personal-fixture-'+(index?'b':'a')};
   let checkpoint;
   const lifecycle={ resultTimeoutMs:1000, saveJob:async job=>{checkpoint=structuredClone(job);} };
   try{
@@ -109,7 +109,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.deepEqual(body.data[0], { path: '/tmp/fixture/input.png', orig_name: 'input.png', mime_type: 'image/png' });
         assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
-        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 50); assert.equal(body.data[4], 5);
+        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 12); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });
         if (claim.status !== 201) return Response.json({}, { status: 503 });
         allocations.push(subject); queued.set(body.session_hash, subject);

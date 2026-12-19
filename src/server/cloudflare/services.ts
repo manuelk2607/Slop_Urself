@@ -58,9 +58,9 @@ export class ServiceDurableObject {
             if (path === '/security/validation/identity') {
                 let phase = 'scope';
                 try {
-                    const scope = validationScope(validationConfig(this.env, data.code || ''));
-                    if (!scope) throw new Error('validation_scope_unavailable');
-                    phase = 'membership'; const member = validationMember(scope, data.accountId);
+                    const campaign = configuredValidationCampaign(this.env);
+                    if (!campaign || campaign.room !== data.code) throw new Error('validation_scope_unavailable');
+                    phase = 'membership'; const member = validationMember({ campaign }, data.accountId);
                     phase = 'credential'; const credential = await this.hf.credential(data.connection, data.accountId);
                     phase = 'ownership'; if (credential.subject !== member.subject) throw new HfRequiredError();
                     phase = 'producer'; return json({ ...await probePersonalProxy(credential.token, proxyTransport(data.transport)), serviceRelease: releaseId(this.env.CF_VERSION_METADATA?.id) });
@@ -70,9 +70,18 @@ export class ServiceDurableObject {
                 }
             }
             const quality = generationQuality(data.quality);
-            const config = validationConfig(this.env, data.code || ''), scope = validationScope(config);
             const campaign = configuredValidationCampaign(this.env);
             const ledger = campaign && new ValidationLedger(this.state.storage, campaign);
+            let roster = data.participants;
+            // Background callbacks have no roster. Only a previously admitted
+            // job in this exact room may recover the approved profile pair.
+            if (campaign?.room === 'approved-pair' && ledger && ['/archive', '/archive/preflight', '/quota/begin', '/quota/attempt', '/quota/token', '/security/validation/context'].includes(path)) {
+                const id = path === '/archive' ? data.artifact?.generationId : data.jobId;
+                if (!id || !data.code) throw new Error('Prüfauftrag fehlt.');
+                await ledger.context(id, data.code);
+                roster = campaign.members.map(m => ({ id: m.accountId, accountId: m.accountId }));
+            }
+            const config = validationConfig(this.env, data.code || '', undefined, roster), scope = validationScope(config);
             const budget = scope ? new PlayerQuotaBudget(this.state.storage, config, this.hf, (player, subject) => {
                 if (validationMember(scope, player.accountId).subject !== subject) throw new HfRequiredError();
             }) : this.budget;
@@ -117,7 +126,7 @@ export class ServiceDurableObject {
                 if (!scope || !ledger || !data.admission || !data.participant || data.participant.accountId !== data.admission.accountId) throw new Error('Kein persönlicher Prüfauftrag.');
                 const credential = await this.hf.credential(data.participant.hfConnectionId, data.participant.accountId);
                 if (credential.subject !== data.admission.subject) throw new HfRequiredError();
-                await ledger.admit(data.admission); return json({ ok: true });
+                await ledger.admit({ ...data.admission, roomCode: data.code }); return json({ ok: true });
             }
             if (scope && ['/quota/reserve', '/quota/extend'].includes(path) && (path.endsWith('extend') || data.rounds !== 1 || data.players !== 2
                 || data.participants?.length !== 2 || new Set(data.participants.map(p => p.accountId)).size !== 2)) throw new Error('Nur eine vollständige Zwei-Spieler-Prüfrunde ist freigegeben.');
@@ -178,7 +187,7 @@ export class ServiceDurableObject {
                     const admission = await ledger.context(data.artifact.generationId), source = new URL(data.url);
                     if (!admission.claimed || source.origin !== 'https://manuel2607-slopurself-wan22-validated.hf.space'
                         || !source.pathname.endsWith(`/private-videos/${admission.jobId}.mp4`)) throw new Error('Unbekannte Prüfausgabe.');
-                    archiveConfig = validationConfig(this.env, data.code, { id: admission.jobId, accountId: admission.accountId });
+                    archiveConfig = validationConfig(this.env, data.code, { id: admission.jobId, accountId: admission.accountId }, roster);
                 }
                 const database = getDatabase(this.env.DATABASE_URL);
                 await this.scheduleCleanup(Date.now() + 360_000);

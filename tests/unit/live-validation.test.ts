@@ -153,3 +153,21 @@ test('bounded live tests never evict or reconcile existing videos even when stor
     await assert.rejects(archiveVideo('https://fixture.hf.space/video.mp4', config, [], async () => { reconciled = true; }, c.room));
     assert.equal(reconciled, false); assert.ok(!calls.includes('DELETE') && !calls.includes('PUT'));
 });
+
+test('pair approval follows both profiles across rooms but admitted jobs and spending do not move', async () => {
+    const c = { ...campaign(), room: 'approved-pair' }, base = env(c), [a,b] = c.members;
+    for (const roster of [undefined, [], [a], [b,b], [a,{accountId: crypto.randomUUID()}], [a,b,a]])
+        assert.equal(validationConfig(base, 'AB12', undefined, roster), base);
+    for (const code of ['AB12', 'CD34'])
+        assert.ok(validationScope(validationConfig(base, code, undefined, [b,a])));
+    assert.equal(validationConfig(base, 'approved-pair', undefined, [a,b]), base);
+    const storage = store(), ledger = new ValidationLedger(storage, c);
+    const value = { jobId: crypto.randomUUID(), ...a, pixelSha256: VALIDATION_PAIR[0].pixelSha256,
+        imageSha256: 'b'.repeat(64), promptSha256: await digest(buildVideoPrompt(VALIDATION_PAIR[0].prompt)), seed: 1 };
+    await assert.rejects(ledger.admit(value));
+    await ledger.admit({ ...value, roomCode: 'AB12' });
+    assert.equal((await ledger.context(value.jobId, 'AB12')).accountId, a.accountId);
+    await assert.rejects(ledger.context(value.jobId, 'CD34'));
+    await assert.rejects(ledger.admit({ ...value, roomCode: 'CD34' }));
+    await assert.rejects(new ValidationLedger(storage, c).admit({ ...value, roomCode: 'CD34', jobId: crypto.randomUUID() }));
+});

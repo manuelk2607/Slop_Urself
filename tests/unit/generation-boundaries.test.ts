@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateAiVideo, resumeAiVideo, AiPendingError, type AiJob } from '../../src/ai/generation';
+import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, remainingResultMs, type AiJob } from '../../src/ai/generation';
 import { approvedProvider, verifyPinnedProvider, ProviderTrustError } from '../../src/ai/provider-trust';
 import { testProviderConfig, testProviderMetadata, testProviderSettings } from '../support/provider-fixture';
 import { testModerationConfig, moderationFixture } from '../support/moderation-fixture';
@@ -134,4 +134,13 @@ test('malformed replies and gateway timeouts recover by session without a second
             assert.equal(posts, 1, 'Neither a fallback nor resume may resubmit the uncertain job.');
         }
     } finally { globalThis.fetch = original; }
+});
+
+test('Wan retries share one result deadline without cancelling completed video recovery', async () => {
+    const job: AiJob = { ...running(), provider: 'wan22-official', submittedAt: Date.now() - 240_000 };
+    assert.equal(remainingResultMs(job, job.submittedAt + 239_000), 1000);
+    for (const status of ['running', 'submitting'] as const)
+        await assert.rejects(resumeAiVideo({ ...job, status }, {}), AiExpiredError);
+    const videoUrl = root + '/private-videos/test.mp4';
+    assert.equal(await resumeAiVideo({ ...job, status: 'complete', videoUrl }, {}), videoUrl);
 });

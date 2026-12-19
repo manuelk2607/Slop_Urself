@@ -3,7 +3,7 @@ import { HfRequiredError } from '../../auth/huggingface';
 import { cloudflareAuth } from './profiles';
 import { getDatabase } from '../../database/neon';
 import { roundInput } from '../../game/persistence';
-import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, AI_JOB_MAX_AGE_MS, validateImage } from '../../ai/generation';
+import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, remainingResultMs, validateImage } from '../../ai/generation';
 import { qualityConfig } from '../../ai/providers';
 import { preparedImageSize } from '../../ai/images';
 import { gameOptions } from '../../game/options';
@@ -266,7 +266,8 @@ export class RoomDurableObject {
         if (meta.playerId) throw new Error('Du bist bereits in diesem Raum.');
         if (!room) throw new Error('Raum wurde nicht gefunden.');
         const spectator = payload.role === 'spectator';
-        const validation = validationScope(validationConfig(this.env, room.code));
+        const validation = validationScope(validationConfig(this.env, room.code, undefined,
+            room.state === 'LOBBY' || isArchiveGame(room) ? undefined : room.players));
         if (validation) { validationMember(validation, meta.account?.id); if (spectator) throw new Error('Diese Prüfung hat keine Zuschauerplätze.'); }
         if (room.rematch?.initialized) throw new Error('Bitte verwende den neuen Raumcode.');
         const name = meta.account?.name || sanitizeUsername(payload.username);
@@ -335,13 +336,13 @@ export class RoomDurableObject {
         if (room.state !== 'LOBBY' || room.hostId !== player.id) return;
         if (this.input?.shared) throw new Error('Das gemeinsame Bild wird noch geprüft.');
         if (startProblem(room)) throw new Error(startProblem(room));
-        const config = validationConfig(this.env, room.code);
+        const config = validationConfig(this.env, room.code, undefined, isArchiveGame(room) ? undefined : room.players);
         if (this.env.AI_PROVIDER !== 'mock' && !isArchiveGame(room)) {
             generationSafetyReady(config);
             requireControlledWan(config);
         }
         const validation = validationScope(config), options = gameOptions(room.options);
-        if (validation && (room.players.length !== 2 || room.players.some(p => !validation.campaign.members.some(m => m.accountId === p.accountId)) || options.mode !== 'classic' || options.sharedImage || options.secretTasks || options.guessPrompt || options.phaseSeconds)) throw new Error('Nur die bestätigte klassische Zwei-Spieler-Prüfrunde ist freigegeben.');
+        if (validation && (room.spectators?.length || room.players.length !== 2 || room.players.some(p => !validation.campaign.members.some(m => m.accountId === p.accountId)) || options.mode !== 'classic' || options.sharedImage || options.secretTasks || options.guessPrompt || options.phaseSeconds)) throw new Error('Nur die bestätigte klassische Zwei-Spieler-Prüfrunde ist freigegeben.');
         await service(this.env, '/hf/roster', { participants: room.players });
         if (validation) await service(this.env, '/security/validation/ready', { code: room.code, participants: room.players });
         if (gameOptions(room.options).sharedImage) await readSharedImage(this.state.storage, room.sharedImage);
@@ -418,7 +419,7 @@ export class RoomDurableObject {
         const room = this.room!;
         if (isArchiveGame(room) || room.state !== 'IDLE' || activeCreator(room)?.id !== player.id) return;
         const prompt = validatePrompt(payload.prompt);
-        const config = validationConfig(this.env, room.code);
+        const config = validationConfig(this.env, room.code, undefined, isArchiveGame(room) ? undefined : room.players);
         generationSafetyReady(config);
         if (this.env.AI_PROVIDER !== 'mock') requireControlledWan(config);
         const imageBase64 = await normalizeImage(gameOptions(room.options).sharedImage ? await readSharedImage(this.state.storage, room.sharedImage) : payload.imageBase64);
@@ -477,7 +478,7 @@ export class RoomDurableObject {
             return work();
         });
         const work = (async () => {
-            const config = validationConfig(this.env, room.code, { id: input.id, accountId: input.accountId });
+            const config = validationConfig(this.env, room.code, { id: input.id, accountId: input.accountId }, room.players);
             generationSafetyReady(config);
             requireControlledWan(config);
             if (input.expiresAt <= Date.now()) throw new Error('Die Inhaltsprüfung ist abgelaufen. Bitte sende dein Bild erneut.');
@@ -506,7 +507,7 @@ export class RoomDurableObject {
                 if (scope) {
                     const member = (await validationInput(config, input.accountId, image, input.prompt))!;
                     const bytes = Uint8Array.from(atob(image.split(',')[1]), c => c.charCodeAt(0));
-                    await service(this.env, '/security/validation/admit', { code: room.code, participant: creator, admission: {
+                    await service(this.env, '/security/validation/admit', { code: room.code, participants: room.players, participant: creator, admission: {
                         jobId: input.id, accountId: input.accountId, subject: member.subject, pixelSha256: member.pixelSha256,
                         imageSha256: await digest(bytes), promptSha256: await digest(buildVideoPrompt(input.prompt)), seed: member.seed
                     } });
@@ -520,7 +521,7 @@ export class RoomDurableObject {
             });
         })().catch(error => this.enqueue(async () => {
             if (!this.inputMatches(room, input)) return;
-            if (error instanceof ModerationError && error.code === 'moderation_unavailable' && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code)))) {
+            if (error instanceof ModerationError && error.code === 'moderation_unavailable' && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code, undefined, room.players)))) {
                 input.retryAt = Date.now() + 15_000; await this.inputs.save(input); return;
             }
             if (input.shared) {
@@ -624,16 +625,17 @@ export class RoomDurableObject {
     private async generationConfig(code: string, jobId: string, job?: RoomState['generationJob']) {
         if (job?.status === 'complete' && job.videoUrl) return this.env;
         try {
-            let config = validationConfig(this.env, code);
+            const players = this.room?.code === code ? this.room.players : undefined;
+            let config = validationConfig(this.env, code, undefined, players);
             if (validationScope(config)) {
                 const context = await service(this.env, '/security/validation/context', { code, jobId });
-                config = validationConfig(this.env, code, { id: jobId, accountId: context.accountId as string });
+                config = validationConfig(this.env, code, { id: jobId, accountId: context.accountId as string }, players);
             }
             return { ...config, HF_TOKEN: (await service(this.env, '/quota/token', { code, jobId })).token as string | undefined };
         }
         catch (error) {
             if (job) {
-                if (Date.now() - job.submittedAt >= AI_JOB_MAX_AGE_MS) throw new AiExpiredError();
+                if (!remainingResultMs(job)) throw new AiExpiredError();
                 throw new AiPendingError(job);
             }
             throw error;

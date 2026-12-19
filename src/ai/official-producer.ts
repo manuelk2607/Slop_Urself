@@ -1,5 +1,5 @@
 import { approvedProvider, ProviderTrustError } from './provider-trust';
-import type { ProviderConfig } from './providers';
+import { OFFICIAL_WAN_STEPS, type ProviderConfig } from './providers';
 import { controlledSpaceOrigin } from './personal-headers';
 export const OFFICIAL_WAN_MODEL = { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } as const;
 export function requireOfficialRecipe(config: ProviderConfig & { WAN_PRODUCER_SECRET?: string }) {
@@ -30,7 +30,7 @@ export async function officialPermit(secret: string, subject: string, image: Uin
     if (!uuid.test(id)) throw new ProviderTrustError();
     const body = { id, modelId: OFFICIAL_WAN_MODEL.id, modelRevision: OFFICIAL_WAN_MODEL.revision, subject,
         imageSha256: hex(await crypto.subtle.digest('SHA-256', image as Uint8Array<ArrayBuffer>)),
-        promptSha256: hex(await crypto.subtle.digest('SHA-256', encoder.encode(prompt))), seed, steps: 50, expiresAt: Math.floor(now / 1000) + 120 };
+        promptSha256: hex(await crypto.subtle.digest('SHA-256', encoder.encode(prompt))), seed, steps: OFFICIAL_WAN_STEPS, expiresAt: Math.floor(now / 1000) + 120 };
     const bytes = encoder.encode(JSON.stringify(body));
     const payload = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

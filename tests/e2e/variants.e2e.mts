@@ -58,7 +58,10 @@ try {
     await createVideo(host, 'Make the subject spin around.');
     assert.match(await guest.locator('#votingTask').innerText(), new RegExp(firstTask.replace('Dein geheimer Auftrag: ', '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
     assert.equal(await guest.locator('.vote-buttons').isVisible(), false);
-    await rate(guest, 5, 3, 'The subject turns around'); await guest.reload(); await visible(guest, 'screenVoting');
+    await rate(guest, 5, 3, 'The subject turns around');
+    // Wait for the server snapshot before WebKit closes the submitting socket.
+    await guest.getByText('Bewertung gespeichert.', { exact: false }).waitFor({ state: 'visible', timeout: 10000 });
+    await guest.reload(); await visible(guest, 'screenVoting');
     assert.equal(await guest.locator('#votingActionBox').isVisible(), false, 'Submitted guesses and ratings survive reload.');
     await rate(third, 2, 4, 'The camera moves'); await visible(host, 'guessReview');
     assert.equal(await guest.locator('#guessReview').isVisible(), false);

@@ -42,7 +42,7 @@ import { ArchiveConfig, archiveVideo, serveVideo, archiveEnabled, deleteArchived
 import { ArchiveStatusCache } from './archive';
 import { historyResponse, historyListing, restoreHistoryResponse, deleteStoredHistory, historyVideo, purgeDeletedVideos, HistoryError, historyViewer, authorizeHistory, authorizeRestore } from './statistics';
 import { Server, Socket } from 'socket.io';
-import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, AI_JOB_MAX_AGE_MS, validateImage, buildVideoPrompt, DEFAULT_PROVIDER_CHAIN } from '../ai/generation';
+import { generateAiVideo, resumeAiVideo, AiPendingError, AiExpiredError, AI_RETRY_MS, remainingResultMs, validateImage, buildVideoPrompt, DEFAULT_PROVIDER_CHAIN } from '../ai/generation';
 import { takeRateLimit, rateKey, httpRateRule, httpRateScope, MESSAGE_RATE, MESSAGE_BYTES, expensiveMessageRule, payloadBytes, RATE_MESSAGE, type RateBuckets } from '../security/rate-limit';
 import { logAiEvent } from '../ai/telemetry';
 import {
@@ -352,7 +352,7 @@ function runGeneration(room: Room, generationId: string, image?: string) {
     const generation = room.generationJob?.status === 'complete' && room.generationJob.videoUrl ? Promise.resolve(room.generationJob.videoUrl)
         : budget.tokenForJob(room.code, generationId).catch(error => {
         if (room.generationJob) {
-            if (Date.now() - room.generationJob.submittedAt >= AI_JOB_MAX_AGE_MS) throw new AiExpiredError();
+            if (!remainingResultMs(room.generationJob)) throw new AiExpiredError();
             throw new AiPendingError(room.generationJob);
         }
         throw error;

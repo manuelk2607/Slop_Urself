@@ -49,6 +49,12 @@ export interface AiJob {
     durationSeconds: number;
     videoUrl?: string;
 }
+// Include queueing and transport in one deadline across all reconnects.
+// Completed media retains its separate archive/moderation recovery window.
+export function remainingResultMs(job: AiJob, now = Date.now()) {
+    const limit = job.provider === 'wan22-official' ? 4 * 60_000 : AI_JOB_MAX_AGE_MS;
+    return Math.max(0, job.submittedAt + limit - now);
+}
 export interface AiLifecycle {
     saveJob?(job: AiJob): Promise<void>;
     context?: AiTelemetry;
@@ -58,7 +64,7 @@ export class AiPendingError extends Error {
     constructor(public job: AiJob) { super('Die Videoerstellung läuft noch. Der bestehende Auftrag wird erneut abgefragt.'); }
 }
 export class AiExpiredError extends Error {
-    constructor() { super('Der KI-Auftrag konnte nicht wiederhergestellt werden. Bitte versuche es später erneut.'); }
+    constructor() { super('Die Wartezeit ist abgelaufen. Der Auftragsstatus ist unklar. GPU-Zeit kann verbraucht sein. Bitte nicht erneut absenden.'); }
 }
 class AiHttpError extends Error {
     constructor(public status: number) { super(`Hugging Face HTTP ${status}`); }
@@ -110,7 +116,7 @@ export function parseServerSentResult(body: string): { data: unknown[] } {
 export function buildProviderValues(provider: Provider, prompt: string, image: unknown, config: AiConfig): Record<string, unknown> {
     const seed = Math.floor(Math.random() * 2_147_483_647);
     const duration = videoDuration(config);
-    if (provider === 'wan22-official') return { input_image: image, prompt: buildVideoPrompt(prompt), seed, steps: 50, duration_seconds: 5, permit: '' };
+    if (provider === 'wan22-official') return { input_image: image, prompt: buildVideoPrompt(prompt), seed, steps: providerSteps(provider), duration_seconds: 5, permit: '' };
     if (provider === 'ltx') return {
         prompt: buildVideoPrompt(prompt), negative_prompt: VIDEO_NEGATIVE_PROMPT,
         input_image_filepath: image, input_video_filepath: null,
@@ -152,7 +158,7 @@ export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiPr
         || (job.sessionHash && !/^[a-zA-Z0-9_-]{1,120}$/.test(job.sessionHash))) throw new Error('Ungültiger gespeicherter KI-Auftrag.');
     if (job.status === 'complete' && job.videoUrl) return job.videoUrl;
     if (job.status === 'failed') throw new AiProviderError('Der KI-Provider hat die Generierung abgebrochen.');
-    if (Date.now() - job.submittedAt >= AI_JOB_MAX_AGE_MS) {
+    if (!remainingResultMs(job)) {
         logAiEvent('expired', { ...jobFields(job, lifecycle), errorCode: 'status_unknown' });
         throw new AiExpiredError();
     }
@@ -178,7 +184,7 @@ export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiPr
         const response = await fetch(resultUrl, {
             redirect: 'manual',
             headers: personalHfHeaders(resultUrl, config.HF_TOKEN),
-            signal: AbortSignal.timeout(lifecycle.resultTimeoutMs || 180_000)
+            signal: AbortSignal.timeout(Math.min(lifecycle.resultTimeoutMs || 180_000, remainingResultMs(job)))
         });
         if (!response.ok) { await response.body?.cancel(); throw new AiHttpError(response.status); }
         const queued = job.sessionHash ? await readQueueResult(response, job.eventId, progress).catch(async error => {
@@ -197,6 +203,7 @@ export async function resumeAiVideo(job: AiJob, config: AiConfig, progress: AiPr
             logAiEvent('failed', { ...jobFields(job, lifecycle), stage: 'result', errorCode: error.code });
             throw error;
         }
+        if (!remainingResultMs(job)) throw new AiExpiredError();
         logAiEvent('retrieval_retry', { ...jobFields(job, lifecycle), stage: 'result', httpStatus: error instanceof AiHttpError ? error.status : undefined, errorCode: error instanceof AiHttpError ? `http_${error.status}` : 'connection_or_result_incomplete' });
         throw new AiPendingError(job);
     }

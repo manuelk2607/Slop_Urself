@@ -1,3 +1,4 @@
+import { OFFICIAL_WAN_STEPS } from '../ai/providers';
 import { OFFICIAL_WAN_MODEL } from '../ai/official-producer';
 import { generationSafetyReady, type ModerationConfig } from './moderation';
 import { boundedJson } from '../server/body';
@@ -14,7 +15,7 @@ export async function verifyProducerPermit(token: unknown, secret: string | unde
     const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(base64), c => c.charCodeAt(0))));
     if (!body || !/^[a-f0-9-]{36}$/.test(body.id) || body.modelId !== OFFICIAL_WAN_MODEL.id || body.modelRevision !== OFFICIAL_WAN_MODEL.revision
         || !/^[A-Za-z0-9_-]{1,128}$/.test(body.subject) || !/^[a-f0-9]{64}$/.test(body.imageSha256) || !/^[a-f0-9]{64}$/.test(body.promptSha256)
-        || !Number.isInteger(body.seed) || body.seed < 0 || body.seed >= 2 ** 31 || body.steps !== 50
+        || !Number.isInteger(body.seed) || body.seed < 0 || body.seed >= 2 ** 31 || body.steps !== OFFICIAL_WAN_STEPS
         || !Number.isInteger(body.expiresAt) || body.expiresAt * 1000 <= now || body.expiresAt * 1000 > now + 300_000) throw new Error('Invalid producer scope');
     return { id: body.id, expiresAt: body.expiresAt, subject: body.subject, imageSha256: body.imageSha256, promptSha256: body.promptSha256, seed: body.seed };
 }

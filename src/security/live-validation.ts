@@ -8,7 +8,7 @@ export const VALIDATION_PAIR = [
     { pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'The yellow ball bounces gently in place. Static camera.', seed: 1 },
     { pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'The red cube slowly rotates in place. Static camera.', seed: 2 }
 ] as const;
-export const VALIDATION_PRODUCER_REVISION = 'b066c9dbe7dac024cdc8377ae909036dcbb2dd44';
+export const VALIDATION_PRODUCER_REVISION = '08c861f8092d8843fa1207ab105afad5c97066fb';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
@@ -25,7 +25,7 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
     try {
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
-        if (!uuid(c.id) || !/^[A-Z0-9]{4}$/.test(c.room) || c.operatorApproval !== 'fixed-pair-approved-2026-11-02'
+        if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room))) || c.operatorApproval !== 'fixed-pair-approved-2026-11-02'
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
@@ -43,10 +43,16 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     const scope = config.liveValidation;
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
-export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, code: string, job?: { id: string; accountId: string }): T {
+export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, code: string, job?: { id: string; accountId: string },
+    players?: readonly { accountId?: string }[]): T {
     if (env.AI_PROVIDER === 'mock') return env;
     const campaign = configuredValidationCampaign(env);
-    if (!campaign || campaign.room !== code) return env;
+    if (!campaign || !/^[A-Z0-9]{4}$/.test(code)) return env;
+    if (campaign.room === 'approved-pair') {
+        // Only a server-owned roster can authorize a new room. Neither the
+        // four-character code nor a single profile grants access.
+        if (players?.length !== 2 || !campaign.members.every(m => players.some(p => p.accountId === m.accountId))) return env;
+    } else if (campaign.room !== code) return env;
     if (job && (!uuid(job.id) || !campaign.members.some(m => m.accountId === job.accountId))) throw new Error('Auftrag gehört nicht zur begrenzten Prüfung.');
     const scope: ValidationScope = Object.freeze({ campaign, ...(job ? { jobId: job.id, accountId: job.accountId } : {}) });
     scopes.add(scope);
@@ -71,7 +77,7 @@ export async function digest(bytes: Uint8Array | string) {
     const data = typeof bytes === 'string' ? new TextEncoder().encode(bytes) : bytes;
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>)), b => b.toString(16).padStart(2, '0')).join('');
 }
-export interface ValidationAdmission { jobId: string; accountId: string; subject: string; pixelSha256: string; imageSha256: string; promptSha256: string; seed: number; claimed: boolean }
+export interface ValidationAdmission { roomCode?: string; jobId: string; accountId: string; subject: string; pixelSha256: string; imageSha256: string; promptSha256: string; seed: number; claimed: boolean }
 interface Storage { get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void> }
 // Invoked only in the serialized Services security queue. No TTL pruning of a
 // consumed slot: Space loss, permit expiry and new job UUIDs cannot buy retries.
@@ -83,6 +89,7 @@ export class ValidationLedger {
         const scope = { campaign: this.campaign }, member = validationMember(scope, value.accountId);
         if (this.campaign.expiresAt <= Date.now() || !uuid(value.jobId) || value.subject !== member.subject || value.seed !== member.seed
             || value.pixelSha256 !== member.pixelSha256 || !/^[a-f0-9]{64}$/.test(value.imageSha256) || value.promptSha256 !== await digest(buildVideoPrompt(member.prompt))) throw new Error('Ungültiger Prüfauftrag.');
+        if (this.campaign.room === 'approved-pair' && !/^[A-Z0-9]{4}$/.test(value.roomCode || '')) throw new Error('Prüfraum fehlt.');
         const entries = await this.entries(), previous = entries.find(e => e.accountId === value.accountId || e.subject === value.subject || e.jobId === value.jobId);
         if (previous) {
             if (Object.keys(value).some(k => previous[k as keyof ValidationAdmission] !== value[k as keyof typeof value])) throw new Error('Dieser Prüfplatz ist bereits vergeben.');
@@ -91,9 +98,9 @@ export class ValidationLedger {
         if (entries.length >= 2) throw new Error('Die zwei genehmigten Prüfplätze sind vergeben.');
         await this.storage.put(this.key(), [...entries, { ...value, claimed: false }]);
     }
-    async context(jobId: string) {
+    async context(jobId: string, roomCode?: string) {
         const entry = (await this.entries()).find(e => e.jobId === jobId);
-        if (!entry || this.campaign.expiresAt <= Date.now()) throw new Error('Kein freigegebener Prüfauftrag.');
+        if (!entry || (roomCode !== undefined && this.campaign.room === 'approved-pair' && entry.roomCode !== roomCode) || this.campaign.expiresAt <= Date.now()) throw new Error('Kein freigegebener Prüfauftrag.');
         return entry;
     }
     async claim(permit: { id: string; subject: string; imageSha256: string; promptSha256: string; seed: number }) {
