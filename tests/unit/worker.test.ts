@@ -904,3 +904,41 @@ test('a configured third-party Wan revision cannot accept new room uploads', asy
     assert.equal(f.data.has('pendingInput'), false);
     assert.ok(![...f.data.keys()].some(key => key.startsWith('image:')));
 });
+
+test('a refused moderation POST restores the turn, alerts both clients and never polls or spends GPU quota', async () => {
+    const original = globalThis.fetch, requests: string[] = [], calls: string[] = [];
+    const services = { idFromName: () => ({}), get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname; calls.push(path);
+        const { name } = await request.json() as { name?: string };
+        return Response.json(path === '/profiles/find' ? { profile: { id: `account-${name}`, name } } : { ok: true });
+    } }) };
+    globalThis.fetch = async (input, options) => {
+        requests.push(options?.method + ' ' + new URL(String(input)).pathname);
+        return Response.json({}, { status: 503 });
+    };
+    try {
+        const f = await fixture('IDLE', { ...testModerationConfig, ...testControlledWan,
+            MODERATION_URL: 'https://moderation.test/jobs/validate', SERVICES: services as never,
+            AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_ENDPOINT_URL_S3: 'https://storage.test' });
+        const worker = f.worker as any, room = worker.room as Room;
+        room.players.forEach(p => { p.accountId = `account-${p.id}`; });
+        for (const socket of f.sockets.slice(0, 3)) {
+            const name = socket.attachment.playerId;
+            socket.attachment.account = { id: `account-${name}`, name, identityProof: 'owner', expiresAt: Date.now() + 60_000 };
+        }
+        await worker.sendImage(room.players[0], { imageBase64: testImageData(832, 624), prompt: 'A moving cube' });
+        await Promise.all(f.pending);
+        await Promise.all(f.pending);
+        await f.recreate();
+        assert.equal((f.data.get('room') as Room).state, 'IDLE');
+        assert.equal((f.data.get('room') as Room).currentPrompt, '');
+        assert.equal([...f.data.keys()].some(key => /^(pendingInput|moderation-checkpoints|image:)/.test(key)), false);
+        assert.deepEqual(requests, ['POST /jobs/validate']);
+        assert.ok(!calls.includes('/quota/begin'));
+        for (const socket of f.sockets.slice(0, 2)) {
+            assert.equal(socket.messages.filter(event => event.type === 'roomDataUpdate').at(-1)?.payload.gameState, 'IDLE');
+            const notices = socket.messages.filter(event => event.type === 'roomNotice');
+            assert.deepEqual(notices.map(event => event.payload), ['Der Prüfdienst hat die Inhaltsprüfung abgebrochen.']);
+        }
+    } finally { globalThis.fetch = original; }
+});
