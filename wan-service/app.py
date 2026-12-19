@@ -483,11 +483,14 @@ def build_app():
             if authorized_input and path is not None:
                 path.unlink(missing_ok=True)
         video=output_root/(job_id+'.mp4')
+        stage='allocation_or_inference'
         try:
             frames=gpu(image,prompt,seed,steps,duration_seconds)
+            stage='encode'
             write_video(frames,video,expected_frames=121,fps=24)
             if video.stat().st_size>15*1024*1024:
                 video.unlink(missing_ok=True);raise ValueError('Oversized output')
+            stage='private_result'
             ledger.complete(job_id,subject,video)
             host=os.environ.get('SPACE_HOST','')
             if not re.fullmatch(r'[a-z0-9-]+\.hf\.space',host):
@@ -496,6 +499,8 @@ def build_app():
             query=urlencode({'expires':expires,'access':media_capability(job_id,expires,secret)})
             return {'url':f'https://{host}/private-videos/{job_id}.mp4?{query}'}
         except Exception:
+            if bounded_test:
+                print(json.dumps({'event':'validation_output_failed','stage':stage}),flush=True)
             # The durable reserved fence remains even on timeout/lost result.
             try:video.unlink(missing_ok=True)
             except OSError:print('{"event":"private_media_cleanup_failed"}',flush=True)

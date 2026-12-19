@@ -17,6 +17,8 @@ def manifest(path=ROOT / "official-model-lock.json"):
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
             1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, 50, 5, "large", 120):
         raise ValueError("Official recipe drift")
+    if lock.get("inferencePipeline") != "WanImageToVideoPipeline":
+        raise ValueError("Unexpected inference pipeline")
     files, names = lock.get("files"), set()
     if not isinstance(files, list) or len(files) != 20:
         raise ValueError("Incomplete official manifest")
@@ -82,6 +84,17 @@ def parameters(prompt, width, height, seed, steps=50, duration_seconds=5):
     return {"prompt": prompt, "width": width, "height": height, "num_frames": 121, "num_inference_steps": 50, "guidance_scale": 5.0}
 
 
+def validate_image_pipeline(pipe):
+    # The upstream model_index names the text pipeline even for the shared
+    # TI2V weights. Check the actual I2V call before registering a GPU job.
+    import inspect
+    call = inspect.signature(pipe.__call__)
+    if "image" not in call.parameters or pipe.config.expand_timesteps is not True:
+        raise ValueError("Image conditioning unavailable")
+    call.bind(image=None, output_type="pil", generator=None,
+              **parameters("Check invocation.", 640, 640, 1))
+
+
 def load_pipeline(directory):
     import os
     if any(os.environ.get(k) for k in ("REPO_ID", "MODEL_ID", "LORA_MODELS")):
@@ -89,9 +102,10 @@ def load_pipeline(directory):
     lock = manifest()
     root = verify_directory(directory, lock)
     import torch
-    from diffusers import WanPipeline
-    pipe = WanPipeline.from_pretrained(str(root), local_files_only=True, use_safetensors=True,
+    from diffusers import WanImageToVideoPipeline
+    pipe = WanImageToVideoPipeline.from_pretrained(str(root), local_files_only=True, use_safetensors=True,
         torch_dtype=torch.bfloat16, low_cpu_mem_usage=True, token=False)
+    validate_image_pipeline(pipe)
     # ZeroGPU CUDA emulation at startup; no dynamically fetched AOTI/LoRA code.
     pipe.to("cuda")
     pipe.vae.enable_tiling()

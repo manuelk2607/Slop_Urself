@@ -176,11 +176,29 @@ class OfficialTests(unittest.TestCase):
         lock=official.manifest()
         self.assertEqual(sum(f['bytes'] for f in lock['files']),34201418400)
         self.assertEqual(lock['declaredLicense'],'apache-2.0')
-        for change in [lambda d:d.update(steps=4),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
+        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
             bad=copy.deepcopy(lock);change(bad)
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'lock.json';path.write_text(json.dumps(bad))
                 with self.assertRaises(ValueError):official.manifest(path)
+
+    def test_ti2v_inference_requires_image_support_before_allocation(self):
+        from types import SimpleNamespace
+        class TextOnly:
+            config = SimpleNamespace(expand_timesteps=True)
+            def __call__(self, prompt, **kwargs):
+                raise AssertionError('No inference during validation')
+        class ImagePipeline(TextOnly):
+            def __call__(self, image, prompt, width, height, num_frames, num_inference_steps,
+                         guidance_scale, generator, output_type):
+                raise AssertionError('No inference during validation')
+        with self.assertRaises(ValueError):
+            official.validate_image_pipeline(TextOnly())
+        pipe = ImagePipeline()
+        official.validate_image_pipeline(pipe)
+        pipe.config = SimpleNamespace(expand_timesteps=False)
+        with self.assertRaises(ValueError):
+            official.validate_image_pipeline(pipe)
 
     def test_official_profile_is_not_silently_four_steps_or_shorter_video(self):
         args=official.parameters('The ball bounces.',640,640,12)

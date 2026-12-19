@@ -4,6 +4,7 @@
   "revision": "b8fff7315c768468a5333511427288870b2e9635",
   "declaredLicense": "apache-2.0",
   "pipeline": "WanPipeline",
+  "inferencePipeline": "WanImageToVideoPipeline",
   "scheduler": "UniPCMultistepScheduler",
   "flowShift": 5,
   "frames": 121,
