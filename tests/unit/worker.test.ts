@@ -942,3 +942,23 @@ test('a refused moderation POST restores the turn, alerts both clients and never
         }
     } finally { globalThis.fetch = original; }
 });
+
+test('backgrounding during generation preserves the seat through review and voting without extending it on wake', async () => {
+    const originalNow = Date.now; let now = originalNow(); Date.now = () => now;
+    try {
+        const f = await fixture('GENERATING', {}, 1, { generationId: 'generation-1', generationJob: fakeJob() });
+        await f.worker.webSocketClose(f.sockets[1] as never);
+        const snapshot = f.data.get('room') as Room;
+        assert.equal(snapshot.players[1].reviewReconnectUntil, now + 360_000);
+        snapshot.state = 'VOTING'; snapshot.generationJob = undefined; snapshot.generationId = undefined;
+        f.sockets.splice(1, 1);
+        now += 180_000;
+        const restored = await f.recreate();
+        await restored.alarm();
+        assert.equal((f.data.get('room') as Room).players.length, 3);
+        assert.doesNotMatch(JSON.stringify(roomSnapshot(snapshot)), /reviewReconnectUntil/);
+        now += 180_000;
+        await restored.alarm();
+        assert.equal((f.data.get('room') as Room).players.length, 2);
+    } finally { Date.now = originalNow; }
+});

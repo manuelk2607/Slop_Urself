@@ -48,7 +48,7 @@ import { logAiEvent } from '../ai/telemetry';
 import {
     Room, Player, activeCreator, roomSnapshot, finishVoting, finalStandings,
     removePlayer, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, roundLimit, maxRounds,
-    DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, roomAccountIds, beginViewing, confirmPreview
+    markDisconnected, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, roomAccountIds, beginViewing, confirmPreview
 } from '../game/rules';
 import { ensureDatabaseSchema, getProfiles, getDatabase, getStats, isDatabaseEnabled, markRoomStarted, markRoomFinished, saveRoom, saveScores, saveRound, roomExists, reopenRoom, queryWorlds } from '../database/node';
 import { roundInput } from '../game/persistence';
@@ -646,7 +646,7 @@ io.on('connection', (socket: Socket) => {
         const old = io.sockets.sockets.get(player.connectionId || player.id);
         player.connectionId = socket.id;
         player.connected = true;
-        player.disconnectedAt = undefined;
+        player.disconnectedAt = player.reviewReconnectUntil = undefined;
         if (old && old !== socket) { old.data.roomId = undefined; old.emit('sessionReplaced'); old.disconnect(true); }
         enter(socket, room, player, 'resumeSuccess');
         await refreshLobbyQuota(room);
@@ -889,7 +889,7 @@ io.on('connection', (socket: Socket) => {
                 if (!transfer || !connection) continue;
                 const fresh = participants(next).find(p => p.id === transfer.playerId)!;
                 await connection.leave(room.code); await connection.join(next.code);
-                fresh.connected = true; fresh.connectionId = connection.id; fresh.disconnectedAt = undefined;
+                fresh.connected = true; fresh.connectionId = connection.id; fresh.disconnectedAt = fresh.reviewReconnectUntil = undefined;
                 connection.data.roomId = next.code; connection.emit('roomTransfer', transfer);
             }
             broadcast(next);
@@ -900,11 +900,11 @@ io.on('connection', (socket: Socket) => {
         const room = rooms.get(socket.data.roomId);
         const player = room && participantForConnection(room, socket.id);
         if (!room || !player) return;
-        player.connected = false; player.ready = false; player.disconnectedAt = Date.now();
+        const deadline = markDisconnected(room, player);
         broadcast(room);
         disconnectTimers.set(player.sessionId, setTimeout(() => {
             if (!player.connected && rooms.get(room.code) === room) leave(room, player);
-        }, DISCONNECT_GRACE_MS));
+        }, Math.max(0, deadline - Date.now())));
     });
 });
 

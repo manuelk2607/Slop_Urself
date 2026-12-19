@@ -100,8 +100,8 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
                 if (!account || !campaign?.members.some(m => m.accountId === account.id)) return json({}, { status: 403 });
                 let transport;
                 try { transport = proxyTransport(url.searchParams.get('transport')); } catch { return json({}, { status: 400 }); }
-                const probe = await service(env, '/security/validation/identity', { code: campaign.room, accountId: account.id, connection: account.hfConnectionId, transport });
-                return json(probe, { status: probe.probeFailed === true ? 503 : 200 });
+                const probe = await service(env, '/security/validation/identity', { code: campaign.room, accountId: account.id, connection: account.hfConnectionId, transport, jobStatusOnly: url.searchParams.get('status') === 'job' });
+                return json(probe, { status: probe.probeFailed === true ? 503 : 200, headers: { 'cache-control': 'private, no-store' } });
             } catch (error) { return json({ error: 'Persönliche Proxy-Prüfung nicht verfügbar. Kein GPU-Auftrag gestartet.', code: personalProxyFailure(error) }, { status: 503 }); }
         }
         if (url.pathname === '/.well-known/oauth-cimd' || url.pathname === '/api/hf' || url.pathname.startsWith('/api/hf/')) return huggingFaceResponse(request, auth, (path, data) => service(env, path, data));

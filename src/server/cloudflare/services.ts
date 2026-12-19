@@ -54,7 +54,7 @@ export class ServiceDurableObject {
         const action = async () => {
             const data = await request.json() as { code: string; rounds: number; players?: number; quality?: unknown; generations: number; seconds: number; jobId?: string; url: string; name: string; id: string; key: string; rule: RateRule; time: number; command: HistoryDeletion;
                 participants?: BudgetPlayer[]; participant?: BudgetPlayer; playerId?: string; ownRemaining?: number; permit?: string; admission?: Omit<ValidationAdmission, 'claimed'>;
-                account: Account; accountId: string; connection?: string; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
+                account: Account; accountId: string; connection?: string; jobStatusOnly?: boolean; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
             if (path === '/security/validation/identity') {
                 let phase = 'scope';
                 try {
@@ -63,6 +63,13 @@ export class ServiceDurableObject {
                     phase = 'membership'; const member = validationMember({ campaign }, data.accountId);
                     phase = 'credential'; const credential = await this.hf.credential(data.connection, data.accountId);
                     phase = 'ownership'; if (credential.subject !== member.subject) throw new HfRequiredError();
+                    if (data.jobStatusOnly === true) {
+                        phase = 'admission';
+                        const entries = await new ValidationLedger(this.state.storage, campaign).entries();
+                        const own = entries.find(e => e.accountId === member.accountId && e.subject === credential.subject);
+                        // A producer claim precedes scheduling. It is not proof of a GPU allocation or a debit.
+                        return json({ admission: !own ? 'absent' : own.claimed ? 'claimed' : 'unclaimed', billingVerified: false });
+                    }
                     phase = 'producer'; return json({ ...await probePersonalProxy(credential.token, proxyTransport(data.transport)), serviceRelease: releaseId(this.env.CF_VERSION_METADATA?.id) });
                 } catch (error) {
                     const kind = error instanceof TypeError ? 'TypeError' : error instanceof HfRequiredError ? 'HfRequiredError' : 'Error';

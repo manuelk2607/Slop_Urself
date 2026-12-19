@@ -14,7 +14,7 @@ import { logAiEvent } from '../../ai/telemetry';
 import { archiveEnabled } from '../../storage/archive';
 import { takeRateLimit, rateKey, MESSAGE_RATE, MESSAGE_BYTES, expensiveMessageRule, RATE_MESSAGE, type RateBuckets } from '../../security/rate-limit';
 import { type QuotaCapacity } from '../../ai/quota';
-import { roomAccountIds, type Room as RoomState, type Player, activeCreator, roomSnapshot, finalStandings, removePlayer, finishVoting, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, maxRounds, DISCONNECT_GRACE_MS, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, beginViewing, confirmPreview } from '../../game/rules';
+import { roomAccountIds, type Room as RoomState, type Player, activeCreator, roomSnapshot, finalStandings, removePlayer, finishVoting, sanitizeUsername, sanitizeRoomId, sanitizeSessionId, maxRounds, markDisconnected, reconnectDeadline, startRounds, advanceTurn, remainingVideos, remainingVideosFor, extendRound, recordVote, judgeGuesses, beginViewing, confirmPreview } from '../../game/rules';
 import { service } from './runtime';
 import { deleteStoredHistory, historyVideo, HistoryError, historyJson, type HistoryDeletion } from '../statistics';
 import type { DurableObjectState, CloudflareWebSocket, ConnectionMeta, Env, PendingRoomWrite } from './types';
@@ -70,8 +70,10 @@ export class RoomDurableObject {
                 for (const player of participants(this.room)) {
                     const connection = [...this.sockets.values()].find(meta => meta.playerId === player.id);
                     player.connected = Boolean(connection);
-                    if (connection) player.connectionId = connection.socketId;
-                    else { player.disconnectedAt ??= Date.now(); player.ready = false; }
+                    if (connection) {
+                        player.connectionId = connection.socketId;
+                        player.disconnectedAt = player.reviewReconnectUntil = undefined;
+                    } else markDisconnected(this.room, player);
                 }
                 if (this.room.state === 'GENERATING') {
                     this.room.generationJob ||= this.aiJobs[this.room.generationId || '']?.job;
@@ -300,7 +302,7 @@ export class RoomDurableObject {
             }
         }
         player.connected = true;
-        player.disconnectedAt = undefined;
+        player.disconnectedAt = player.reviewReconnectUntil = undefined;
         this.bind(socket, meta, player);
         await this.saveRoom();
         this.send(socket, 'resumeSuccess', { roomId: room.code, sessionId: player.sessionId, playerId: player.id, gameState: room.state });
@@ -839,9 +841,7 @@ export class RoomDurableObject {
         if (!meta || !this.room) return;
         const player = participantForConnection(this.room, meta.socketId);
         if (!player) return;
-        player.connected = false;
-        player.ready = false;
-        player.disconnectedAt = Date.now();
+        markDisconnected(this.room, player);
         await this.saveRoom();
         this.broadcastRoomUpdate();
         await this.scheduleAlarm();
@@ -864,7 +864,7 @@ export class RoomDurableObject {
                 }
                 const wasOver = room.state === 'GAME_OVER';
                 for (const p of participants(room)) {
-                    if (!p.connected && p.disconnectedAt && Date.now() - p.disconnectedAt >= DISCONNECT_GRACE_MS) {
+                    if (!p.connected && p.disconnectedAt && Date.now() >= reconnectDeadline(p)) {
                         const viewer = isSpectator(room, p);
                         const skipped = viewer ? 0 : removePlayer(room, p.id);
                         if (viewer) room.spectators = room.spectators?.filter(item => item.id !== p.id);
@@ -892,7 +892,7 @@ export class RoomDurableObject {
     }
 
     private async scheduleAlarm() {
-        const deadlines = this.room ? participants(this.room).filter(p => !p.connected && p.disconnectedAt).map(p => p.disconnectedAt! + DISCONNECT_GRACE_MS) : [];
+        const deadlines = this.room ? participants(this.room).filter(p => !p.connected && p.disconnectedAt).map(reconnectDeadline) : [];
         for (const meta of this.sockets.values()) if (!meta.playerId && meta.acceptedAt) deadlines.push(meta.acceptedAt + 60_000);
         if (this.input && !this.inputRunning && !this.activeGenerations.has(this.input.id)) deadlines.push(Math.min(this.input.expiresAt, this.input.retryAt));
         if (this.room?.sharedImage) deadlines.push(this.room.sharedImage.expiresAt);

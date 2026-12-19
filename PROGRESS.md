@@ -37,8 +37,21 @@
   Freigabe um 15:46 UTC abgerufen. Der Würfel rotiert nicht erkennbar,
   Bildartefakte im Hintergrund. Promptqualität ungenügend. Der bisherige
   Ladebildschirm erklärte die nötige Sichtprüfung nicht. Neuer Hinweis
-  DE/EN für diesen Testpfad. Wiedergabe, Kontingentvergleich und Ball
-  als Nächstes prüfen. Keine automatische Wiederholung.
+  DE/EN für diesen Testpfad.
+- Nach dem Würfel 152 → 85 auf dem erstellenden Konto, 300 → 300
+  beim zweiten Profil (Nutzerablesung). In Neon nur lesend bestätigt:
+  9B97, ein archivierter Clip, eine Stimme, fünf Punkte, PLAYING.
+  Keine Bestätigung der Wiedergabe in beiden Browsern. Der aktive Raum
+  war später laut Nutzer nicht mehr auffindbar. Ursache nicht belegt.
+- Ball c08019e5-15b2-4676-ad97-4a39156199e6, Eingabe erlaubt, 85/300
+  unverändert, weder Inferenzfortschritt noch Ausgabe nachgewiesen.
+  Keine automatische Wiederholung. Nächster Schritt im bestehenden
+  Prüfzeitraum: als Manuel_Test /api/hf/validation?status=job abrufen.
+  Ein claim bestätigt die Übernahme vor der Zuteilung, keine Abbuchung.
+- Verbindungsabbrüche während der Generierung behalten den Platz sechs
+  Minuten auch über einen Phasenwechsel. Die normale Lobbyfrist von
+  90 Sekunden und sofortiges Verlassen bleiben bestehen. 307 Tests
+  bestanden, einer übersprungen, beide Builds und workerd bestanden.
 
 ## 19. Dezember 2026 – Warteschleife bei der Eingabeprüfung
 

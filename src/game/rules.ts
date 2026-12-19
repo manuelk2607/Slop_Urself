@@ -11,6 +11,22 @@ export type GameState = 'LOBBY' | 'IDLE' | 'GENERATING' | 'VOTING' | 'GUESS_REVI
 // Explicit leaving still removes immediately; disconnected players cannot vote.
 export const DISCONNECT_GRACE_MS = 90_000;
 
+// A mobile browser can suspend its socket while a player opens the external
+// video review. Preserve the original deadline across restarts and voting.
+export function markDisconnected(room: Room, player: Player, now = Date.now()) {
+    player.connected = false;
+    player.ready = false;
+    if (player.disconnectedAt === undefined) {
+        player.disconnectedAt = now;
+        if (room.state === 'GENERATING' && room.players.includes(player)) player.reviewReconnectUntil = now + 360_000;
+    }
+    return reconnectDeadline(player);
+}
+
+export function reconnectDeadline(player: Player) {
+    return player.reviewReconnectUntil ?? (player.disconnectedAt ?? 0) + DISCONNECT_GRACE_MS;
+}
+
 export interface Player {
     id: string;
     accountId?: string;
@@ -23,6 +39,7 @@ export interface Player {
     connected: boolean;
     ready?: boolean;
     disconnectedAt?: number;
+    reviewReconnectUntil?: number;
 }
 
 export interface Room {

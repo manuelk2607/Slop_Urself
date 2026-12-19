@@ -171,3 +171,25 @@ test('pair approval follows both profiles across rooms but admitted jobs and spe
     await assert.rejects(ledger.admit({ ...value, roomCode: 'CD34' }));
     await assert.rejects(new ValidationLedger(storage, c).admit({ ...value, roomCode: 'CD34', jobId: crypto.randomUUID() }));
 });
+
+test('personal admission lookup cannot claim a job, disclose the other profile, or infer billing', async t => {
+    const c = { ...campaign(), room: 'approved-pair' }, storage = store(), ledger = new ValidationLedger(storage, c);
+    const service = new ServiceDurableObject({ storage } as never, env(c) as never);
+    let mismatch = false;
+    t.mock.method(HfConnections.prototype, 'credential', async (_id: string, accountId: string) => ({
+        subject: mismatch ? 'wrong-owner' : c.members.find(m => m.accountId === accountId)!.subject, token: 'fixture-not-for-output' }));
+    t.mock.method(globalThis, 'fetch', async () => { throw Error('No external call expected'); });
+    const check = async (accountId: string) => (await service.fetch(new Request('https://internal/security/validation/identity', {
+        method: 'POST', body: JSON.stringify({ code: c.room, accountId, jobStatusOnly: true }) }))).json() as Promise<Record<string, unknown>>;
+    const [a,b] = c.members;
+    const value = { jobId: crypto.randomUUID(), ...a, roomCode: 'AB12', pixelSha256: VALIDATION_PAIR[0].pixelSha256,
+        imageSha256: 'b'.repeat(64), promptSha256: await digest(buildVideoPrompt(VALIDATION_PAIR[0].prompt)), seed: 1 };
+    await ledger.admit(value);
+    assert.deepEqual(await check(a.accountId), { admission: 'unclaimed', billingVerified: false });
+    assert.deepEqual(await check(b.accountId), { admission: 'absent', billingVerified: false });
+    await ledger.claim({ ...value, id: value.jobId });
+    assert.deepEqual(await check(a.accountId), { admission: 'claimed', billingVerified: false });
+    assert.equal((await check(crypto.randomUUID())).phase, 'membership');
+    mismatch = true;
+    assert.equal((await check(a.accountId)).phase, 'ownership');
+});
