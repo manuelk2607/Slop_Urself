@@ -1,5 +1,45 @@
 # Slop Urself – Worlds-Integration
 
+## 19. Dezember 2026 – Würfelauftrag und raumübergreifende Prüfung
+
+- Raum 4B9C, Worker c3a4664a-4444-4c39-a236-92a79fd8e963, Auftrag
+  9c20c39c-eb0b-4c01-b816-afb8d063851a. Eingabeprüfung bestanden.
+  Der HF-Prozess meldete 36/50 nach 137 s und am 19.12. um 08:32:27 UTC
+  einen Fehler in allocation_or_inference. Kein MP4 beim Prüfdienst.
+  Die genaue Ausnahme wurde nicht protokolliert. Auftrag nicht wiederholen.
+- Letzte gemeldete Kontingente vor/nach diesem Lauf 296 → 152 beim
+  Würfelkonto, 300 → 300 beim Ballkonto. 144 s Differenz übersteigen
+  die SDK-Anforderung von 120. Keine garantierte Abbuchungsgrenze.
+  Ein Gegenversuch mit dem Ball und ein erfolgreiches Video fehlen.
+- dc06160 und 99af614. 12 feste Schritte bei 121 Bildern und 24 fps,
+  identische Modellgewichte. HF-Revision 08c861f8092d8843fa1207ab105afad5c97066fb,
+  alle neun Dateien überprüft, Modellstart auf ZeroGPU bestätigt.
+  Ergebnisabfragen teilen eine Vier-Minuten-Frist. Die zwei festen Profile
+  dürfen in beliebigen klassischen Zweierlobbys testen. Jeder zugelassene
+  Auftrag bleibt an den ursprünglichen Raum gebunden. Ein neuer Raum
+  erneuert keine belegten Plätze. Keine allgemeine KI-Freigabe.
+- Lokal 305 App-Tests bestanden, einer übersprungen, 43 Producer-Tests,
+  Builds und Typprüfung bestanden. Abstimmung nach Serverbestätigung in
+  Chromium und WebKit geprüft. workerd mit simulierten Anbietern bestanden,
+  einschließlich Kontotrennung, Freigabe und Wiederaufnahme.
+- GitHub 50505038673 für 99af614 grün einschließlich WebKit, Chromium
+  und Safety. Commit auf main und codex/worlds-audit-release bestätigt.
+  Cloudflare d5c84dbe-1c1a-4c43-a5a3-e8bdebf30be2 besteht 20 Smoke-Checks.
+  HF-Pflicht und allgemeine Sperre aktiv. Prüfzugang lokal und extern
+  geprüft (401 anonym, 200 im passenden Prüfkontext).
+- Die zweite CI-Ausführung auf main (50506222567) traf eine instabile
+  Sechs-Stunden-Grenze im Test. 03bcce7 verwendet für beide Seiten
+  denselben Zeitpunkt. 43 Producer-Tests und GitHub-Safety erneut grün.
+- Neuer Auftrag a93e3ccb-456d-4c04-897b-7ab085254f82. Wan 12/12 Schritte
+  in 46 s, H.264 yuv420p 640×640, 121 Frames, 5,041667 s. Die automatische
+  Ausgabeprüfung und Sichtprüfung sind erfolgt. SHA-256
+  b395b3a2ac82ea99d89193c976f4c014850e8b2c438b104535c48e829a476edf.
+  Freigabe um 15:46 UTC abgerufen. Der Würfel rotiert nicht erkennbar,
+  Bildartefakte im Hintergrund. Promptqualität ungenügend. Der bisherige
+  Ladebildschirm erklärte die nötige Sichtprüfung nicht. Neuer Hinweis
+  DE/EN für diesen Testpfad. Wiedergabe, Kontingentvergleich und Ball
+  als Nächstes prüfen. Keine automatische Wiederholung.
+
 ## 19. Dezember 2026 – Warteschleife bei der Eingabeprüfung
 
 - Raum 83F6: HTTP 503 beim Einreichen, anschließend 404 beim Suchen

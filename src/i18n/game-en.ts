@@ -374,6 +374,7 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     queue: "Waiting for a free GPU slot.",
     inference: "The AI is generating the video.",
     result: "Checking the existing job.",
+    validationReview: "The video is ready. This test requires automated checks and manual approval outside the game. Please do not resubmit the image.",
     archive: "Checking and saving the video.",
     retry: "The job status is unclear and will be checked again.",
     generationCheck: "Checking job status.",

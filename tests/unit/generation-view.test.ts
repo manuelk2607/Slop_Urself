@@ -16,6 +16,11 @@ test('generation snapshot reconstructs elapsed stage after reload without reveal
     room.generationJob!.status = 'complete';
     assert.equal(generationView(room)?.stage, 'archive');
     assert.match(generationMessage(generationView(room)!), /bestehende Auftrag/);
+    room.generationJob!.providerIdentity = { spaceId: 'Manuel2607/SlopUrself-Wan22-Validated', spaceRevision: 'private-revision', modelId: 'private-model', modelRevision: 'private-pin' };
+    const review = roomSnapshot(room, 'a').generation!;
+    assert.equal(review.stage, 'validationReview');
+    assert.match(generationMessage(review), /manuelle Freigabe/);
+    assert.doesNotMatch(JSON.stringify(review), /private-|Manuel2607/);
     room.generationStartedAt = undefined;
     assert.equal(generationView(room)?.startedAt, 2000, 'Legacy jobs can use their durable submission timestamp.');
     room.state = 'VOTING'; assert.equal(generationView(room), undefined);

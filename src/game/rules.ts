@@ -196,7 +196,9 @@ export function roomSnapshot(room: Room, viewerId?: string) {
 export function generationView(room: Room): GenerationView | undefined {
     const startedAt = room.generationStartedAt || room.generationJob?.submittedAt;
     if (room.state !== 'GENERATING' || !room.generationId || !Number.isSafeInteger(startedAt) || !startedAt || startedAt < 0) return undefined;
-    return { id: room.generationId, startedAt, stage: room.generationJob?.status === 'complete' ? 'archive' : room.generationStage || 'result' };
+    const review = room.generationJob?.providerIdentity?.spaceId === 'Manuel2607/SlopUrself-Wan22-Validated';
+    const completedStage = review ? 'validationReview' : 'archive';
+    return { id: room.generationId, startedAt, stage: room.generationJob?.status === 'complete' ? completedStage : room.generationStage || 'result' };
 }
 
 export function ballotProgress(room: Room) {

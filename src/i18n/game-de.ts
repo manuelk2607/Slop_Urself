@@ -372,6 +372,7 @@ export const gameDe = {
     queue: "Warte auf einen kostenlosen GPU-Platz.",
     inference: "Die KI berechnet das Video.",
     result: "Der vorhandene Auftrag wird abgefragt.",
+    validationReview: "Das Video ist fertig. Für diesen Test sind eine automatische Prüfung und eine manuelle Freigabe außerhalb des Spiels nötig. Bitte das Bild nicht erneut senden.",
     archive: "Video wird geprüft und gespeichert.",
     retry: "Der Auftragsstatus ist noch unklar und wird erneut abgefragt.",
     generationCheck: "Der Auftragsstatus wird geprüft.",

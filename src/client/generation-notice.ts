@@ -3,7 +3,7 @@ import { copy, t, type Key } from './language';
 
 const stageMessages: Record<GenerationStage, Key> = {
     moderation: 'moderation', preparing: 'preparing', queue: 'queue', inference: 'inference',
-    result: 'result', archive: 'archive', retry: 'retry',
+    result: 'result', archive: 'archive', validationReview: 'validationReview', retry: 'retry',
 };
 
 export function generationNotice(target: HTMLElement, clock: HTMLElement) {
