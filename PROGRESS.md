@@ -1,5 +1,24 @@
 # Slop Urself – Worlds-Integration
 
+## 19. Dezember 2026 – Warteschleife bei der Eingabeprüfung
+
+- Raum 83F6: HTTP 503 beim Einreichen, anschließend 404 beim Suchen
+  eines fehlenden Auftrags. Keine GPU-Ausführung. Die Ursache des ersten
+  503 ist nicht belegt. `5c3afa9` beendet diese Abfragefolge.
+- Auch nach bestätigter Annahme wird ein endgültig fehlgeschlagener
+  Prüfauftrag jetzt mit seinem Inhaltsdigest gemeldet. Nur der passende
+  Fehler beendet das Warten. Ein vorübergehender 503 bleibt wiederaufnehmbar.
+  Es gibt keine automatische zweite Einreichung und keine Freigabe bei Fehlern.
+- Lokal bestanden 8 Journaltests, 45 Diensttests einschließlich realer
+  HTTP-Abrufe über Ticket und Prüfsumme, Typprüfung, beide Builds und
+  workerd mit simulierten Anbietern. Der vorhandene Nachweis für beide
+  festen Eingaben passt weiterhin. Keine allgemeine Medienfreigabe.
+- Live vor Veröffentlichung: Worker `a43d5440-4f21-4707-baa4-cb59282a2589`,
+  Space `76f48463` auf zero-a10g, Modell geladen, nur Vorbereitung.
+  Beide Spielprofile und die zwei öffentlichen HF-Identitäten existieren.
+  Für den nächsten begrenzten Test sind angemeldete Sitzungen und ein
+  aktueller gemeinsamer Raum nötig. Kein Wan-Video oder Verbrauch belegt.
+
 ## Wan-Vorprüfung und Moderationsnachweis für zwei feste Motive, 13. Dezember 2026 (M02/M03/M17)
 
 - Das lokale HF-Prüffenster prüft die beiden persönlichen OAuth-Zugänge
@@ -174,7 +193,7 @@ Freigabe HTTP 200 und anonym HTTP 401. Die neue Space-Revision meldet
 Vor der ersten Einreichung wechselte der Betreiber den Raum. Dieselbe
 Kampagne mit demselben Einmal-Ledger und unveränderten Kontozuordnungen
 wurde auf Worker `2984e9b9-8c39-496d-be2a-d9779799db3f` an den neuen Raum
-gebunden. Alle 20 öffentlichen Prüfungen bestanden erneut. Nächster
+gebunden. Alle 20 öffentlichen Prüfungen bestanden erneut.
 Der Upload erreichte die persistente Warteansicht. Der Tunnel zählte
 eine Ablehnung mit HTTP 503 und anschließend wiederholte HTTP-404-Antworten.
 Beide Gesundheitsproben waren erfolgreich. Der Moderator hatte weder

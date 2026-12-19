@@ -32,6 +32,14 @@ export async function moderationRequest(url: string, secret: string, body: strin
             ...(method === 'POST' ? { body } : {}), signal }); }
         catch (error) { if (method === 'POST') throw new LostAcknowledgement(); throw error; }
         if (![200, 202].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) {
+            // A failed ticket is final. A proxy outage with the same HTTP status
+            // is recoverable and must not trigger another submission.
+            if (durable && asynchronous && method === 'GET' && response.status === 503
+                && response.headers.get('content-type')?.includes('application/json')) {
+                const failure = await boundedJson(response, 16_384) as { status?: unknown; digest?: unknown } | null;
+                if (failure?.status === 'failed' && failure.digest === digest) throw new ModerationRequestRejected(method, response.status);
+                throw new Error('Moderation unavailable');
+            }
             await response.body?.cancel();
             const awaitingMissingTicket = awaitingAcknowledgement && response.status === 404;
             if (durable && asynchronous && (method === 'POST'

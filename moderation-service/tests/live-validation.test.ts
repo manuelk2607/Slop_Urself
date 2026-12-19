@@ -51,9 +51,18 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: 'f'.repeat(64), operatorApproved: true, reviewedAt: Date.now() }]));
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
+    options.engine.input = async () => { throw Error('provider failed'); };
     const second = await request({ stage: 'input', accountId: accountB, jobId: oldJob,
         image: `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/cube.png')).toString('base64')}`, prompt: 'Other exact fixture.' });
     assert.equal(second.post.status, 202);
+    const failed = second;
+    const path = '/jobs/' + (await failed.post.json() as { id: string }).id;
+    await until(async () => (await get(path, failed.headers)).status === 503);
+    for (const route of [path, '/jobs/lookup']) {
+        const response = await get(route, failed.headers);
+        assert.equal(response.status, 503);
+        assert.deepEqual(await response.json(), { status: 'failed', digest: failed.digest });
+    }
     const oldReview = join(directory, oldJob + '.mp4'), otherFile = join(directory, randomUUID() + '.mp4');
     const oldTime = new Date(Date.now() - 7 * 60_000);
     for (const path of [oldReview, otherFile]) { await writeFile(path, video); await utimes(path, oldTime, oldTime); }

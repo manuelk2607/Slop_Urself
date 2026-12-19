@@ -124,7 +124,8 @@ export async function validationModerator(options: Options) {
             const ready = job.result && await outputReady(job.result as Record<string, unknown>);
             if (!active()) { send(503, {}); return; }
             if (job.status === 'complete' && ready) send(200, ready);
-            else send(job.status === 'failed' ? 503 : 202, { id: job.id, digest: job.digest, status: 'pending' });
+            else if (job.status === 'failed') send(503, { digest: job.digest, status: 'failed' });
+            else send(202, { id: job.id, digest: job.digest, status: 'pending' });
         };
         try {
             if (request.method === 'GET') {

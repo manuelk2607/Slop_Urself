@@ -66,6 +66,23 @@ test('an explicit moderation rejection ends the input review immediately', async
     } finally { globalThis.fetch = original; }
 });
 
+test('only an explicit failed verdict for this ticket stops polling on GET 503', async () => {
+    const original = globalThis.fetch, digest = 'd'.repeat(64), key = 'e'.repeat(64);
+    const journal = new StoredModerationJournal(storage());
+    await journal.save(key, { id, digest, expiresAt: Date.now() + 360_000 });
+    try {
+        for (const body of [{}, { status: 'failed', digest: key }, { status: 'failed', digest }]) {
+            globalThis.fetch = async (url, options) => {
+                assert.equal(options?.method, 'GET');
+                assert.equal(String(url), 'https://moderation.test/jobs/' + id);
+                return Response.json(body, { status: 503 });
+            };
+            await assert.rejects(moderationRequest('https://moderation.test/jobs/validate', 'fixture', '{}', digest, undefined, { key, journal }),
+                body.digest === digest ? ModerationRequestRejected : /Moderation unavailable/);
+        }
+    } finally { globalThis.fetch = original; }
+});
+
 test('a missing acknowledgement ticket stops after the grace period without resubmitting', async () => {
     const state = storage(), original = globalThis.fetch, digest = 'd'.repeat(64), key = 'e'.repeat(64);
     const journal = new StoredModerationJournal(state), requests: string[] = [];
