@@ -399,6 +399,8 @@ export const gameDe = {
     sharedImageMaybeRejected: "Das gemeinsame Bild konnte nicht freigegeben werden. Bitte versuche es erneut.",
     sharedImageRejected: "Das gemeinsame Bild konnte nicht freigegeben werden.",
     moderationPending: "Die Inhaltsprüfung ist gerade nicht erreichbar. Die Wertung wartet.",
+    producerClaimFailed: "Der Spielserver hat den Videoauftrag nicht bestätigt. Die GPU wurde nicht gestartet.",
+    producerPreflightFailed: "Wan hat den Auftrag vor dem GPU-Start abgelehnt.",
     moderationRejected: "Der Prüfdienst hat die Inhaltsprüfung abgebrochen.",
     invalidSession: "Ungültige Browsersitzung.",
     accountDeleted: "Dieses Benutzerkonto wurde gelöscht.",

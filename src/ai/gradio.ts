@@ -9,6 +9,10 @@ export function isGradioEventId(value: unknown): value is string {
 
 function providerFailure(value: unknown) {
     const message = (typeof value === 'string' ? value : JSON.stringify(value) || '').slice(0, 4096);
+    if (/Game claim not acknowledged; no GPU request started/i.test(message))
+        return new GradioProviderError('Der Spielserver hat den Videoauftrag nicht bestätigt. Die GPU wurde nicht gestartet.', 'provider_claim');
+    if (/Producer authorization or input validation failed; no GPU request started/i.test(message))
+        return new GradioProviderError('Wan hat den Auftrag vor dem GPU-Start abgelehnt.', 'provider_preflight');
     if (/out of memory|OutOfMemoryError|CUDA.*memory/i.test(message)) return new GradioProviderError('Der GPU-Speicher des KI-Anbieters reicht für diesen Auftrag nicht aus.', 'provider_memory');
     if (/queue.*full|too many.*requests|rate.?limit/i.test(message)) return new GradioProviderError('Die Warteschlange des KI-Anbieters ist voll. Bitte später erneut versuchen.', 'provider_queue');
     if (/worker.*restart|server.*stopp|shutdown|connection.*closed/i.test(message)) return new GradioProviderError('Der KI-Server wurde während der Erstellung unterbrochen.', 'provider_restart');

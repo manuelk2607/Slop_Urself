@@ -13,11 +13,32 @@
   HTTP-Abrufe über Ticket und Prüfsumme, Typprüfung, beide Builds und
   workerd mit simulierten Anbietern. Der vorhandene Nachweis für beide
   festen Eingaben passt weiterhin. Keine allgemeine Medienfreigabe.
-- Live vor Veröffentlichung: Worker `a43d5440-4f21-4707-baa4-cb59282a2589`,
-  Space `76f48463` auf zero-a10g, Modell geladen, nur Vorbereitung.
-  Beide Spielprofile und die zwei öffentlichen HF-Identitäten existieren.
-  Für den nächsten begrenzten Test sind angemeldete Sitzungen und ein
-  aktueller gemeinsamer Raum nötig. Kein Wan-Video oder Verbrauch belegt.
+- `79e5dd0`: GitHub-Lauf `50461630791` bestand Safety-CPU, Chromium und
+  WebKit nach einem nativen Node-Absturz beim Vorgänger. Zusätzlich
+  bestätigt `92290ec` im Raumtest die Rückkehr zur Eingabe, je eine Meldung
+  an beide Clients, Löschung der Zwischenablage und null Budgetstarts.
+  54 gezielte lokale Tests bestanden. Beide Branches enthalten `92290ec`.
+- Die allgemeine Version `b03fbd87-746d-43c5-afe8-0587777d99bf` und das
+  begrenzte Fenster `de6379ce-b2b6-4a03-849b-7c70f283bd5a` bestanden je
+  20 Produktionsprüfungen. Allgemeine KI-Sperre aktiv. Ein absichtlich
+  ungültiger Versionswert über den echten Tunnel endete sofort mit 503,
+  ohne Auftrag oder Anbieterverbrauch. Die beiden exakten PNGs bestanden
+  lokal die echte Normalisierung und HTTP-Queue mit simuliertem Urteil.
+- Raum 42CC, beide Ausgangswerte laut Betreiber 300 Sekunden.
+  Space `76f48463` mit Modell `b8fff731` lief ab 08:03 UTC auf zero-a10g,
+  begrenzt auf 120 Sekunden je Konto. Der Würfel bestand die Prüfung
+  (ein Auftrag, eine Anfrage). HF meldete um 08:04:58 UTC eindeutig
+  `durable_claim` und keinen GPU-Start. Fenster geschlossen und
+  `b03fbd87` wieder produktiv. Keine automatische Neueinreichung.
+- Beim tatsächlichen Python-Rückruf mit ungültiger Testfreigabe kam
+  Cloudflare 403/1010 ohne Worker-Header. Der identische Test mit
+  Produktkennung erreicht den Worker und wird dort korrekt abgelehnt
+  (503, producer_claim_rejected). Ein echter positiver Rückruf steht aus.
+  `dff31dc` bestand 42 CPU-Tests inkl. Gradio. Die neue HF-Revision
+  `d54985e590ef1ecf240c3939945a8378750becd7` wurde im Vorbereitungsmodus
+  veröffentlicht. Alle neun Dateien per SHA-256 bestätigt. Der Client
+  unterscheidet den fehlgeschlagenen Rückruf jetzt von einem Bildfehler.
+  Beide Betreiberwerte blieben bei 300 Sekunden. Nächster Schritt: begrenzte Abnahme des korrigierten Rückrufs.
 
 ## Wan-Vorprüfung und Moderationsnachweis für zwei feste Motive, 13. Dezember 2026 (M02/M03/M17)
 
