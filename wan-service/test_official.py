@@ -29,6 +29,25 @@ def permit(**overrides):
 
 
 class OfficialTests(unittest.TestCase):
+    def test_game_callback_identifies_producer_and_requires_exact_acknowledgement(self):
+        from app import claim_on_game
+        with patch('urllib.request.build_opener') as build:
+            send = build.return_value.open
+            reply = send.return_value.__enter__.return_value
+            reply.status = 201
+            reply.read.return_value = b'{"claimed":true}'
+            claim_on_game('fixture')
+            request = send.call_args.args[0]
+            self.assertEqual(request.full_url, 'https://slopurself.maki26.workers.dev/api/producer/claim')
+            self.assertEqual(request.get_header('User-agent'), 'SlopUrself-Wan-Producer/1.0')
+            self.assertEqual(json.loads(request.data), {'permit':'fixture'})
+            self.assertFalse(request.has_header('Authorization'))
+            for status, body in [(403,b'error code: 1010'), (201,b'{}'), (200,b'{"claimed":true}')]:
+                reply.status, reply.read.return_value = status, body
+                with self.assertRaises(ValueError):
+                    claim_on_game('fixture')
+            self.assertEqual(send.call_count,4)
+
     def test_proxy_actor_relation_is_finite_and_does_not_authorize_prefixes_or_fuzzy_names(self):
         def token(user):return 'e30.'+base64.urlsafe_b64encode(json.dumps({'user':user}).encode()).decode().rstrip('=')+'.Zml4dHVyZQ'
         for value,relation in [('canonical-a','case-only-name'),('user:account-a','namespaced-subject'),

@@ -349,7 +349,8 @@ def claim_on_game(permit):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             return None
     request=Request('https://slopurself.maki26.workers.dev/api/producer/claim',
-        method='POST',headers={'content-type':'application/json'},data=json.dumps({'permit':permit}).encode())
+        method='POST',headers={'content-type':'application/json','user-agent':'SlopUrself-Wan-Producer/1.0'},
+        data=json.dumps({'permit':permit}).encode())
     with urllib.request.build_opener(NoRedirect()).open(request,timeout=10) as response:
         if response.status!=201 or response.read(4096)!=b'{"claimed":true}':
             raise ValueError('Durable producer claim was not acknowledged')
@@ -475,6 +476,8 @@ def build_app():
             if bounded_test:
                 # Only a fixed stage label. Never log exception details, inputs or credentials.
                 print(json.dumps({'event':'validation_video_rejected','stage':stage,'gpuCalls':0}),flush=True)
+            if stage=='durable_claim':
+                raise gr.Error('Game claim not acknowledged; no GPU request started') from None
             raise gr.Error('Producer authorization or input validation failed; no GPU request started') from None
         finally:
             if authorized_input and path is not None:
