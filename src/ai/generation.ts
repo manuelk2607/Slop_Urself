@@ -342,7 +342,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             if (job?.status === 'submitting') throw new AiPendingError(job);
             if (job?.status === 'running' && !(error instanceof AiProviderError)) throw new AiPendingError(job);
             if (job) await lifecycle.saveJob?.({ ...job, status: 'failed' });
-            if (error instanceof AiProviderError && ['provider_claim', 'provider_preflight'].includes(error.code)) throw error;
+            if (error instanceof AiProviderError && ['provider_claim', 'provider_preflight', 'provider_result_unknown'].includes(error.code)) throw error;
             if (error instanceof AiProviderError) providerError = error;
             errors.push(provider);
             logAiEvent('attempt_failed', { ...lifecycle.context, provider, attempt, stage, httpStatus: error instanceof AiHttpError ? error.status : undefined, elapsedMs: Date.now() - startedAt,

@@ -39,6 +39,19 @@
   veröffentlicht. Alle neun Dateien per SHA-256 bestätigt. Der Client
   unterscheidet den fehlgeschlagenen Rückruf jetzt von einem Bildfehler.
   Beide Betreiberwerte blieben bei 300 Sekunden. Nächster Schritt: begrenzte Abnahme des korrigierten Rückrufs.
+- `9b5ea8e` lief mit `c395a328-5a8b-41e0-965a-08c6fa8fee7a` für
+  die zwei festen Fälle. 20 öffentliche Prüfungen bestanden. Würfelauftrag
+  `862b1577-8b7c-43f0-a141-f41aeab990a6` erreichte nach positiver Prüfung
+  die GPU-Funktion und scheiterte 08:15:34 UTC nach erfolgreicher
+  Einmalbestätigung: WanPipeline.__call__ akzeptiert kein image. Kein
+  Video, keine Ausgabeprüfung. Nicht erneut absenden. Worker zurück
+  auf `b03fbd87`, HF-Vorbereitungsmodus wieder angefordert.
+- Die geprüfte Diffusers-0.42.1-Datei bestätigt den Signaturfehler.
+  `4b1ce7a` verwendet dieselben Modellgewichte über WanImageToVideoPipeline
+  und prüft vor der GPU-Registrierung die vollständige Aufrufsignatur.
+  Alle 43 Producer-Tests bestanden. HF-Revision
+  `b066c9dbe7dac024cdc8377ae909036dcbb2dd44` im Vorbereitungsmodus
+  veröffentlicht (9 Dateien abgeglichen). Aktivierung und Ergebnis offen.
 
 ## Wan-Vorprüfung und Moderationsnachweis für zwei feste Motive, 13. Dezember 2026 (M02/M03/M17)
 

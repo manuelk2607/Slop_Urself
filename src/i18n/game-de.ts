@@ -399,6 +399,7 @@ export const gameDe = {
     sharedImageMaybeRejected: "Das gemeinsame Bild konnte nicht freigegeben werden. Bitte versuche es erneut.",
     sharedImageRejected: "Das gemeinsame Bild konnte nicht freigegeben werden.",
     moderationPending: "Die Inhaltsprüfung ist gerade nicht erreichbar. Die Wertung wartet.",
+    producerResultUnknown: "Wan konnte kein Video zurückgeben. GPU-Zeit kann bereits verbraucht sein. Bitte nicht erneut absenden.",
     producerClaimFailed: "Der Spielserver hat den Videoauftrag nicht bestätigt. Die GPU wurde nicht gestartet.",
     producerPreflightFailed: "Wan hat den Auftrag vor dem GPU-Start abgelehnt.",
     moderationRejected: "Der Prüfdienst hat die Inhaltsprüfung abgebrochen.",

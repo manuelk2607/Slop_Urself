@@ -23,6 +23,7 @@ test('queue completion is correlated, handles split frames and finishes without 
 
 test('queue failures expose only fixed explanations, never upstream secrets or prompts', async () => {
     for (const [reason, code] of [['Game claim not acknowledged; no GPU request started', 'provider_claim'],
+        ['Video request failed or status unknown; do not submit it again', 'provider_result_unknown'],
         ['Producer authorization or input validation failed; no GPU request started', 'provider_preflight'],
         ['GPU quota exceeded', 'provider_quota'], ['ZeroGPU allocation failed', 'provider_gpu'], ['Unauthenticated request', 'provider_auth'], ['File not allowed', 'provider_input'], ['unexpected failure', 'provider_unclassified'], ['CUDA out of memory', 'provider_memory'], ['Queue full', 'provider_queue'], ['Worker restarting', 'provider_restart']]) {
         const response = new Response(frame({ msg: 'process_completed', event_id: 'wanted', success: false, output: { error: `${reason}: hf_secret private-prompt` } }));

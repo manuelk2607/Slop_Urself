@@ -9,6 +9,8 @@ export function isGradioEventId(value: unknown): value is string {
 
 function providerFailure(value: unknown) {
     const message = (typeof value === 'string' ? value : JSON.stringify(value) || '').slice(0, 4096);
+    if (/Video request failed or status unknown; do not submit it again/i.test(message))
+        return new GradioProviderError('Wan konnte kein Video zurückgeben. GPU-Zeit kann bereits verbraucht sein. Bitte nicht erneut absenden.', 'provider_result_unknown');
     if (/Game claim not acknowledged; no GPU request started/i.test(message))
         return new GradioProviderError('Der Spielserver hat den Videoauftrag nicht bestätigt. Die GPU wurde nicht gestartet.', 'provider_claim');
     if (/Producer authorization or input validation failed; no GPU request started/i.test(message))
