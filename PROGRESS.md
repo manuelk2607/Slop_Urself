@@ -51,7 +51,16 @@
   und prüft vor der GPU-Registrierung die vollständige Aufrufsignatur.
   Alle 43 Producer-Tests bestanden. HF-Revision
   `b066c9dbe7dac024cdc8377ae909036dcbb2dd44` im Vorbereitungsmodus
-  veröffentlicht (9 Dateien abgeglichen). Aktivierung und Ergebnis offen.
+  veröffentlicht (9 Dateien abgeglichen). Echte Initialisierung inkl.
+  Signaturprüfung auf zero-a10g bestätigt. Der Betreiber meldete nach
+  dem gescheiterten GPU-Auftrag 296 statt 300 Sekunden beim Würfelkonto
+  und unverändert 300 beim Ballkonto. Das zeigt Verbrauch beim ersten
+  Konto, belegt noch keine vollständige Zwei-Konten-Videoprüfung.
+- `20dd190`: 303 App-Tests bestanden, ein optionaler Test übersprungen.
+  Beide lokalen Sprachtests, TypeScript, Build und workerd bestanden.
+  Der Eingabenachweis passt. HF hat ein neues befristetes Fenster für
+  die korrigierte I2V-Pipeline bestätigt. Die alte Auftrags-ID bleibt
+  verbraucht. Keine automatische Neueinreichung.
 
 ## Wan-Vorprüfung und Moderationsnachweis für zwei feste Motive, 13. Dezember 2026 (M02/M03/M17)
 
