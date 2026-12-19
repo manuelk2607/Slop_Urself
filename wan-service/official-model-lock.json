@@ -9,7 +9,7 @@
   "flowShift": 5,
   "frames": 121,
   "fps": 24,
-  "steps": 50,
+  "steps": 12,
   "guidanceScale": 5,
   "gpuSize": "large",
   "maxGpuSeconds": 120,

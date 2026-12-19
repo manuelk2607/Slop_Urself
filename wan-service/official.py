@@ -15,7 +15,7 @@ def manifest(path=ROOT / "official-model-lock.json"):
     if (lock.get("schema"), lock.get("id"), lock.get("revision"), lock.get("declaredLicense"),
             lock.get("pipeline"), lock.get("scheduler"), lock.get("flowShift"), lock.get("frames"),
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
-            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, 50, 5, "large", 120):
+            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, 12, 5, "large", 120):
         raise ValueError("Official recipe drift")
     if lock.get("inferencePipeline") != "WanImageToVideoPipeline":
         raise ValueError("Unexpected inference pipeline")
@@ -75,13 +75,13 @@ def verify_directory(directory, lock):
     return root
 
 
-def parameters(prompt, width, height, seed, steps=50, duration_seconds=5):
+def parameters(prompt, width, height, seed, steps=12, duration_seconds=5):
     import unicodedata
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 512 or any(unicodedata.category(c) in ("Cc", "Cf") for c in prompt):
         raise ValueError("Invalid exact prompt")
-    if any(type(v) is not int for v in (width, height, seed, steps)) or not 0 <= seed < 2**31 or (width, height) not in BOUNDED_SIZES or steps != 50 or type(duration_seconds) not in (int,float) or duration_seconds != 5:
+    if any(type(v) is not int for v in (width, height, seed, steps)) or not 0 <= seed < 2**31 or (width, height) not in BOUNDED_SIZES or steps != 12 or type(duration_seconds) not in (int,float) or duration_seconds != 5:
         raise ValueError("Unreviewed generation parameters")
-    return {"prompt": prompt, "width": width, "height": height, "num_frames": 121, "num_inference_steps": 50, "guidance_scale": 5.0}
+    return {"prompt": prompt, "width": width, "height": height, "num_frames": 121, "num_inference_steps": 12, "guidance_scale": 5.0}
 
 
 def validate_image_pipeline(pipe):

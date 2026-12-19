@@ -23,7 +23,7 @@ SECRET='cpu-test-producer-key-not-for-production-1234'
 def permit(**overrides):
     body={'id':str(uuid.uuid4()),'modelId':official.MODEL_ID,'modelRevision':official.MODEL_REVISION,
         'subject':'account-a','imageSha256':'a'*64,'promptSha256':hashlib.sha256(b'The ball bounces.').hexdigest(),
-        'seed':12,'steps':50,'expiresAt':int(time.time())+120,**overrides}
+        'seed':12,'steps':12,'expiresAt':int(time.time())+120,**overrides}
     payload=base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip('=')
     return payload+'.'+hmac.new(SECRET.encode(),payload.encode(),hashlib.sha256).hexdigest(),body
 
@@ -202,8 +202,8 @@ class OfficialTests(unittest.TestCase):
 
     def test_official_profile_is_not_silently_four_steps_or_shorter_video(self):
         args=official.parameters('The ball bounces.',640,640,12)
-        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,50))
-        for steps,duration in [(4,5),(8,5),(50,2),(True,5)]:
+        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,12))
+        for steps,duration in [(4,5),(8,5),(12,2),(50,5),(True,5)]:
             with self.assertRaises(ValueError):official.parameters('The ball bounces.',640,640,12,steps,duration)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):official.load_pipeline(directory)

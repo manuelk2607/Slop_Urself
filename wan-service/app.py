@@ -498,9 +498,10 @@ def build_app():
             expires=int(time.time())+600
             query=urlencode({'expires':expires,'access':media_capability(job_id,expires,secret)})
             return {'url':f'https://{host}/private-videos/{job_id}.mp4?{query}'}
-        except Exception:
+        except Exception as error:
             if bounded_test:
-                print(json.dumps({'event':'validation_output_failed','stage':stage}),flush=True)
+                category = 'timeout' if isinstance(error, TimeoutError) else 'memory' if isinstance(error, MemoryError) else 'other'
+                print(json.dumps({'event':'validation_output_failed','stage':stage,'category':category}),flush=True)
             # The durable reserved fence remains even on timeout/lost result.
             try:video.unlink(missing_ok=True)
             except OSError:print('{"event":"private_media_cleanup_failed"}',flush=True)
@@ -513,7 +514,7 @@ def build_app():
     with gr.Blocks(delete_cache=(MEDIA_SWEEP_SECONDS, MEDIA_TTL_SECONDS)) as demo:
         gr.Markdown('Controlled Wan producer. The game provides moderation, personal authorization and signed requests.')
         fields=[gr.JSON(label='Uploaded image'),gr.Textbox(label='Exact moderated prompt'),gr.Number(value=1,precision=0,label='Seed'),
-            gr.Number(value=50,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
+            gr.Number(value=12,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
         gr.Button('Generate authorized request').click(generate_video,inputs=fields,outputs=gr.JSON(),api_name='generate_video',concurrency_limit=1)
         if browser_preflight:
             gr.Markdown('Open this Space on huggingface.co, sign in, then check the browser context. This uses no GPU.')
