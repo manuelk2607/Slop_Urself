@@ -44,8 +44,8 @@ export const providerSteps = (provider: Provider) => provider === 'wan22-officia
 
 export function providerGpuSeconds(provider: Provider, config: ProviderConfig, size?: { width: number; height: number }) {
     const duration = videoDuration(config);
-    // Reservation equals the explicit large GPU hard ceiling, not an inference
-    // speed claim. Failed/uncertain jobs must not trigger another allocation.
+    // The scheduler request is not a guaranteed upper bound on the observed debit.
+    // Failed/uncertain jobs must not trigger another allocation.
     if (provider === 'wan22-official') return duration === 5 ? Math.max(120, Number(config.AI_GPU_SECONDS_PER_ROUND) || 0) : Infinity;
     // This Wan 2.1 Space supports at most 3.4 seconds; it cannot satisfy the game's minimum.
     if (provider === 'wan') return Infinity;

@@ -89,13 +89,14 @@ class OfficialTests(unittest.TestCase):
         for value in [None,'', 'not-a-token','e30.bm90LWpzb24.Zml4dHVyZQ',token({'error':'not-authenticated'}),token({'exp':int(time.time())-1}),token({'exp':'unknown'})]:
             with self.assertRaises(ValueError):validate_proxy_token(value)
     def test_live_window_expires_and_never_allows_private_unbounded_or_other_subject_sets(self):
+        now = 1800000000  # one clock for both sides of the six-hour boundary
         flags={'SPACE_ID':PUBLIC_VALIDATION_SPACE,'WAN_VALIDATION_ONLY':'yes','WAN_VALIDATION_SUBJECTS':'account-a,account-b',
-            'WAN_VALIDATION_CAMPAIGN_ID':str(uuid.uuid4()),'WAN_VALIDATION_EXPIRES_AT':str(int(time.time())+600)}
-        with patch.dict(os.environ,flags,clear=True):self.assertTrue(validation_window())
+            'WAN_VALIDATION_CAMPAIGN_ID':str(uuid.uuid4()),'WAN_VALIDATION_EXPIRES_AT':str(now+21600)}
+        with patch.dict(os.environ,flags,clear=True):self.assertTrue(validation_window(now))
         for change in [{'SPACE_ID':'Manuel2607/SlopUrself-Wan22-GPU-Test'},{'WAN_VALIDATION_ONLY':''},
             {'WAN_VALIDATION_SUBJECTS':'account-a,account-a'},{'WAN_VALIDATION_CAMPAIGN_ID':'not-approved'},
-            {'WAN_VALIDATION_EXPIRES_AT':str(int(time.time())-1)},{'WAN_VALIDATION_EXPIRES_AT':str(int(time.time())+21601)}]:
-            with patch.dict(os.environ,{**flags,**change},clear=True):self.assertFalse(validation_window())
+            {'WAN_VALIDATION_EXPIRES_AT':str(now)},{'WAN_VALIDATION_EXPIRES_AT':str(now+21601)}]:
+            with patch.dict(os.environ,{**flags,**change},clear=True):self.assertFalse(validation_window(now))
 
     def test_public_validation_copy_fails_closed_without_exactly_two_subjects(self):
         with patch.dict(os.environ,{'SPACE_ID':PUBLIC_VALIDATION_SPACE,'WAN_VALIDATION_ONLY':''},clear=True):

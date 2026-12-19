@@ -34,4 +34,4 @@ for (const [key, value] of Object.entries({ WAN_VALIDATION_CAMPAIGN_ID: campaign
     await (await api('/variables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }) })).body?.cancel();
 }
 await writeFile(receipt, JSON.stringify({ campaign: campaign.id, revision: main, acknowledged: true, expiresAt: campaign.expiresAt, gpuRequests: 0, next: 'Verify exact runtime readiness and both live quotas before one actual game upload per account.' }, null, 2) + '\n', { mode: 0o600 });
-console.info(JSON.stringify({ acknowledged: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos: 2, maximumSecondsPerAccount: 120, gpuRequests: 0 }));
+console.info(JSON.stringify({ acknowledged: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos: 2, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));
