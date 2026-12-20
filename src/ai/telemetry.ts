@@ -11,7 +11,7 @@ export interface AiTelemetry {
     durationSeconds?: number;
     elapsedMs?: number;
     errorCode?: string;
-    stage?: 'quota' | 'metadata' | 'configuration' | 'upload' | 'submit' | 'result' | 'download' | 'output_moderation' | 'inventory' | 'archive';
+    stage?: 'quota' | 'metadata' | 'configuration' | 'upload' | 'submit' | 'result' | 'download' | 'output_moderation' | 'inventory' | 'archive' | 'input_moderation' | 'player_session' | 'validation_admission';
     releaseId?: string;
     httpStatus?: number;
 }

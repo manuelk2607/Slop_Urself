@@ -10,15 +10,18 @@ export type GameState = 'LOBBY' | 'IDLE' | 'GENERATING' | 'VOTING' | 'GUESS_REVI
 // Mobile backgrounding and HF approval commonly outlast a short network retry.
 // Explicit leaving still removes immediately; disconnected players cannot vote.
 export const DISCONNECT_GRACE_MS = 90_000;
+export const ACTIVE_GAME_RECONNECT_MS = 360_000;
 
-// A mobile browser can suspend its socket while a player opens the external
-// video review. Preserve the original deadline across restarts and voting.
+// External sign-in, video review and mobile backgrounding can span phases.
+// Keep the original deadline when a Worker wakes or the turn changes.
 export function markDisconnected(room: Room, player: Player, now = Date.now()) {
     player.connected = false;
     player.ready = false;
     if (player.disconnectedAt === undefined) {
         player.disconnectedAt = now;
-        if (room.state === 'GENERATING' && room.players.includes(player)) player.reviewReconnectUntil = now + 360_000;
+        if (room.state !== 'LOBBY' && room.state !== 'GAME_OVER' && room.players.includes(player)) {
+            player.reviewReconnectUntil = now + ACTIVE_GAME_RECONNECT_MS;
+        }
     }
     return reconnectDeadline(player);
 }

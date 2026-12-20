@@ -148,6 +148,11 @@ export function huggingFaceConnection() {
             dialog.showModal();
             void load().then(() => { if (result !== 'connected') copy(error, () => t("hfSignInAborted")); });
         },
-        async signedOut() { stop(); required = true; recovering = false; requirement.hidden = true; dialog.close(); try { await remove(); } catch { /* Logout also clears both HF cookies. */ } }
+        async signedOut(preserveConnection = false) {
+            stop(); required = true; recovering = false; requirement.hidden = true; dialog.close();
+            if (!preserveConnection) {
+                try { await remove(); } catch { /* Logout also clears both HF cookies. */ }
+            }
+        }
     };
 }

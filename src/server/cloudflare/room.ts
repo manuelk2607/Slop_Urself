@@ -10,7 +10,7 @@ import { gameOptions } from '../../game/options';
 import { archiveCapacity, isArchiveGame, prepareArchive, playArchiveVideo, checkArchiveContent, needsContentCheck } from '../../game/archive-play';
 import { closePhase, syncPhase } from '../../game/phases';
 import { writeSharedImage, readSharedImage, deleteSharedImage, sharedImageResponse, IMAGE_TTL } from '../../game/images';
-import { logAiEvent } from '../../ai/telemetry';
+import { logAiEvent, type AiTelemetry } from '../../ai/telemetry';
 import { archiveEnabled } from '../../storage/archive';
 import { takeRateLimit, rateKey, MESSAGE_RATE, MESSAGE_BYTES, expensiveMessageRule, RATE_MESSAGE, type RateBuckets } from '../../security/rate-limit';
 import { type QuotaCapacity } from '../../ai/quota';
@@ -188,7 +188,10 @@ export class RoomDurableObject {
                     if (meta.account?.id !== account.id) throw new Error('Bitte verbinde dich erneut.');
                     meta.account = { ...account, hfConnectionId: meta.account?.hfConnectionId }; socket.serializeAttachment(meta); return;
                 }
-                if (!authDisabled(this.env) && (!meta.account || meta.account.expiresAt < Date.now())) { this.send(socket, 'authExpired'); return; }
+                if (!authDisabled(this.env) && (!meta.account || meta.account.expiresAt <= Date.now())) {
+                    await this.expireConnection(socket);
+                    return;
+                }
                 if (!authDisabled(this.env) && !await accountIsCurrent(meta.account!, cloudflareAuth(this.env))) {
                     this.send(socket, 'authExpired');
                     const player = this.room && participantForConnection(this.room, meta.socketId);
@@ -479,6 +482,7 @@ export class RoomDurableObject {
             if (!this.inputMatches(room, input)) throw new Error('Prüfung nicht mehr aktuell.');
             return work();
         });
+        let stage: AiTelemetry['stage'] = 'input_moderation';
         const work = (async () => {
             const config = validationConfig(this.env, room.code, { id: input.id, accountId: input.accountId }, room.players);
             generationSafetyReady(config);
@@ -490,12 +494,13 @@ export class RoomDurableObject {
                 clear: key => checked(() => journal.clear(key))
             } });
             await checked(async () => {
+                stage = 'player_session';
                 if (input.expiresAt <= Date.now()) throw new Error('Prüfung abgelaufen.');
                 const creator = room.players.find(p => p.id === input.creatorId)!;
                 const socket = [...this.sockets.entries()].find(([socket, meta]) => socket.readyState === 1 && meta.playerId === creator.id);
                 const account = socket?.[1].account;
-                if (!socket && input.expiresAt > Date.now()) throw new ModerationError('moderation_unavailable', 'Warte auf die Wiederverbindung.');
-                if (!account || account.id !== input.accountId || account.expiresAt <= Date.now()
+                if (!socket || (account && account.expiresAt <= Date.now())) throw new ModerationError('moderation_unavailable', 'Warte auf die Wiederverbindung.');
+                if (!account || account.id !== input.accountId
                     || !await accountIsCurrent(account, cloudflareAuth(this.env))) throw new Error('Bitte melde dich erneut an.');
                 if (input.shared) {
                     const old = room.sharedImage;
@@ -507,6 +512,7 @@ export class RoomDurableObject {
                 }
                 const scope = validationScope(config);
                 if (scope) {
+                    stage = 'validation_admission';
                     const member = (await validationInput(config, input.accountId, image, input.prompt))!;
                     const bytes = Uint8Array.from(atob(image.split(',')[1]), c => c.charCodeAt(0));
                     await service(this.env, '/security/validation/admit', { code: room.code, participants: room.players, participant: creator, admission: {
@@ -514,8 +520,10 @@ export class RoomDurableObject {
                         imageSha256: await digest(bytes), promptSha256: await digest(buildVideoPrompt(input.prompt)), seed: member.seed
                     } });
                 }
+                stage = 'archive';
                 input.stage = 'starting'; await this.inputs.save(input);
                 await service(this.env, '/archive/preflight', { code: room.code, jobId: input.id });
+                stage = 'quota';
                 await service(this.env, '/quota/begin', { code: room.code, generations: remainingVideos(room), jobId: input.id,
                     playerId: creator.id, ownRemaining: remainingVideosFor(room, creator.id), participant: creator });
                 room.generationStage = 'preparing'; await this.saveRoom(); this.broadcastRoomUpdate();
@@ -526,6 +534,9 @@ export class RoomDurableObject {
             if (error instanceof ModerationError && error.code === 'moderation_unavailable' && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code, undefined, room.players)))) {
                 input.retryAt = Date.now() + 15_000; await this.inputs.save(input); return;
             }
+            logAiEvent('input_preparation_failed', { stage, generationId: input.id, roomCode: room.code,
+                errorCode: error instanceof ModerationError ? error.code : 'preparation_failed',
+                releaseId: releaseId(this.env.CF_VERSION_METADATA?.id) });
             if (input.shared) {
                 await this.inputs.remove(input, room.sharedImage?.id === input.image.id); this.input = undefined;
                 await this.saveRoom();
@@ -835,6 +846,12 @@ export class RoomDurableObject {
         room.spectators = [];
     }
 
+    private async expireConnection(socket: CloudflareWebSocket) {
+        this.send(socket, 'authExpired');
+        socket.close(4003, 'Session expired');
+        await this.disconnect(socket);
+    }
+
     private async disconnect(socket: CloudflareWebSocket) {
         const meta = this.sockets.get(socket);
         this.sockets.delete(socket);
@@ -948,13 +965,15 @@ export class RoomDurableObject {
             if (this.snapshotChecks.has(socket)) continue;
             this.snapshotChecks.add(socket);
             const account = meta.account;
-            this.state.waitUntil(accountIsCurrent(account!, cloudflareAuth(this.env)).then(valid => this.enqueue(async () => {
+            const current = account && account.expiresAt > Date.now() ? accountIsCurrent(account, cloudflareAuth(this.env)) : Promise.resolve(false);
+            this.state.waitUntil(current.then(valid => this.enqueue(async () => {
                 this.snapshotChecks.delete(socket);
                 if (this.sockets.get(socket) !== meta || !this.room) return;
                 if (meta.account !== account) { this.broadcastRoomUpdate(); return; }
                 const player = participantForConnection(this.room, meta.socketId);
                 if (!player) return;
-                if (!valid || account!.expiresAt <= Date.now()) { this.send(socket, 'authExpired'); await this.leaveRoom(socket, player); return; }
+                if (!account || account.expiresAt <= Date.now()) { await this.expireConnection(socket); return; }
+                if (!valid) { this.send(socket, 'authExpired'); await this.leaveRoom(socket, player); return; }
                 // Read the newest state after authorization, never a stale queued snapshot.
                 this.send(socket, 'roomDataUpdate', roomSnapshot(this.room, player.id));
             })).catch(() => { this.snapshotChecks.delete(socket); this.send(socket, 'roomNotice', 'Die Sitzungsprüfung ist gerade nicht erreichbar.'); }));

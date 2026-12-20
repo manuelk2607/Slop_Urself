@@ -1,5 +1,35 @@
 # Slop Urself – Worlds-Integration
 
+## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
+
+- Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`
+  aus `d0c4e23`, 20 öffentliche Prüfungen bestanden. GitHub-Lauf
+  [50509315905](https://github.com/manuelk2607/Slop_Urself/actions/runs/50509315905)
+  auf main: Chromium, macOS WebKit und Safety-CPU bestanden.
+- Raum 9B97 ließ sich im Browser nicht wieder aufnehmen. Der gespeicherte
+  Würfel und die Fünf-Punkte-Bewertung bleiben im Archiv. Die lokale
+  Moderationsbindung bestätigt beide Eingabefreigaben. Der Prüfzeitraum
+  ist abgelaufen. Für den Ball liegen keine Ausgabe, kein nachgewiesener
+  Wan-Start und keine beobachtete Kontingentänderung vor. Die Ursache des
+  Raumverlusts bleibt offen. Kein neuer Auftrag gestartet.
+- Die Wiederverbindungsfrist von sechs Minuten gilt jetzt für alle
+  laufenden Spielphasen. Eine abgelaufene Anmeldung sperrt die alte
+  Verbindung und lässt den Platz zur Wiederanmeldung bestehen. Die
+  Wiederaufnahme erfordert wieder das passende Konto, den Raum-Schlüssel
+  und die persönliche HF-Verbindung. Bewusstes Verlassen und aktive
+  Widerrufe bleiben sofort wirksam. Abbrüche vor der Generierung
+  protokollieren einen festen Verarbeitungsschritt ohne Medien oder
+  Zugangsdaten. 308 App-Tests bestanden, ein optionaler Skip, Build,
+  Worker-Typprüfung und gezielte workerd-Integration bestanden.
+- Die ZeroGPU-Space-Metadaten belegen, dass die abgelaufene Freigabe den
+  Neustart verhinderte. Die festgelegte Revision bleibt unverändert.
+  Nur der Vorbereitungsmodus wurde wieder eingeschaltet.
+- Nächster Schritt: Browser-Matrix und Produktionsdeployment der
+  Wiederverbindung bestätigen. Danach die beiden persönlichen Budgets
+  und die Bereitschaft des Spaces erneut prüfen. Ein abgeschlossener
+  Ballauftrag, ein vollständiger Live-Spielablauf und qualifizierte
+  Moderation für allgemeine Spieleruploads fehlen weiterhin.
+
 ## 19. Dezember 2026 – Würfelauftrag und raumübergreifende Prüfung
 
 - Raum 4B9C, Worker c3a4664a-4444-4c39-a236-92a79fd8e963, Auftrag

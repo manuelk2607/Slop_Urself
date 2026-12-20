@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoomDurableObject, ServiceDurableObject, Env } from '../../src/server/cloudflare/worker';
 import { AI_JOB_MAX_AGE_MS, type AiJob } from '../../src/ai/generation';
-import { Room, roomSnapshot, DISCONNECT_GRACE_MS } from '../../src/game/rules';
+import { Room, roomSnapshot, DISCONNECT_GRACE_MS, ACTIVE_GAME_RECONNECT_MS } from '../../src/game/rules';
 import { getDatabase } from '../../src/database/neon';
 import { DATABASE_SCHEMA } from '../../src/database/schema';
 import { testImageData } from '../support/images';
@@ -28,7 +28,7 @@ async function fixture(stateName: Room['state'] = 'VOTING', overrides: Partial<E
     const players = ['a', 'b', 'c'].map(id => ({ id, sessionId: `session-${id}-1234567890`, name: id, score: 0, connected: true, connectionId: `conn-${id}` }));
     const room: Room = { code: 'TEST', hostId: 'a', players, state: stateName, activeCreatorIndex: 0,
         currentVotes: {}, ballotId: crypto.randomUUID(), currentRound: 1, maxRounds: rounds, currentPrompt: 'wave', currentVideoUrl: '/assets/mock-video.mp4', ...initial };
-    const sockets = players.map(p => new TestSocket({ socketId: p.connectionId, playerId: p.id, sessionId: p.sessionId }));
+    const sockets = room.players.map(p => new TestSocket({ socketId: p.connectionId, playerId: p.id, sessionId: p.sessionId }));
     const outsider = new TestSocket({ socketId: 'outsider' }); sockets.push(outsider);
     const data = new Map<string, unknown>([['room', room]]);
     let ready!: Promise<void>;
@@ -172,6 +172,48 @@ test('Worker withholds new private snapshots from a revoked idle WebSocket sessi
     (f.worker as any).broadcastRoomUpdate(); await Promise.all(f.pending);
     assert.equal(f.sockets[0].messages.filter(m => m.type === 'roomDataUpdate').length, previous);
     assert.equal(f.sockets[0].messages.some(m => m.type === 'authExpired'), true); assert.equal(f.sockets[0].closed, true);
+});
+
+test('Worker refuses expired socket access and resumes the turn only with fresh auth for the same player', async () => {
+    const originalNow = Date.now; let now = originalNow(); Date.now = () => now;
+    try {
+        const services = { idFromName: (name: string) => name, get: () => ({ fetch: async (request: Request) => {
+            if (request.url.endsWith('/profiles/find')) {
+                const { name } = await request.json() as { name: string };
+                return Response.json({ profile: { id: name, name, authVersion: '0' } });
+            }
+            return Response.json({});
+        } }) };
+        const player = { id: 'a', accountId: 'a', sessionId: 'session-a-1234567890', name: 'a', score: 5, connected: true, connectionId: 'conn-a' };
+        const f = await fixture('IDLE', { AUTH_MODE: '', SERVICES: services as never }, 1, {
+            players: [player], currentVideoUrl: '', currentPrompt: ''
+        });
+        const identity = { id: 'a', name: 'a', authVersion: '0', identityProof: 'owner' };
+        const original = f.sockets[0];
+        original.attachment.account = { ...identity, expiresAt: now };
+        (f.worker as any).broadcastRoomUpdate(); await Promise.all(f.pending);
+        assert.equal(original.closed, true);
+        assert.deepEqual(original.messages.map(m => m.type), ['authExpired']);
+        assert.equal((f.data.get('room') as Room).players[0].connected, false);
+        assert.equal((f.data.get('room') as Room).players[0].score, 5);
+
+        now += 2 * DISCONNECT_GRACE_MS;
+        await f.worker.alarm();
+        f.outsider.attachment.account = { ...identity, id: 'other', name: 'other', expiresAt: now + 60_000 };
+        await f.message(f.outsider, 'resumeRoom', { sessionId: player.sessionId });
+        assert.equal(f.outsider.messages.at(-1)?.type, 'resumeFailed');
+        f.outsider.attachment.account = { ...identity, expiresAt: now + 60_000 };
+        await f.message(f.outsider, 'resumeRoom', { sessionId: player.sessionId });
+        await Promise.all(f.pending);
+        assert.equal(f.outsider.messages.some(m => m.type === 'resumeSuccess'), true);
+        const snapshot = f.data.get('room') as Room;
+        assert.equal(snapshot.players[0].connected, true);
+        assert.equal(snapshot.players[0].score, 5);
+        assert.equal(snapshot.players[0].reviewReconnectUntil, undefined);
+        assert.equal(snapshot.state, 'IDLE');
+        await f.message(f.outsider, 'leaveRoom');
+        assert.equal(f.data.has('room'), false);
+    } finally { Date.now = originalNow; }
 });
 
 test('Worker retries the same initialized rematch after an ambiguous target response', async () => {
@@ -949,8 +991,9 @@ test('backgrounding during generation preserves the seat through review and voti
         const f = await fixture('GENERATING', {}, 1, { generationId: 'generation-1', generationJob: fakeJob() });
         await f.worker.webSocketClose(f.sockets[1] as never);
         const snapshot = f.data.get('room') as Room;
-        assert.equal(snapshot.players[1].reviewReconnectUntil, now + 360_000);
+        assert.equal(snapshot.players[1].reviewReconnectUntil, now + ACTIVE_GAME_RECONNECT_MS);
         snapshot.state = 'VOTING'; snapshot.generationJob = undefined; snapshot.generationId = undefined;
+        f.data.set('room', snapshot);
         f.sockets.splice(1, 1);
         now += 180_000;
         const restored = await f.recreate();

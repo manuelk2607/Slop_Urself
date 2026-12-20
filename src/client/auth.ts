@@ -4,7 +4,7 @@ import {rememberWorldsInvitation,takeWorldsInvitation} from './room-invitation';
 interface Account { id: string; name: string; identityProof?: 'owner' | 'pending' }
 interface AuthUI {
     signedIn(name: string, hfRequired: boolean): Promise<void>;
-    signedOut(): Promise<void>;
+    signedOut(preserveRoom?: boolean): Promise<void>;
     showAuth(): void;
     refreshToken(token: string): void;
 }
@@ -76,7 +76,7 @@ export async function initializeAccount(ui: AuthUI) {
         if (!ready) return;
         if (!pending) pending = session('refresh').then(account => { identityNotice.hidden = account.identityProof !== 'pending'; }).catch(async reason => {
             if (reason instanceof SessionError && reason.status === 401) {
-                ready = false; await ui.signedOut(); bar.hidden = true; ui.showAuth();
+                ready = false; await ui.signedOut(true); bar.hidden = true; ui.showAuth();
                 copy(error, () => worldsEnabled ? messages[language()].sessionExpired : reason.message);
             }
         }).finally(() => { pending = undefined; });

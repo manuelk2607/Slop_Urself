@@ -961,10 +961,13 @@ void initializeAccount({
         }
         if (socket.isNativeWebSocket) await resumeStoredSession(); else await socket.connectToRoom('');
     },
-    signedOut: async () => {
-        await hfConnection.signedOut();
-        if (currentRoomId) { socket.emit('leaveRoom', { roomId: currentRoomId }); await new Promise(resolve => setTimeout(resolve, 200)); }
-        clearSession(); gameHeader.style.display = 'none';
+    signedOut: async (preserveRoom = false) => {
+        await hfConnection.signedOut(preserveRoom);
+        if (!preserveRoom && currentRoomId) {
+            socket.emit('leaveRoom', { roomId: currentRoomId });
+            await new Promise(resolve => setTimeout(resolve, 200));
+        }
+        clearSession(preserveRoom); gameHeader.style.display = 'none';
     },
     showAuth: () => showScreen(document.getElementById('screenAuth')!),
     refreshToken: token => { if (socket.id) socket.emit('refreshAuth', { token }); }
