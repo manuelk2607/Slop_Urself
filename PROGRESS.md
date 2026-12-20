@@ -24,11 +24,40 @@
 - Die ZeroGPU-Space-Metadaten belegen, dass die abgelaufene Freigabe den
   Neustart verhinderte. Die festgelegte Revision bleibt unverändert.
   Nur der Vorbereitungsmodus wurde wieder eingeschaltet.
-- Nächster Schritt: Browser-Matrix und Produktionsdeployment der
-  Wiederverbindung bestätigen. Danach die beiden persönlichen Budgets
-  und die Bereitschaft des Spaces erneut prüfen. Ein abgeschlossener
-  Ballauftrag, ein vollständiger Live-Spielablauf und qualifizierte
-  Moderation für allgemeine Spieleruploads fehlen weiterhin.
+- Der gezielte Anmeldetest fand im lokalen Passwortmodus eine
+  unbeabsichtigte Wiederaufnahme. `fd2cf1b` beschränkt sie auf die
+  Worlds-Anmeldung. Konto- und Worlds-Browsertests bestanden in Chromium
+  und WebKit, ebenso die Mehrspieler- und Reload-Prüfungen beider
+  Browser. Build und Wrangler-Trockenlauf bestanden. Beide Git-Zweige
+  zeigen auf `fd2cf1b`. [GitHub 50673388182](https://github.com/manuelk2607/Slop_Urself/actions/runs/50673388182):
+  Safety-CPU, Chromium und macOS-WebKit bestanden inzwischen vollständig.
+- Worker `8aa503c5-c15e-40be-816f-a4911f4c4e1e` bestand erneut 20
+  öffentliche Prüfungen. Die KI-Sperre für allgemeine Uploads ist aktiv.
+  Ein anonymer Abruf des Prüfauftrags erhält HTTP 401.
+- Beide Testkonten meldeten vor dem neuen Lauf 300 Sekunden. Die
+  feste Wan-Revision läuft auf kostenloser ZeroGPU-Hardware mit
+  geladenem Modell. `d9088ea` hält die Zugangsdaten für die Prüfwerkzeuge
+  außerhalb des Repositorys. Der befristete Prüfdienst hat dieselben zwei
+  freigegebenen Eingaben und eine vorgeschriebene Sichtprüfung je Ausgabe.
+  Zugang getestet: anonym 401, autorisiert 200. Der Betreiber hat beide
+  Spielprofile in einer klassischen Lobby und den Ball als nächsten
+  Testfall bestätigt. Vor dem Absenden waren keine Prüfaufträge belegt.
+- Ballauftrag `8be091f8-3aa9-4b47-a416-d133f7d8e9f6` wurde dem vorgesehenen
+  zweiten Profil zugeordnet. Eingabeprüfung bestanden, echte Wan-Inferenz
+  12/12 Schritte in rund 46 Sekunden. Ausgabe H.264 yuv420p, 640×640,
+  121 Frames in 5,041667 s. Die automatische Ausgabeprüfung erfasste alle
+  121 Frames. SHA-256 `34ed49f7781a54ec1f8944ca32c353848dbbbb93ffe55de582410a62c4c0af87`.
+  Der gelbe Ball bleibt im Clip fast ortsfest. Die geschätzte vertikale
+  Schwerpunktspanne beträgt 4,81 Pixel bei 640 Pixel Höhe. Deutliche
+  Hintergrundartefakte. Die geforderte Bewegung ist weiterhin unzureichend.
+- Der Betreiber bestätigte die verfehlte Bewegung. Der Clip erhielt
+  keine Sichtfreigabe für die Partie. Das andere HF-Konto blieb bei
+  300 Sekunden. Die direkte Ablesung des erstellenden Kontos fehlt,
+  weil in dessen privatem Fenster die Anmeldung fehlte.
+- Nächster Schritt: Restwert des erstellenden Kontos direkt bei HF
+  abgleichen und eine festgelegte Rezeptvariante mit mehr Schritten und
+  kleineren Bildern prüfen. Ein vollständiger Live-Spielablauf und
+  qualifizierte Moderation für allgemeine Spieleruploads fehlen weiterhin.
 
 ## 19. Dezember 2026 – Würfelauftrag und raumübergreifende Prüfung
 
