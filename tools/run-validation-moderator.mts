@@ -51,10 +51,11 @@ if (!/^[a-f0-9-]{36}$/.test(campaign.id) || campaign.operatorApproval !== 'fixed
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
     .update(await readFile('src/security/live-validation.ts')).update(evidence)
     .update(JSON.stringify({ id: campaign.id, members: campaign.members, expiresAt: campaign.expiresAt })).digest('hex');
-const env = dotenv.parse(await readFile('.env.local'));
+const envFile = process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local';
+const env = dotenv.parse(await readFile(envFile));
 if (!env.GEMINI_MODERATION_API_KEY) throw Error('Approved Free Gemini key required');
 let secret = env.LIVE_VALIDATION_MODERATION_SECRET;
-if (!secret) { secret = randomBytes(32).toString('hex'); await appendFile('.env.local', `\nLIVE_VALIDATION_MODERATION_SECRET=${secret}\n`, { mode: 0o600 }); }
+if (!secret) { secret = randomBytes(32).toString('hex'); await appendFile(envFile, `\nLIVE_VALIDATION_MODERATION_SECRET=${secret}\n`, { mode: 0o600 }); }
 const directory = resolve('.local/live-validation', campaign.id); await mkdir(directory, { recursive: true, mode: 0o700 });
 const budget = new ManagedRequestBudget(join(directory, 'requests.sqlite'), 40);
 const engine = createManagedEngine({ screening: 'gemini-only', contextAuthorized: false, geminiKey: env.GEMINI_MODERATION_API_KEY,

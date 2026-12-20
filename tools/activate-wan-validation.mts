@@ -7,7 +7,7 @@ if (!process.argv.includes('--activate-approved-two-video-window')) throw Error(
 const flag = process.argv.indexOf('--campaign'), file = resolve(process.argv[flag + 1] || '');
 if (flag < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected the reviewed local campaign file');
 const campaign = parseValidationCampaign(await readFile(file, 'utf8')); if (!campaign) throw Error('Invalid/expired exact-pair campaign');
-const env = dotenv.parse(await readFile('.env.local')); if (!env.HF_DEPLOY_TOKEN) throw Error('Local scoped deployment credential required');
+const env = dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local')); if (!env.HF_DEPLOY_TOKEN) throw Error('Local scoped deployment credential required');
 const repo = 'Manuel2607/SlopUrself-Wan22-Validated';
 async function api(path: string, init: RequestInit = {}) {
     const r = await fetch(`https://huggingface.co/api/spaces/${repo}${path}`, { ...init, redirect: 'error', headers: { authorization: `Bearer ${env.HF_DEPLOY_TOKEN}`, ...init.headers }, signal: AbortSignal.timeout(30_000) });
