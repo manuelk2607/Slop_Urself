@@ -82,6 +82,11 @@
   ist. Bei vollständig geprüften Ausgaben bleiben Dauer und Zahl der
   geprüften Frames erhalten. Die Belege enthalten keine Medien, Prompts,
   Profile oder Zugangsdaten. Die Medienlöschfrist bleibt bei sechs Minuten.
+- Commit `62e4a9d` auf `codex/wan-motion-candidate`. 45 lokale
+  Moderationstests und TypeScript-Build bestanden. GitHub-Lauf
+  [50831704702](https://github.com/manuelk2607/Slop_Urself/actions/runs/50831704702)
+  vollständig grün in Chromium, WebKit und Safety-CPU. Änderung betrifft
+  den Prüfdienst für befristete Tests. Kein neues Worker-Deployment.
 - Nächster Live-Schritt: frische Sitzungen beider Testprofile, aktuelles
   persönliches Restkontingent und ein neues begrenztes Testfenster mit dem
   geprüften Prüfdienst. Erst dann den exakten Ball-Testfall prüfen.
