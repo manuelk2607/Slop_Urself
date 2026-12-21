@@ -15,6 +15,10 @@
 - Der Kandidat enthält die veröffentlichte Raumcode-Korrektur aus main.
   308 App-Tests (ein optionaler Skip), 45 Producer-Tests, Build und
   Worker-Typprüfung bestanden. Die neue Bewegung ist noch ungemessen.
+- Space-Quellrevision `90e90dbf7a9e3282472b71619496375b5b067684`
+  im Vorbereitungsmodus veröffentlicht. Alle neun Paketdateien vom
+  Hub zurückgelesen und abgeglichen. Der Kandidat erwartet genau diese
+  Revision. Kein Cloudflare-Deployment und kein neuer GPU-Auftrag.
 
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
