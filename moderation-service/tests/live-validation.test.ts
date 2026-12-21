@@ -6,17 +6,37 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { validationModerator } from '../src/live-validation.js';
+import { measureFixtureBall } from '../src/fixture-ball-motion.js';
 import { POLICY_VERSION } from '../src/policy.js';
+const execute = promisify(execFile);
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
+async function makeBallClip(path: string, movement: number, chroma = 25) {
+    const yellowDisk = (x: number, y: number, amplitude: number, radius: number, foreground: number, background: number) =>
+        `if(lte((X-${x})*(X-${x})+(Y-${y}-${amplitude}*sin(T*6))*(Y-${y}-${amplitude}*sin(T*6)),${radius ** 2}),${foreground},${background})`;
+    const luma = yellowDisk(48, 48, movement, 10, 210, 25);
+    const blue = yellowDisk(24, 24, movement / 2, 5, chroma, 128);
+    await execute('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+        `nullsrc=s=96x96:r=24,geq=lum='${luma}':cb='${blue}':cr=128`,
+        '-frames:v', '121', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path], { timeout: 10_000 });
+}
 test('finite moderator rejects unknown inputs and keeps complete output private until exact operator review, including restart', async t => {
     const directory = await mkdtemp(join(tmpdir(), 'slop-bounded-test-'));
+    const previousDb = new DatabaseSync(join(directory, 'bindings.sqlite'));
+    try {
+        previousDb.exec(`CREATE TABLE output_receipts (
+            job TEXT PRIMARY KEY, received_at INTEGER NOT NULL, status TEXT NOT NULL,
+            updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER
+        );`);
+    } finally { previousDb.close(); }
     const id = randomUUID(), accountA = randomUUID(), accountB = randomUUID(), jobId = randomUUID(), oldJob = randomUUID();
     const secret = 'isolated-validation-protocol-fixture-secret-only-32', version = 'a'.repeat(64);
     const image = `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/ball.png')).toString('base64')}`;
     let inputs = 0, outputs = 0;
     const options = { id, expiresAt: Date.now() + 3600_000, secret, version, directory, cases: [
-        { accountId: accountA, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'Exact reviewed fixture.' },
+        { accountId: accountA, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'Exact reviewed fixture.', measureBall: true },
         { accountId: accountB, pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'Other exact fixture.' }],
         engine: { input: async () => { inputs++; return { decision: 'allow', decodeComplete: true }; }, output: async () => { outputs++; return { decision: 'allow', decodeComplete: true, codec: 'h264', pixelFormat: 'yuv420p', durationSeconds: 5.04, frameCount: 121, framesChecked: 121 }; } } };
     let server = await validationModerator(options);
@@ -44,7 +64,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const receipts = () => {
         const db = new DatabaseSync(join(directory, 'bindings.sqlite'), { readOnly: true });
         try {
-            return db.prepare('SELECT job,status,duration_seconds,checked_frames FROM output_receipts').all().map(row => ({ ...row }));
+            return db.prepare('SELECT job,status,duration_seconds,checked_frames,ball_motion FROM output_receipts').all().map(row => ({ ...row }));
         } finally { db.close(); }
     };
     const until = async (condition: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 50)); } throw Error('Fixture job did not finish'); };
@@ -52,7 +72,9 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     assert.deepEqual(receipts(), []);
-    const video = Buffer.from('synthetic HTTP protocol fixture, not a real safety qualification');
+    const fixture = join(directory, 'fixture.mp4');
+    await makeBallClip(fixture, 15);
+    const video = await readFile(fixture);
     const output = await request({ stage: 'output', mime: 'video/mp4', video: video.toString('base64') });
     assert.equal(output.post.status, 202); const outTicket = await output.post.json() as { id: string };
     await until(async () => {
@@ -60,7 +82,13 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
         return hash(await readFile(join(directory, jobId + '.mp4'))) === hash(video);
     });
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
-    const awaitingReview = { job: jobId, status: 'review_required', duration_seconds: 5.04, checked_frames: 121 };
+    const recordedMotion = receipts()[0].ball_motion;
+    assert.equal(typeof recordedMotion, 'string');
+    const motion = JSON.parse(recordedMotion as string);
+    assert.equal(motion.trackedFrames, 121);
+    assert.ok(motion.verticalPercent > 29 && motion.verticalPercent < 33);
+    assert.ok(motion.horizontalPercent < 1);
+    const awaitingReview = { job: jobId, status: 'review_required', duration_seconds: 5.04, checked_frames: 121, ball_motion: recordedMotion };
     assert.deepEqual(receipts(), [awaitingReview]);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: 'f'.repeat(64), operatorApproved: true, reviewedAt: Date.now() }]));
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
@@ -89,9 +117,21 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const approved = await get('/jobs/' + outTicket.id, output.headers); assert.equal(approved.status, 200);
     const result = await approved.json() as Record<string, unknown>;
     assert.equal(result.decision, 'allow'); assert.equal(result.validationScope, id); assert.equal(result.framesChecked, 121);
-    assert.equal(result.evaluationOnly, undefined); assert.equal(outputs, 1);
+    assert.equal(result.evaluationOnly, undefined); assert.equal(result.ball_motion, undefined); assert.equal(outputs, 1);
     await assert.rejects(readFile(join(directory, jobId + '.mp4')), { code: 'ENOENT' });
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 200);
     assert.deepEqual(receipts(), [{ ...awaitingReview, status: 'approved' }]);
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
+});
+
+test('fixture measurement distinguishes a still ball from an untrackable object', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'slop-ball-metrics-'));
+    try {
+        const still = join(directory, 'still.mp4'), gray = join(directory, 'gray.mp4');
+        await makeBallClip(still, 0);
+        await makeBallClip(gray, 15, 128);
+        assert.deepEqual(await measureFixtureBall(still), { trackedFrames: 121, horizontalPercent: 0, verticalPercent: 0 });
+        assert.deepEqual(await measureFixtureBall(gray), { trackedFrames: 0, horizontalPercent: null, verticalPercent: null });
+        await assert.rejects(measureFixtureBall(gray, AbortSignal.abort()));
+    } finally { await rm(directory, { recursive: true, force: true }); }
 });

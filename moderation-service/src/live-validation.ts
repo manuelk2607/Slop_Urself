@@ -6,12 +6,14 @@ import { join } from 'node:path';
 import sharp from 'sharp';
 import { ModerationJobs, type JobInput, type StoredJob } from './jobs.js';
 import { POLICY_VERSION } from './policy.js';
+import { measureFixtureBall } from './fixture-ball-motion.js';
 
-interface InputCase { accountId: string; pixelSha256: string; prompt: string }
+interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
 type OutputStatus = 'review_required' | 'held' | 'failed' | 'approved' | 'review_expired';
+type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<ReturnType<typeof measureFixtureBall>> };
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
@@ -38,10 +40,14 @@ export async function validationModerator(options: Options) {
         job TEXT PRIMARY KEY, received_at INTEGER NOT NULL, status TEXT NOT NULL,
         updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER
     );`);
-    const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required', duration?: number, frames?: number) => {
+    if (!bindings.prepare('PRAGMA table_info(output_receipts)').all().some(column => column.name === 'ball_motion'))
+        bindings.exec('ALTER TABLE output_receipts ADD COLUMN ball_motion TEXT');
+    const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required',
+        evidence?: OutputEvidence) => {
         bindings.prepare(`UPDATE output_receipts SET status=?, updated_at=?,
-            duration_seconds=coalesce(?,duration_seconds), checked_frames=coalesce(?,checked_frames)
-            WHERE job=? AND status=?`).run(status, Date.now(), duration ?? null, frames ?? null, job, previous);
+            duration_seconds=coalesce(?,duration_seconds), checked_frames=coalesce(?,checked_frames),
+            ball_motion=coalesce(?,ball_motion) WHERE job=? AND status=?`).run(status, Date.now(),
+            evidence?.duration ?? null, evidence?.frames ?? null, evidence?.ballMotion ? JSON.stringify(evidence.ballMotion) : null, job, previous);
     };
     let busy = false, stopped = false;
     let nextCleanup = 0;
@@ -113,20 +119,27 @@ export async function validationModerator(options: Options) {
             const result = await (data.stage === 'input' ? options.engine.input(data.image!, data.prompt!, signal) : options.engine.output(data.video!, signal)) as Record<string, unknown>;
             signal.throwIfAborted(); await authorized(data);
             let review: Record<string, unknown> = {};
+            let evidence: OutputEvidence | undefined;
             if (result.decision === 'allow' && result.decodeComplete === true) {
                 if (data.stage === 'input') bindings.prepare('UPDATE inputs SET allowed=1 WHERE account=? AND job=?').run(data.accountId, data.jobId);
                 else {
                     if (result.codec !== 'h264' || result.pixelFormat !== 'yuv420p' || result.frameCount !== 121 || result.framesChecked !== 121
                         || typeof result.durationSeconds !== 'number' || result.durationSeconds < 5 || result.durationSeconds > 9) throw Error('Incomplete output');
                     const bytes = Buffer.from(data.video!, 'base64');
-                    await writeFile(reviewPath(data.jobId), bytes, { mode: 0o600 });
+                    const path = reviewPath(data.jobId);
+                    await writeFile(path, bytes, { mode: 0o600 });
+                    evidence = { duration: result.durationSeconds, frames: result.framesChecked };
+                    if (options.cases.find(item => item.accountId === data.accountId)?.measureBall) {
+                        evidence.ballMotion = await measureFixtureBall(path, signal).catch(() => undefined);
+                        signal.throwIfAborted();
+                        await authorized(data);
+                    }
                     review = { decision: 'review', manualReviewPending: true, generationId: data.jobId, videoSha256: hash(bytes), reviewAvailableAt: Date.now() };
                 }
             }
             const finished = jobs.finish(ticket.id, ticket.run, { ...result, ...review, digest: ticket.digest, policyVersion: POLICY_VERSION, modelVersion: options.version, validationScope: options.id });
             if (finished && outputJob) {
-                if (review.manualReviewPending === true) recordOutput(outputJob, 'review_required', 'received',
-                    result.durationSeconds as number, result.framesChecked as number);
+                if (evidence) recordOutput(outputJob, 'review_required', 'received', evidence);
                 else recordOutput(outputJob, 'held', 'received');
             }
         } catch {

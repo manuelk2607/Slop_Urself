@@ -92,6 +92,26 @@
   geprüften Prüfdienst. Erst dann den exakten Ball-Testfall prüfen.
   Bewegungsqualität und vollständige klassische KI-Partie bleiben offen.
 
+### Bewegungsmessung für den nächsten festen Testfall
+
+- Für den bereits genehmigten Ball-Testfall misst der befristete Prüfdienst
+  nach vollständiger automatischer Prüfung die Bewegung des gelben Motivs
+  über alle 121 dekodierten Frames. Er bewahrt nur die Anzahl trackbarer
+  Frames sowie horizontale und vertikale Spannweite in `output_receipts.ball_motion`
+  auf. Bei zu wenigen trackbaren Frames steht kein Bewegungswert zur Verfügung.
+  Kamera und Sollbewegung bleiben Teil der Sichtprüfung. Die Messung erteilt
+  keine Freigabe und verändert die Medienlöschfrist nicht.
+- Reproduzierbare CPU-Kalibrierung mit echtem H.264. Stehender Ball
+  0 %, bewegter Ball 31,07 % der Bildhöhe, graues Motiv keine Messung.
+  Die Freigabe im HTTP-Test braucht weiterhin den exakten Videodigest.
+  46 Moderationstests, TypeScript-Build und Prüfung der zwei früher
+  freigegebenen Eingaben bestanden. Keine erneute externe Moderationsanfrage.
+- HF meldete beim Neustart nach Ablauf des Testfensters einen Laufzeitfehler.
+  Beim festgelegten kostenlosen Space wurde der Vorbereitungsmodus wieder
+  eingeschaltet und per API bestätigt. Modell- und Worker-Revision bleiben
+  gleich. Kein weiterer GPU-Auftrag. Weiter erst mit zwei aktiven,
+  eindeutig zugeordneten Testsitzungen und frisch geprüftem Gratiskontingent.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`

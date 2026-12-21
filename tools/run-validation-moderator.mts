@@ -49,6 +49,7 @@ if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !fil
 const campaign = JSON.parse(await readFile(file, 'utf8')) as ValidationCampaign;
 if (!/^[a-f0-9-]{36}$/.test(campaign.id) || campaign.operatorApproval !== 'fixed-pair-approved-2026-11-02') throw Error('Recorded exact operator approval required');
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
+    .update(await readFile('moderation-service/src/fixture-ball-motion.ts'))
     .update(await readFile('src/security/live-validation.ts')).update(evidence)
     .update(JSON.stringify({ id: campaign.id, members: campaign.members, expiresAt: campaign.expiresAt })).digest('hex');
 const envFile = process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local';
@@ -61,7 +62,8 @@ const budget = new ManagedRequestBudget(join(directory, 'requests.sqlite'), 40);
 const engine = createManagedEngine({ screening: 'gemini-only', contextAuthorized: false, geminiKey: env.GEMINI_MODERATION_API_KEY,
     geminiFreeProjectConfirmed: true, maxRequests: 40, reserveRequest: () => budget.reserve() });
 const server = await validationModerator({ id: campaign.id, expiresAt: campaign.expiresAt, secret, version, directory,
-    cases: campaign.members.map((m, i) => ({ accountId: m.accountId, pixelSha256: VALIDATION_PAIR[i].pixelSha256, prompt: buildVideoPrompt(VALIDATION_PAIR[i].prompt) })), engine });
+    cases: campaign.members.map((m, i) => ({ accountId: m.accountId, pixelSha256: VALIDATION_PAIR[i].pixelSha256,
+        prompt: buildVideoPrompt(VALIDATION_PAIR[i].prompt), measureBall: i === 0 })), engine });
 server.listen(3406, '127.0.0.1');
 server.once('listening', async () => {
     const updated = { ...campaign, moderatorVersion: version };
