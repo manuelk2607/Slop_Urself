@@ -184,9 +184,17 @@
   Trockenlauf und 20 öffentliche Produktionsprüfungen bestanden.
   Anonyme Prüfstatusabfrage HTTP 401 und allgemeine KI-Sperre aktiv.
   Vorherige Version `47092c55-befc-49c7-b7f6-da14c4d8fa04` als Rückkehrpunkt.
-  Der Betreiber meldet einen neuen Raum. Vor dem einen Ballauftrag
-  stehen Bestätigung beider Profile nach Reload und frische persönliche
-  Restkontingente aus.
+  Der Betreiber bestätigte beide Profile in derselben Lobby mit jeweils
+  300 Sekunden persönlichem Restkontingent.
+- Ballauftrag `652353f5-78c0-47dd-9665-4a58be2ece65` auf dem Float32-
+  Kandidaten. Eingabe akzeptiert, Ausgabe in der privaten Sichtprüfung.
+  FFprobe bestätigt H.264/yuv420p in 512×512 mit 121 Frames und
+  5,041667 Sekunden. Alle 121 Frames wurden automatisch geprüft. Bewegung
+  des Balls über alle Frames: vertikal 1,44 %, horizontal 2,25 % der
+  Bildabmessung. Das ist nur geringe Bewegung. Sichtprüfung, Freigabe und
+  persönliche Nachher-Werte wurden beim Betreiber angefragt. Der zweite
+  mögliche Auftrag ist zurückgehalten. Kein Nachweis einer vollständigen
+  KI-Partie und keine allgemeine Freigabe.
 - Unabhängige Lobby-Korrektur `e7dd339` und Testkorrektur `36b43a8`
   auf `codex/copy-room-code`:
   „Code kopieren“ und „Copy code“ kopieren den reinen Raumcode. Build und
