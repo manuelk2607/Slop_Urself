@@ -55,7 +55,7 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
     MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
-const retiredProducerRevision = '08c861f8092d8843fa1207ab105afad5c97066fb';
+const retiredProducerRevision = '34609f74330314f400d10c96e3ab646fa2964468';
 const allocations: string[] = [], joins: string[] = [];
 let uploaded = false;
 const queued = new Map<string, string>();
