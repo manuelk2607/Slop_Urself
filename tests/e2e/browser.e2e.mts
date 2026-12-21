@@ -100,7 +100,7 @@ try {
     const code = await host.locator('#displayRoomCode').innerText();
     await host.evaluate(() => {
         Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
-            writeText: async (value: string) => { document.body.dataset.testClipboard = value; }
+            async writeText(value: string) { document.body.dataset.testClipboard = value; }
         } });
     });
     await host.getByRole('button', { name: 'Code kopieren', exact: true }).click();
