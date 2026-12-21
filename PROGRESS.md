@@ -106,10 +106,15 @@
   Die Freigabe im HTTP-Test braucht weiterhin den exakten Videodigest.
   46 Moderationstests, TypeScript-Build und Prüfung der zwei früher
   freigegebenen Eingaben bestanden. Keine erneute externe Moderationsanfrage.
+- Commit `ef90858` auf `codex/wan-motion-candidate`. GitHub-Lauf
+  [50835014971](https://github.com/manuelk2607/Slop_Urself/actions/runs/50835014971)
+  vollständig grün in Chromium, WebKit und Safety-CPU.
 - HF meldete beim Neustart nach Ablauf des Testfensters einen Laufzeitfehler.
   Beim festgelegten kostenlosen Space wurde der Vorbereitungsmodus wieder
-  eingeschaltet und per API bestätigt. Modell- und Worker-Revision bleiben
-  gleich. Kein weiterer GPU-Auftrag. Weiter erst mit zwei aktiven,
+  eingeschaltet. HF meldet `RUNNING` auf `zero-a10g`. Der Health-Endpunkt
+  bestätigt das geladene Modell `b8fff7315c768468a5333511427288870b2e9635`,
+  den Vorbereitungsmodus und die gesperrte Generierung. Kein weiterer
+  GPU-Auftrag und kein Worker-Deployment. Weiter erst mit zwei aktiven,
   eindeutig zugeordneten Testsitzungen und frisch geprüftem Gratiskontingent.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
