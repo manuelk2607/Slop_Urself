@@ -11,7 +11,7 @@ import sqlite3
 import time
 import uuid
 import threading
-from official import MODEL_ID, MODEL_REVISION
+from official import INFERENCE_STEPS, MODEL_ID, MODEL_REVISION
 
 MEDIA_TTL_SECONDS = 900
 
@@ -224,7 +224,7 @@ def validate_permit(token, secret, subject, image_digest, prompt, seed, now=None
     if (not valid_id or body.get("modelId") != MODEL_ID or body.get("modelRevision") != MODEL_REVISION
         or not subject or body.get("subject") != subject or body.get("imageSha256") != image_digest
         or body.get("promptSha256") != hashlib.sha256(prompt.encode()).hexdigest()
-        or type(body.get("seed")) is not int or body["seed"] != seed or body.get("steps") != 12
+        or type(body.get("seed")) is not int or body["seed"] != seed or body.get("steps") != INFERENCE_STEPS
         or type(body.get("expiresAt")) is not int or not now < body["expiresAt"] <= now + 300):
         raise ValueError("Permit scope mismatch")
     return body["id"]

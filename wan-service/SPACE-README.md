@@ -14,7 +14,7 @@ hf_oauth_expiration_minutes: 15
 Controlled official Wan2.2 TI2V5B producer. Default startup is CPU-only and
 unready. It does not download weights or allocate a GPU automatically.
 
-The reviewed deployment package fixes code, weights, scheduler, 12 steps,
+The reviewed deployment package fixes code, weights, scheduler, 20 steps with reduced image dimensions,
 121 frames at24fps, bounded dimensions and a120-second large ZeroGPU ceiling.
 The ceiling is a hard timeout, **not a proven inference time or billing receipt**.
 Requests require the caller's own HF identity and a signed moderated-input permit.

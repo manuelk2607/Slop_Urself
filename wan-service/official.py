@@ -3,11 +3,13 @@ import hashlib
 import json
 import re
 from pathlib import Path, PurePosixPath
-from producer import BOUNDED_SIZES
 
 ROOT = Path(__file__).resolve().parent
 MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 MODEL_REVISION = "b8fff7315c768468a5333511427288870b2e9635"
+INFERENCE_STEPS = 20
+INFERENCE_SIZES = {(832, 624): (640, 480), (624, 832): (480, 640), (640, 640): (512, 512)}
+NEGATIVE_PROMPT = "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark"
 
 
 def manifest(path=ROOT / "official-model-lock.json"):
@@ -15,10 +17,11 @@ def manifest(path=ROOT / "official-model-lock.json"):
     if (lock.get("schema"), lock.get("id"), lock.get("revision"), lock.get("declaredLicense"),
             lock.get("pipeline"), lock.get("scheduler"), lock.get("flowShift"), lock.get("frames"),
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
-            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, 12, 5, "large", 120):
+            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, INFERENCE_STEPS, 5, "large", 120):
         raise ValueError("Official recipe drift")
-    if lock.get("inferencePipeline") != "WanImageToVideoPipeline":
-        raise ValueError("Unexpected inference pipeline")
+    if (lock.get("inferencePipeline") != "WanImageToVideoPipeline" or lock.get("negativePrompt") != NEGATIVE_PROMPT
+            or lock.get("inferenceSizes") != [list(size) for size in INFERENCE_SIZES.values()]):
+        raise ValueError("Unreviewed image inference profile")
     files, names = lock.get("files"), set()
     if not isinstance(files, list) or len(files) != 20:
         raise ValueError("Incomplete official manifest")
@@ -75,13 +78,17 @@ def verify_directory(directory, lock):
     return root
 
 
-def parameters(prompt, width, height, seed, steps=12, duration_seconds=5):
+def parameters(prompt, width, height, seed, steps=INFERENCE_STEPS, duration_seconds=5):
     import unicodedata
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 512 or any(unicodedata.category(c) in ("Cc", "Cf") for c in prompt):
         raise ValueError("Invalid exact prompt")
-    if any(type(v) is not int for v in (width, height, seed, steps)) or not 0 <= seed < 2**31 or (width, height) not in BOUNDED_SIZES or steps != 12 or type(duration_seconds) not in (int,float) or duration_seconds != 5:
+    if any(type(v) is not int for v in (width, height, seed, steps)) or not 0 <= seed < 2**31 or (width, height) not in INFERENCE_SIZES or steps != INFERENCE_STEPS or type(duration_seconds) not in (int,float) or duration_seconds != 5:
         raise ValueError("Unreviewed generation parameters")
-    return {"prompt": prompt, "width": width, "height": height, "num_frames": 121, "num_inference_steps": 12, "guidance_scale": 5.0}
+    # Resize only after the uploaded pixels and moderated permit are verified.
+    # A smaller latent grid leaves time for more denoising with the same clip length.
+    output_width, output_height = INFERENCE_SIZES[(width, height)]
+    return {"prompt": prompt, "negative_prompt": NEGATIVE_PROMPT, "width": output_width, "height": output_height,
+            "num_frames": 121, "num_inference_steps": INFERENCE_STEPS, "guidance_scale": 5.0}
 
 
 def validate_image_pipeline(pipe):
@@ -115,7 +122,10 @@ def load_pipeline(directory):
 def infer(pipe, image, prompt, seed, steps, duration_seconds):
     args = parameters(prompt, *image.size, seed, steps, duration_seconds)
     import torch
-    frames = pipe(image=image, output_type="pil", generator=torch.Generator(device="cuda").manual_seed(seed), **args).frames[0]
-    if len(frames) != 121:
+    from PIL import Image
+    size = (args["width"], args["height"])
+    conditioning = image.resize(size, resample=Image.Resampling.LANCZOS)
+    frames = pipe(image=conditioning, output_type="pil", generator=torch.Generator(device="cuda").manual_seed(seed), **args).frames[0]
+    if len(frames) != 121 or any(frame.size != size for frame in frames):
         raise ValueError("Incomplete generated video")
     return frames

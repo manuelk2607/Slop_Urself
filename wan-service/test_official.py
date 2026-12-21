@@ -23,7 +23,7 @@ SECRET='cpu-test-producer-key-not-for-production-1234'
 def permit(**overrides):
     body={'id':str(uuid.uuid4()),'modelId':official.MODEL_ID,'modelRevision':official.MODEL_REVISION,
         'subject':'account-a','imageSha256':'a'*64,'promptSha256':hashlib.sha256(b'The ball bounces.').hexdigest(),
-        'seed':12,'steps':12,'expiresAt':int(time.time())+120,**overrides}
+        'seed':12,'steps':official.INFERENCE_STEPS,'expiresAt':int(time.time())+120,**overrides}
     payload=base64.urlsafe_b64encode(json.dumps(body).encode()).decode().rstrip('=')
     return payload+'.'+hmac.new(SECRET.encode(),payload.encode(),hashlib.sha256).hexdigest(),body
 
@@ -177,7 +177,7 @@ class OfficialTests(unittest.TestCase):
         lock=official.manifest()
         self.assertEqual(sum(f['bytes'] for f in lock['files']),34201418400)
         self.assertEqual(lock['declaredLicense'],'apache-2.0')
-        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
+        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
             bad=copy.deepcopy(lock);change(bad)
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'lock.json';path.write_text(json.dumps(bad))
@@ -191,7 +191,7 @@ class OfficialTests(unittest.TestCase):
                 raise AssertionError('No inference during validation')
         class ImagePipeline(TextOnly):
             def __call__(self, image, prompt, width, height, num_frames, num_inference_steps,
-                         guidance_scale, generator, output_type):
+                         guidance_scale, negative_prompt, generator, output_type):
                 raise AssertionError('No inference during validation')
         with self.assertRaises(ValueError):
             official.validate_image_pipeline(TextOnly())
@@ -203,13 +203,38 @@ class OfficialTests(unittest.TestCase):
 
     def test_official_profile_is_not_silently_four_steps_or_shorter_video(self):
         args=official.parameters('The ball bounces.',640,640,12)
-        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,12))
-        for steps,duration in [(4,5),(8,5),(12,2),(50,5),(True,5)]:
+        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,20))
+        self.assertEqual(args['negative_prompt'], official.NEGATIVE_PROMPT)
+        for source,target in [((640,640),(512,512)),((832,624),(640,480)),((624,832),(480,640))]:
+            params=official.parameters('The ball bounces.',*source,12)
+            self.assertEqual((params['width'],params['height']),target)
+        for steps,duration in [(4,5),(8,5),(12,5),(20,2),(50,5),(True,5)]:
             with self.assertRaises(ValueError):official.parameters('The ball bounces.',640,640,12,steps,duration)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):official.load_pipeline(directory)
         with patch.dict(os.environ,{'MODEL_ID':'unreviewed/model'}):
             with self.assertRaises(ValueError):official.load_pipeline('.')
+
+    def test_inference_uses_locked_motion_profile_and_rejects_mismatched_frames(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        resized = SimpleNamespace(size=(512,512))
+        source = SimpleNamespace(size=(640,640), resize=Mock(return_value=resized))
+        generator = Mock()
+        pil = SimpleNamespace(Image=SimpleNamespace(Resampling=SimpleNamespace(LANCZOS=1)))
+        torch = SimpleNamespace(Generator=Mock(return_value=generator))
+        pipe = Mock(return_value=SimpleNamespace(frames=[[resized]*121]))
+        with patch.dict(sys.modules, {'torch':torch,'PIL':pil}):
+            self.assertEqual(len(official.infer(pipe,source,'The ball bounces.',12,20,5)),121)
+            source.resize.assert_called_once_with((512,512),resample=1)
+            generator.manual_seed.assert_called_once_with(12)
+            self.assertIs(pipe.call_args.kwargs['image'],resized)
+            self.assertEqual(pipe.call_args.kwargs['prompt'],'The ball bounces.')
+            self.assertEqual(pipe.call_args.kwargs['negative_prompt'],official.NEGATIVE_PROMPT)
+            pipe.return_value.frames = [[source]*121]
+            with self.assertRaises(ValueError):
+                official.infer(pipe,source,'The ball bounces.',12,20,5)
 
     def test_unlisted_canonical_weights_cannot_override_the_locked_shard_index(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -232,7 +257,7 @@ class OfficialTests(unittest.TestCase):
         self.assertEqual(validate_permit(token,SECRET,'account-a','a'*64,'The ball bounces.',12),body['id'])
         for subject,digest,prompt,seed in [('account-b','a'*64,'The ball bounces.',12),('account-a','b'*64,'The ball bounces.',12),('account-a','a'*64,'Different action.',12),('account-a','a'*64,'The ball bounces.',13)]:
             with self.assertRaises(ValueError):validate_permit(token,SECRET,subject,digest,prompt,seed)
-        for value in [token+'x',permit(expiresAt=int(time.time())-1)[0],permit(expiresAt=int(time.time())+900)[0],permit(modelRevision='b'*40)[0]]:
+        for value in [token+'x',permit(expiresAt=int(time.time())-1)[0],permit(expiresAt=int(time.time())+900)[0],permit(modelRevision='b'*40)[0],permit(steps=12)[0]]:
             with self.assertRaises(ValueError):validate_permit(value,SECRET,'account-a','a'*64,'The ball bounces.',12)
 
     def test_durable_one_shot_fence_survives_uncertain_result_reopen_and_other_account(self):

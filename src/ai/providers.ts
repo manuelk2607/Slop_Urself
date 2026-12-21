@@ -1,4 +1,4 @@
-export const OFFICIAL_WAN_STEPS = 12;
+export const OFFICIAL_WAN_STEPS = 20;
 export type Provider = 'wan' | 'wan22' | 'wan22-fast' | 'wan22-official' | 'ltx';
 export type GenerationQuality = 'auto' | 'quality' | 'economy';
 export interface ProviderConfig {
@@ -22,7 +22,7 @@ export function generationQuality(value: unknown): GenerationQuality {
 }
 export function qualityConfig<T extends ProviderConfig>(config: T, quality: GenerationQuality = 'auto'): T {
     const chain = config.AI_PROVIDER_CHAIN || DEFAULT_PROVIDER_CHAIN;
-    // This is a different, explicit official 12-step recipe. UI quality choices
+    // The pinned Wan recipe is fixed. UI quality choices
     // must never turn it silently into the unrelated four/eight-step merge.
     if (parseProviderChain(chain).includes('wan22-official')) return { ...config, AI_PROVIDER_CHAIN: 'wan22-official' };
     // Old explicit configurations remain resumable; new games never fall back to LTX.

@@ -3,6 +3,7 @@ import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
+import { OFFICIAL_WAN_STEPS } from '../../src/ai/providers';
 import { buildVideoPrompt } from '../../src/shared/video-prompt';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 
@@ -109,7 +110,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.deepEqual(body.data[0], { path: '/tmp/fixture/input.png', orig_name: 'input.png', mime_type: 'image/png' });
         assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
-        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], 12); assert.equal(body.data[4], 5);
+        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], OFFICIAL_WAN_STEPS); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });
         if (claim.status !== 201) return Response.json({}, { status: 503 });
         allocations.push(subject); queued.set(body.session_hash, subject);

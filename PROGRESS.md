@@ -52,12 +52,28 @@
   Hintergrundartefakte. Die geforderte Bewegung ist weiterhin unzureichend.
 - Der Betreiber bestätigte die verfehlte Bewegung. Der Clip erhielt
   keine Sichtfreigabe für die Partie. Das andere HF-Konto blieb bei
-  300 Sekunden. Die direkte Ablesung des erstellenden Kontos fehlt,
-  weil in dessen privatem Fenster die Anmeldung fehlte.
-- Nächster Schritt: Restwert des erstellenden Kontos direkt bei HF
-  abgleichen und eine festgelegte Rezeptvariante mit mehr Schritten und
-  kleineren Bildern prüfen. Ein vollständiger Live-Spielablauf und
-  qualifizierte Moderation für allgemeine Spieleruploads fehlen weiterhin.
+  300 Sekunden. Für Manuel260702 wurden vor dem Auftrag 300 Sekunden und
+  danach direkt im HF-Konto 1,1 von 5 Minuten Verbrauch abgelesen (rund
+  66 Sekunden, auf Zehntelminuten gerundet). Beim vorausgegangenen
+  Würfeltest sank ausschließlich Manuel2607 von 152 auf 85 Sekunden.
+  Damit ist die persönliche Kontingentbelastung mit echten Aufträgen in
+  beiden Richtungen beobachtet. Ein revisionssicheres HF-Abrechnungsprotokoll
+  und eine garantierte Kostenobergrenze je Auftrag liegen nicht vor.
+- Die öffentliche Prüfung vom 21.12. ergab 20 bestandene Checks auf Worker
+  `8aa503c5-c15e-40be-816f-a4911f4c4e1e`. Die befristete Freigabe ist
+  abgelaufen. `/healthz` des gepinnten Wan-Producers meldet keine aktive
+  Generierung. Die vollständige lokale Browsermatrix für `fd2cf1b` ist
+  bestanden, ebenso GitHub E2E auf Zweig `codex/worlds-audit-release`.
+  Der doppelte main-Lauf 50674303658 wurde nach grünem Safety-Job abgebrochen.
+- Die Rezeptvariante in `codex/wan-motion-candidate` verarbeitet nur die
+  bereits gebundenen, geprüften Eingaben und verwendet 20 feste Schritte,
+  kleinere Latentgrößen und den bisher fehlenden Negativprompt. Gewichtspins,
+  121 Frames und 24 fps bleiben gleich. 308 App-Tests (ein optionaler Skip),
+  44 Producer-Tests, Build und Worker-Typprüfung bestanden. Keine reale
+  Qualitätsmessung für dieses Rezept. Nächster Schritt: exakte Revision
+  im Vorbereitungsmodus prüfen und einen begrenzten Bewegungsvergleich
+  durchführen. Vollständiger Live-Spielablauf und qualifizierte Moderation
+  für allgemeine Spieleruploads fehlen weiterhin.
 
 ## 19. Dezember 2026 – Würfelauftrag und raumübergreifende Prüfung
 

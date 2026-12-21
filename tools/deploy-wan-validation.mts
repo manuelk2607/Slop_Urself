@@ -14,7 +14,7 @@ const expected=argument('--expected-revision'),directory=resolve(argument('--pac
 if(!/^[a-f0-9]{40}$/.test(expected)||!directory.startsWith(resolve('.local')+'/wan-producer-package-'))throw Error('Invalid reviewed package/revision');
 const preparation=process.argv.includes('--prepare-approved-free-remote');
 const reuseScope=process.argv.includes('--reuse-reviewed-scope');
-const env=dotenv.parse(await readFile('.env.local'));
+const env=dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local'));
 if(!env.HF_DEPLOY_TOKEN)throw Error('Local scoped deployment credential required');
 if(!reuseScope&&(!env.WAN_PRODUCER_SECRET||env.WAN_PRODUCER_SECRET.length<32))throw Error('A signing credential is required when configuring the validation scope');
 interface Metadata {sha:string;private?:boolean;runtime?:{stage?:string;hardware?:{current?:string|null;requested?:string|null}};siblings?:{rfilename:string}[]}

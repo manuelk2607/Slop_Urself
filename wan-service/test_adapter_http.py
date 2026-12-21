@@ -9,6 +9,7 @@ import time
 import types
 import unittest
 from unittest.mock import patch
+from official import INFERENCE_STEPS
 from test_official import SECRET,permit
 
 AVAILABLE=importlib.util.find_spec('gradio') is not None
@@ -292,7 +293,7 @@ class AdapterTests(unittest.TestCase):
             prepare.assert_called_once();load.assert_called_once()
             mounted=next(route.app for route in api.routes if hasattr(route,'app') and hasattr(route.app,'get_blocks'))
             function=next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=='generate_video')
-            with self.assertRaises(gr.Error):function({},'The ball bounces.',1,12,5,'invalid',gr.Request())
+            with self.assertRaises(gr.Error):function({},'The ball bounces.',1,INFERENCE_STEPS,5,'invalid',gr.Request())
             with TestClient(api) as client:
                 health=client.get('/healthz').json()
                 self.assertTrue(health['modelLoaded']);self.assertTrue(health['preparationOnly'])
@@ -318,7 +319,7 @@ class AdapterTests(unittest.TestCase):
                     health=client.get('/healthz').json()
                     self.assertFalse(health['generationAvailable']);self.assertIsNone(health['gpuBudget'])
                     self.assertEqual(client.post('/gradio_api/upload').status_code,503)
-                    with self.assertRaises(gr.Error):function({},'The ball bounces.',1,12,5,'invalid',gr.Request())
+                    with self.assertRaises(gr.Error):function({},'The ball bounces.',1,INFERENCE_STEPS,5,'invalid',gr.Request())
                     infer.assert_not_called();identity.assert_not_called()
                 with patch.dict(os.environ,{'WAN_VALIDATION_EXPIRES_AT':'1'}):
                     self.assertFalse(client.get('/healthz').json()['generationAvailable'])
@@ -326,7 +327,7 @@ class AdapterTests(unittest.TestCase):
                     result=client.post('/gradio_api/upload',headers={'authorization':'Bearer fixture'},files={'files':('a.png',b'fixture','image/png')})
                     self.assertEqual(result.status_code,503)
                     self.assertFalse(any((Path(root)/'uploads').iterdir()))
-                    with self.assertRaises(gr.Error):function({},'The ball bounces.',1,12,5,'invalid',gr.Request())
+                    with self.assertRaises(gr.Error):function({},'The ball bounces.',1,INFERENCE_STEPS,5,'invalid',gr.Request())
                     infer.assert_not_called();identity.assert_not_called()
 
     def test_disabled_http_adapter_has_schema_but_never_advertises_a_loaded_model(self):
@@ -437,7 +438,7 @@ class AdapterTests(unittest.TestCase):
                 mounted=next(route.app for route in api.routes if hasattr(route.app,'get_blocks'))
                 generate=next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=='generate_video')
                 with self.assertRaises(gr.Error):
-                    generate({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,12,5,token,request)
+                    generate({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,INFERENCE_STEPS,5,token,request)
                 identity.assert_called_once_with('Bearer personal-fixture',require_free_account=True)
                 quota.assert_called_once_with('Bearer personal-fixture',120)
                 reserve.assert_not_called()
@@ -497,7 +498,7 @@ class AdapterTests(unittest.TestCase):
                     dependency=next(d['id'] for d in client.get('/config').json()['dependencies'] if d['api_name']=='generate_video')
                     session=str(uuid.uuid4())
                     image_value={'path':uploaded.json()[0],'orig_name':'input.png','mime_type':'image/png'}
-                    data=[image_value,'The ball bounces.',12,12,5,token]
+                    data=[image_value,'The ball bounces.',12,INFERENCE_STEPS,5,token]
                     payload={'fn_index':dependency,'session_hash':session,'data':data}
                     self.assertEqual(client.post('/gradio_api/queue/join',headers={**headers,'x-slop-wan-transport':''},json=payload).status_code,401)
                     old_session=str(uuid.uuid4())
@@ -544,7 +545,7 @@ class AdapterTests(unittest.TestCase):
             api,ready=app.build_app()
             mounted=next(route.app for route in api.routes if hasattr(route,'app') and hasattr(route.app,'get_blocks'))
             function=next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=='generate_video')
-            args=({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,12,5)
+            args=({'path':str(image),'mime_type':'image/png'},'The ball bounces.',12,INFERENCE_STEPS,5)
             with self.assertRaises(gr.Error):function(*args,'invalid',gr.Request(headers={'authorization':'Bearer fixture'}))
             self.assertTrue(image.exists());self.assertEqual(calls,[])
             from gradio.context import LocalContext
