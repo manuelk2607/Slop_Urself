@@ -161,7 +161,10 @@
   endet mit demselben endgültigen Fehler wie ein fehlgeschlagenes Prüfticket.
   Bereits erteilte, digestgebundene Entscheidungen bleiben wieder abrufbar.
 - Moderations-Build, 47 lokale Moderationstests und Abgleich beider
-  genehmigter Eingaben ohne externe Modellanfrage bestanden. Der
+  genehmigter Eingaben ohne externe Modellanfrage bestanden. Für Commit
+  `4660c9c` ist Safety/CPU in
+  [GitHub CI 50890274102](https://github.com/manuelk2607/Slop_Urself/actions/runs/50890274102)
+  grün. Die Browserjobs liefen beim letzten Abruf noch. Der
   kostenlose HF-Space hat weiterhin Revision
   `edb01d861a8c4fd58522651d7429b861579fd937` geladen und meldet
   Vorbereitungsmodus. Kein GPU-Auftrag und kein Cloudflare-Deployment.
