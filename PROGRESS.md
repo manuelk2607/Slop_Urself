@@ -171,6 +171,28 @@
   Für den gezielten Live-Test fehlen frische Sitzungen der beiden Profile
   und ein neues begrenztes Testfenster mit dem aktualisierten Prüfdienst.
 
+### Neu vorbereitete begrenzte Abnahme
+
+- Die zwei bisher genehmigten synthetischen Testfälle sind im neuen
+  lokalen Prüfdienst hinterlegt. Der temporäre Prüfeingang liefert
+  authentifiziert HTTP 200, anonym HTTP 401. Die festgelegte Wan-Revision
+  `edb01d861a8c4fd58522651d7429b861579fd937` ist mit der Kampagne bis
+  22:27 UTC aktiv. HF bestätigt `RUNNING` auf `zero-a10g` und das
+  geladene Modell. Noch kein GPU-Auftrag.
+- Der Betreiber meldet einen neuen Raum. Persönliche Restkontingente,
+  Bestätigung beider Profile und Cloudflare-Anmeldung stehen aus.
+  Aktueller Produktionsworker weiterhin
+  `47092c55-befc-49c7-b7f6-da14c4d8fa04`. Build und Wrangler-Trockenlauf
+  für die befristete Fassung bestanden. Nächster Schritt ist der Abgleich
+  dieser Punkte, danach die begrenzte Veröffentlichung und ein einziger
+  neuer Ballauftrag. Die allgemeine KI-Sperre bleibt aktiv.
+- Unabhängige Lobby-Korrektur `e7dd339` auf `codex/copy-room-code`:
+  „Code kopieren“ und „Copy code“ kopieren den reinen Raumcode. Build und
+  gezielte Browserprüfungen in Chromium und WebKit, jeweils auf Deutsch
+  und Englisch, bestanden. Der vollständige
+  [GitHub-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/50892147001)
+  läuft noch. Veröffentlichung getrennt von der laufenden Wan-Abnahme.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`
