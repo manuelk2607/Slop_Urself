@@ -191,18 +191,26 @@
   FFprobe bestätigt H.264/yuv420p in 512×512 mit 121 Frames und
   5,041667 Sekunden. Alle 121 Frames wurden automatisch geprüft. Bewegung
   des Balls über alle Frames: vertikal 1,44 %, horizontal 2,25 % der
-  Bildabmessung. Das ist nur geringe Bewegung. Sichtprüfung, Freigabe und
-  persönliche Nachher-Werte wurden beim Betreiber angefragt. Der zweite
-  mögliche Auftrag ist zurückgehalten. Kein Nachweis einer vollständigen
-  KI-Partie und keine allgemeine Freigabe.
+  Bildabmessung. Der Betreiber sah ein Zittern, keine erkennbare
+  Hüpfbewegung. Der Clip erhielt keine Sichtfreigabe. Aus
+  Manuel260702 wurden laut HF-Anzeige 1,1 von 5 Minuten verbraucht
+  (rund 66 Sekunden, auf Zehntelminuten gerundet). Manuel2607 blieb
+  bei 300 Sekunden. Die Nachprüfung bestätigt erneut die Zuordnung zum
+  erstellenden Konto. Kein Folgeauftrag. HF hat die Rückkehr in den
+  Vorbereitungsmodus angenommen. Keine vollständige KI-Partie und keine
+  allgemeine Freigabe.
 - Unabhängige Lobby-Korrektur `e7dd339` und Testkorrektur `36b43a8`
   auf `codex/copy-room-code`:
   „Code kopieren“ und „Copy code“ kopieren den reinen Raumcode. Build und
   gezielte Browserprüfungen in Chromium und WebKit, jeweils auf Deutsch
   und Englisch, bestanden. Der Mehrspieler-Browsertest besteht lokal
-  mit beiden Browsern. Der vollständige
+  mit beiden Browsern. Im vollständigen
   [GitHub-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/50893073137)
-  läuft noch. Veröffentlichung getrennt von der laufenden Wan-Abnahme.
+  waren die Kopierprüfung, Chromium und Safety/CPU grün. WebKit blieb im
+  späteren Variantentest an der noch nicht bestätigten Vorschau stehen.
+  `0d85065` aktiviert die Vorschau dort per Tastatur und wartet auf die
+  bestätigte UI. Gezielter Variantentest in WebKit bestanden. Veröffentlichung
+  getrennt von der Wan-Abnahme nach vollständiger Prüfung des Folgecommits.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
