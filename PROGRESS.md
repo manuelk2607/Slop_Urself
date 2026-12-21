@@ -1,5 +1,20 @@
 # Slop Urself – Worlds-Integration
 
+## 21. Dezember 2026 – Raumcode aus der Lobby kopieren
+
+- „Code kopieren“ und „Copy code“ kopieren den vierstelligen Raumcode.
+  Build, lokaler Mehrspielertest in Chromium und WebKit, Prüfungen in
+  DE und EN sowie [GitHub CI](https://github.com/manuelk2607/Slop_Urself/actions/runs/50895122673)
+  bestanden. Worker `858b1332-d477-480b-92ed-a75ea55e4be6` aus
+  `0d85065` auf main veröffentlicht. Beide Buttontexte live bestätigt.
+  20 Produktionsprüfungen bestanden, einschließlich der allgemeinen KI-Sperre.
+- Der begrenzte Float32-Wan-Test erzeugte ein 5,04-Sekunden-Video. Der
+  Ball zitterte, die gewollte Hüpfbewegung war nicht erkennbar. Verbrauch
+  auf dem erstellenden Konto rund 66 Sekunden, anderes Konto unverändert
+  bei 300 Sekunden. Die Ausgabe blieb privat und das Testfenster wurde
+  geschlossen. Details auf
+  [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md).
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`
