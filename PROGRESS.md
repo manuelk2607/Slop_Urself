@@ -152,6 +152,22 @@
   Auftrag. Die sichtbare Umsetzung des Prompts und die vollständige
   KI-Partie sind weiterhin offen.
 
+### Eindeutige Ausgabe für die befristete Sichtprüfung
+
+- Der begrenzte Prüfdienst bindet pro Auftrag die erste Ausgabe dauerhaft
+  an ihren Anfragedigest. Dieselbe Anfrage erhält das vorhandene Ticket,
+  abweichende Bytes werden auch nach einem Neustart abgewiesen. Der Abruf
+  prüft die Frist der Sichtdatei unmittelbar. Eine nachträgliche Freigabe
+  endet mit demselben endgültigen Fehler wie ein fehlgeschlagenes Prüfticket.
+  Bereits erteilte, digestgebundene Entscheidungen bleiben wieder abrufbar.
+- Moderations-Build, 47 lokale Moderationstests und Abgleich beider
+  genehmigter Eingaben ohne externe Modellanfrage bestanden. Der
+  kostenlose HF-Space hat weiterhin Revision
+  `edb01d861a8c4fd58522651d7429b861579fd937` geladen und meldet
+  Vorbereitungsmodus. Kein GPU-Auftrag und kein Cloudflare-Deployment.
+  Für den gezielten Live-Test fehlen frische Sitzungen der beiden Profile
+  und ein neues begrenztes Testfenster mit dem aktualisierten Prüfdienst.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`

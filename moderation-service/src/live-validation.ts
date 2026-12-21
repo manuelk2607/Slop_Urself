@@ -12,7 +12,7 @@ interface InputCase { accountId: string; pixelSha256: string; prompt: string; me
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
-type OutputStatus = 'review_required' | 'held' | 'failed' | 'approved' | 'review_expired';
+type OutputStatus = 'received' | 'review_required' | 'held' | 'failed' | 'approved' | 'review_expired';
 type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<ReturnType<typeof measureFixtureBall>> };
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
@@ -38,10 +38,15 @@ export async function validationModerator(options: Options) {
     // retention window and contains no media, account, prompt or credentials.
     bindings.exec(`CREATE TABLE IF NOT EXISTS output_receipts (
         job TEXT PRIMARY KEY, received_at INTEGER NOT NULL, status TEXT NOT NULL,
-        updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER
+        updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER,
+        ball_motion TEXT, request_digest TEXT
     );`);
-    if (!bindings.prepare('PRAGMA table_info(output_receipts)').all().some(column => column.name === 'ball_motion'))
+    const receiptColumns = bindings.prepare('PRAGMA table_info(output_receipts)').all();
+    if (!receiptColumns.some(column => column.name === 'ball_motion'))
         bindings.exec('ALTER TABLE output_receipts ADD COLUMN ball_motion TEXT');
+    if (!receiptColumns.some(column => column.name === 'request_digest'))
+        bindings.exec('ALTER TABLE output_receipts ADD COLUMN request_digest TEXT');
+    const getReceipt = bindings.prepare('SELECT status, received_at, request_digest FROM output_receipts WHERE job=?');
     const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required',
         evidence?: OutputEvidence) => {
         bindings.prepare(`UPDATE output_receipts SET status=?, updated_at=?,
@@ -88,16 +93,40 @@ export async function validationModerator(options: Options) {
     const outputReady = async (result: Record<string, unknown>) => {
         if (result.manualReviewPending !== true) return result;
         if (!uuid(result.generationId)) return;
-        const receipt = bindings.prepare('SELECT status FROM output_receipts WHERE job=?').get(result.generationId);
-        if (receipt?.status === 'review_expired') return;
+        const job = result.generationId;
+        const { manualReviewPending: _, ...ready } = result;
+        const approved = { ...ready, decision: 'allow' };
+        const status = () => getReceipt.get(job)?.status;
+        if (status() === 'approved') return approved;
+        if (status() === 'review_expired') return null;
+        if (status() === 'received' && typeof result.durationSeconds === 'number' && result.framesChecked === 121) {
+            // Recover if the process stopped after committing the completed job
+            // but before recording the review receipt in the other database.
+            recordOutput(job, 'review_required', 'received', { duration: result.durationSeconds, frames: result.framesChecked });
+        }
+        if (status() !== 'review_required') return;
+        const path = reviewPath(job);
+        const file = await lstat(path).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') throw error;
+        });
+        const reviewDeadline = file?.isFile() ? Math.min(file.mtimeMs + reviewRetentionMs, options.expiresAt) : 0;
+        const expire = async () => {
+            if (status() === 'approved') return approved;
+            recordOutput(job, 'review_expired', 'review_required');
+            await rm(path, { force: true });
+            return null;
+        };
+        if (Date.now() >= reviewDeadline) return expire();
         let approvals: { jobId: string; sha256: string; operatorApproved: boolean; reviewedAt: number }[];
         try { approvals = JSON.parse(await readFile(join(options.directory, 'output-approvals.json'), 'utf8')); } catch { return; }
-        if (!Array.isArray(approvals) || !approvals.some(a => a.jobId === result.generationId && a.sha256 === result.videoSha256 && a.operatorApproved === true
+        if (!Array.isArray(approvals) || !approvals.some(a => a?.jobId === job && a.sha256 === result.videoSha256 && a.operatorApproved === true
             && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now())) return;
-        await rm(reviewPath(result.generationId), { force: true });
-        recordOutput(result.generationId, 'approved', 'review_required');
-        const { manualReviewPending: _, ...ready } = result;
-        return { ...ready, decision: 'allow' };
+        if (status() === 'approved') return approved;
+        if (status() !== 'review_required') return null;
+        if (Date.now() >= reviewDeadline) return expire();
+        recordOutput(job, 'approved', 'review_required');
+        await rm(path, { force: true });
+        return approved;
     };
     const pump = async () => {
         if (busy || stopped) return; busy = true;
@@ -164,7 +193,7 @@ export async function validationModerator(options: Options) {
             const ready = job.result && await outputReady(job.result as Record<string, unknown>);
             if (!active()) { send(503, {}); return; }
             if (job.status === 'complete' && ready) send(200, ready);
-            else if (job.status === 'failed') send(503, { digest: job.digest, status: 'failed' });
+            else if (job.status === 'failed' || ready === null) send(503, { digest: job.digest, status: 'failed' });
             else send(202, { id: job.id, digest: job.digest, status: 'pending' });
         };
         try {
@@ -182,12 +211,19 @@ export async function validationModerator(options: Options) {
             const data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as Payload & { policyVersion?: string; modelVersion?: string };
             if (data.policyVersion !== POLICY_VERSION || data.modelVersion !== options.version) throw new ValidationRejection('versions');
             await authorized(data, true);
-            const job = jobs.create(digest, false, data);
             if (data.stage === 'output') {
                 const now = Date.now();
-                bindings.prepare("INSERT OR IGNORE INTO output_receipts (job,received_at,status,updated_at) VALUES (?,?,'received',?)")
-                    .run(data.jobId, now, now);
+                bindings.prepare("INSERT OR IGNORE INTO output_receipts (job,received_at,status,updated_at,request_digest) VALUES (?,?,'received',?,?)")
+                    .run(data.jobId, now, now, digest);
+                const receipt = getReceipt.get(data.jobId) as { status: OutputStatus; received_at: number; request_digest: string | null };
+                if (receipt.request_digest !== digest) throw new ValidationRejection('output');
+                const previous = jobs.lookup(digest, false);
+                if (previous || receipt.status !== 'received' || receipt.received_at <= now - reviewRetentionMs) {
+                    await deliver(previous);
+                    return;
+                }
             }
+            const job = jobs.create(digest, false, data);
             await deliver(job); void pump();
         } catch (error) {
             console.warn(JSON.stringify({ event: 'validation_moderation_rejected', phase: error instanceof ValidationRejection ? error.phase : 'service' }));

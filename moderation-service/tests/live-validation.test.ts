@@ -67,7 +67,6 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
             return db.prepare('SELECT job,status,duration_seconds,checked_frames,ball_motion FROM output_receipts').all().map(row => ({ ...row }));
         } finally { db.close(); }
     };
-    const until = async (condition: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 50)); } throw Error('Fixture job did not finish'); };
     await until(async () => (await get('/jobs/' + ticket.id, first.headers)).status === 200);
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
@@ -75,8 +74,14 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const fixture = join(directory, 'fixture.mp4');
     await makeBallClip(fixture, 15);
     const video = await readFile(fixture);
-    const output = await request({ stage: 'output', mime: 'video/mp4', video: video.toString('base64') });
+    const outputPayload = { stage: 'output', mime: 'video/mp4', video: video.toString('base64') };
+    const changedOutput = { ...outputPayload, video: Buffer.concat([video, Buffer.from('different')]).toString('base64') };
+    const output = await request(outputPayload);
     assert.equal(output.post.status, 202); const outTicket = await output.post.json() as { id: string };
+    assert.equal((await request(changedOutput)).post.status, 503);
+    const duplicate = await request(outputPayload);
+    assert.equal(duplicate.post.status, 202);
+    assert.equal((await duplicate.post.json() as { id: string }).id, outTicket.id);
     await until(async () => {
         if (receipts()[0]?.status !== 'review_required') return false;
         return hash(await readFile(join(directory, jobId + '.mp4'))) === hash(video);
@@ -90,6 +95,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.ok(motion.horizontalPercent < 1);
     const awaitingReview = { job: jobId, status: 'review_required', duration_seconds: 5.04, checked_frames: 121, ball_motion: recordedMotion };
     assert.deepEqual(receipts(), [awaitingReview]);
+    assert.equal((await request(changedOutput)).post.status, 503);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: 'f'.repeat(64), operatorApproved: true, reviewedAt: Date.now() }]));
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
     options.engine.input = async () => { throw Error('provider failed'); };
@@ -107,14 +113,23 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const oldReview = join(directory, oldJob + '.mp4'), otherFile = join(directory, randomUUID() + '.mp4');
     const oldTime = new Date(Date.now() - 7 * 60_000);
     for (const path of [oldReview, otherFile]) { await writeFile(path, video); await utimes(path, oldTime, oldTime); }
-    await close(); server = await validationModerator(options); root = await start();
+    await close();
+    const interruptedDb = new DatabaseSync(join(directory, 'bindings.sqlite'));
+    try { interruptedDb.prepare("UPDATE output_receipts SET status='received' WHERE job=?").run(jobId); }
+    finally { interruptedDb.close(); }
+    server = await validationModerator(options); root = await start();
     await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
     assert.deepEqual(await readFile(otherFile), video);
     assert.deepEqual(await readFile(join(directory, jobId + '.mp4')), video);
+    assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
     assert.deepEqual(receipts(), [awaitingReview]);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(video), operatorApproved: true, reviewedAt: Date.now() }]));
-    const approved = await get('/jobs/' + outTicket.id, output.headers); assert.equal(approved.status, 200);
+    const [approved, concurrentApproval] = await Promise.all([
+        get('/jobs/' + outTicket.id, output.headers), get('/jobs/lookup', output.headers)
+    ]);
+    assert.equal(approved.status, 200);
+    assert.equal(concurrentApproval.status, 200);
     const result = await approved.json() as Record<string, unknown>;
     assert.equal(result.decision, 'allow'); assert.equal(result.validationScope, id); assert.equal(result.framesChecked, 121);
     assert.equal(result.evaluationOnly, undefined); assert.equal(result.ball_motion, undefined); assert.equal(outputs, 1);
@@ -123,6 +138,60 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.deepEqual(receipts(), [{ ...awaitingReview, status: 'approved' }]);
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });
+
+test('a late approval cannot release the output between cleanup runs', async t => {
+    const directory = await mkdtemp(join(tmpdir(), 'slop-expired-review-'));
+    const id = randomUUID(), accountId = randomUUID(), jobId = randomUUID(), version = 'b'.repeat(64);
+    const secret = 'isolated-validation-protocol-fixture-secret-only-32';
+    const prompt = 'Exact reviewed fixture.';
+    const image = `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/ball.png')).toString('base64')}`;
+    const server = await validationModerator({
+        id, expiresAt: Date.now() + 3600_000, secret, version, directory, cases: [
+            { accountId, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt },
+            { accountId: randomUUID(), pixelSha256: 'a'.repeat(64), prompt }
+        ],
+        engine: {
+            input: async () => ({ decision: 'allow', decodeComplete: true }),
+            output: async () => ({ decision: 'allow', decodeComplete: true, codec: 'h264', pixelFormat: 'yuv420p', durationSeconds: 5.04, frameCount: 121, framesChecked: 121 })
+        }
+    });
+    t.after(async () => { await new Promise<void>(r => server.close(() => r())); await rm(directory, { recursive: true, force: true }); });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const root = `http://127.0.0.1:${address.port}`;
+    const request = async (payload: object) => {
+        const body = JSON.stringify({ jobId, accountId, validationScope: id, policyVersion: POLICY_VERSION, modelVersion: version, ...payload });
+        const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-live-validation': id, 'x-content-sha256': hash(body) };
+        const submission = await fetch(root + '/jobs/validate', { method: 'POST', headers, body });
+        assert.equal(submission.status, 202);
+        const ticket = await submission.json() as { id: string };
+        return { headers, poll: () => fetch(root + '/jobs/' + ticket.id, { headers }) };
+    };
+    const input = await request({ stage: 'input', image, prompt });
+    await until(async () => (await input.poll()).status === 200);
+    const bytes = Buffer.from('simulated output');
+    const output = await request({ stage: 'output', mime: 'video/mp4', video: bytes.toString('base64') });
+    const path = join(directory, jobId + '.mp4');
+    await until(() => readFile(path).then(file => file.equals(bytes), () => false));
+    const past = new Date(Date.now() - 6 * 60_000 - 1000);
+    await utimes(path, past, past);
+    await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(bytes), operatorApproved: true, reviewedAt: Date.now() }]));
+    const expired = await output.poll();
+    assert.equal(expired.status, 503);
+    assert.deepEqual(await expired.json(), { status: 'failed', digest: output.headers['x-content-sha256'] });
+    await assert.rejects(readFile(path), { code: 'ENOENT' });
+    assert.equal((await output.poll()).status, 503);
+});
+
+async function until(condition: () => Promise<boolean>) {
+    for (let i = 0; i < 60; i++) {
+        if (await condition()) return;
+        await new Promise(r => setTimeout(r, 50));
+    }
+    throw Error('Fixture job did not finish');
+}
 
 test('fixture measurement distinguishes a still ball from an untrackable object', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'slop-ball-metrics-'));
