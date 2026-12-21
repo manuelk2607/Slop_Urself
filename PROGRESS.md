@@ -47,7 +47,18 @@
   an den Encoder. Der Gradio-Schrittwert stammt aus dem gleichen Modell-Lock.
   Der erweiterte Gradio-Regressionstest prüft die echte H.264-Kodierung bei
   512×512 mit 121 Frames bei 24 fps und mindestens fünf Sekunden Dauer.
-  44 Producer-Tests bestanden. HF-Space zurück im Vorbereitungsmodus.
+  44 Producer-Tests bestanden. Ein zusätzlicher CPU-Durchlauf kodierte alle
+  drei erlaubten Größen (512×512, 640×480, 480×640) und wies eine abweichende
+  Größe ab. HF-Space zurück im Vorbereitungsmodus.
+- Manuell abgelesene ZeroGPU-Nutzung bei Manuel260702 nach dem Exportfehler
+  2,1 von 5 Minuten. Davor 1,1 Minuten. Noch rund 174 Restsekunden; jede
+  tatsächliche Zuteilung erfordert eine frische Prüfung des HF-Werts.
+- `8e98e98` und `080ec4a` auf dem Testzweig, Producer-Revision
+  `62e89fcbaa12f52ac2cee833dc7b034cb82b742a`. Neun HF-Dateien abgeglichen,
+  workerd, Typprüfung und Wrangler-Trockenlauf bestanden. GitHub-Lauf
+  [50756432890](https://github.com/manuelk2607/Slop_Urself/actions/runs/50756432890)
+  prüft `080ec4a`. Nächster Schritt: Runtime-Bereitschaft und CI bestätigen,
+  dann genau einen neuen Ballauftrag mit dem korrigierten Export ausführen.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
