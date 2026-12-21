@@ -117,6 +117,21 @@
   GPU-Auftrag und kein Worker-Deployment. Weiter erst mit zwei aktiven,
   eindeutig zugeordneten Testsitzungen und frisch geprüftem Gratiskontingent.
 
+### Präzision der Wan-Bildkodierung und Videodekodierung
+
+- Die offizielle Modellkarte und die Diffusers-Dokumentation verwenden
+  das Wan-Autoencoder-Modul in Float32 und die Rauschreduktion in BFloat16.
+  Der bisherige Kandidat lud auch den Autoencoder in BFloat16. Der
+  nächste Kandidat lädt die geprüften lokalen Autoencoder-Gewichte
+  direkt in Float32. Ein Start mit falscher Präzision wird abgewiesen.
+  Fester Prompt, Seed, 20 Schritte, Abmessungen, Ausgabeformat und
+  persönliche Kontingentprüfung bleiben gleich.
+  [Wan-Modellkarte](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers)
+  [Diffusers-Dokumentation](https://huggingface.co/docs/diffusers/en/api/pipelines/wan)
+- 45 Producer-Tests bestanden. Der neue CPU-Test prüft beide lokalen
+  Ladeaufrufe und weist Präzisionsdrift ab. Ob Bewegung und Laufzeit auf
+  ZeroGPU tatsächlich besser ausfallen, erfordert den echten Testclip.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`

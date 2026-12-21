@@ -5,6 +5,8 @@
   "declaredLicense": "apache-2.0",
   "pipeline": "WanPipeline",
   "inferencePipeline": "WanImageToVideoPipeline",
+  "vaeDtype": "float32",
+  "denoiserDtype": "bfloat16",
   "scheduler": "UniPCMultistepScheduler",
   "flowShift": 5,
   "frames": 121,

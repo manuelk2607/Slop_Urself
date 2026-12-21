@@ -14,9 +14,11 @@ hf_oauth_expiration_minutes: 15
 Controlled official Wan2.2 TI2V5B producer. Default startup is CPU-only and
 unready. It does not download weights or allocate a GPU automatically.
 
-The reviewed deployment package fixes code, weights, scheduler, 20 steps with reduced image dimensions,
-121 frames at24fps, bounded dimensions and a120-second large ZeroGPU ceiling.
-The ceiling is a hard timeout, **not a proven inference time or billing receipt**.
+The deployment package fixes the code, weights, scheduler, 20 denoising steps,
+121 frames at 24 fps and the allowed dimensions. The image encoder and video
+decoder share a float32 VAE. The denoiser uses bfloat16.
+The large ZeroGPU admission check requests up to 120 seconds of free quota.
+Actual duration and billed usage can differ.
 Requests require the caller's own HF identity and a signed moderated-input permit.
 No owner inference token, alternate model, LoRA or paid hardware fallback.
 

@@ -177,7 +177,7 @@ class OfficialTests(unittest.TestCase):
         lock=official.manifest()
         self.assertEqual(sum(f['bytes'] for f in lock['files']),34201418400)
         self.assertEqual(lock['declaredLicense'],'apache-2.0')
-        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
+        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(vaeDtype='bfloat16'),lambda d:d.update(denoiserDtype='float32'),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
             bad=copy.deepcopy(lock);change(bad)
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'lock.json';path.write_text(json.dumps(bad))
@@ -235,6 +235,34 @@ class OfficialTests(unittest.TestCase):
             pipe.return_value.frames = [[source]*121]
             with self.assertRaises(ValueError):
                 official.infer(pipe,source,'The ball bounces.',12,20,5)
+
+    def test_pipeline_loads_verified_local_vae_without_rounding_its_weights(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        dtype = SimpleNamespace(float32=object(), bfloat16=object())
+        vae = SimpleNamespace(dtype=dtype.float32, enable_tiling=Mock())
+        pipe = SimpleNamespace(vae=vae, transformer=SimpleNamespace(dtype=dtype.bfloat16), to=Mock())
+        diffusers = SimpleNamespace(
+            AutoencoderKLWan=SimpleNamespace(from_pretrained=Mock(return_value=vae)),
+            WanImageToVideoPipeline=SimpleNamespace(from_pretrained=Mock(return_value=pipe)),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            with patch.dict(sys.modules, {'torch':dtype,'diffusers':diffusers}), \
+                    patch.object(official,'verify_directory',return_value=path), patch.object(official,'validate_image_pipeline'):
+                self.assertIs(official.load_pipeline(path),pipe)
+                local = dict(local_files_only=True,use_safetensors=True,low_cpu_mem_usage=True,token=False)
+                diffusers.AutoencoderKLWan.from_pretrained.assert_called_once_with(
+                    directory,subfolder='vae',torch_dtype=dtype.float32,**local)
+                diffusers.WanImageToVideoPipeline.from_pretrained.assert_called_once_with(
+                    directory,vae=vae,torch_dtype=dtype.bfloat16,**local)
+                pipe.to.assert_called_once_with('cuda')
+                vae.enable_tiling.assert_called_once()
+                vae.dtype = dtype.bfloat16
+                with self.assertRaisesRegex(ValueError,'Inference precision drift'):
+                    official.load_pipeline(path)
 
     def test_unlisted_canonical_weights_cannot_override_the_locked_shard_index(self):
         with tempfile.TemporaryDirectory() as directory:

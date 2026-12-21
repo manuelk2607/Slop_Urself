@@ -19,7 +19,9 @@ def manifest(path=ROOT / "official-model-lock.json"):
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
             1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, INFERENCE_STEPS, 5, "large", 120):
         raise ValueError("Official recipe drift")
-    if (lock.get("inferencePipeline") != "WanImageToVideoPipeline" or lock.get("negativePrompt") != NEGATIVE_PROMPT
+    if (lock.get("inferencePipeline") != "WanImageToVideoPipeline"
+            or (lock.get("vaeDtype"), lock.get("denoiserDtype")) != ("float32", "bfloat16")
+            or lock.get("negativePrompt") != NEGATIVE_PROMPT
             or lock.get("inferenceSizes") != [list(size) for size in INFERENCE_SIZES.values()]):
         raise ValueError("Unreviewed image inference profile")
     files, names = lock.get("files"), set()
@@ -109,12 +111,17 @@ def load_pipeline(directory):
     lock = manifest()
     root = verify_directory(directory, lock)
     import torch
-    from diffusers import WanImageToVideoPipeline
-    pipe = WanImageToVideoPipeline.from_pretrained(str(root), local_files_only=True, use_safetensors=True,
-        torch_dtype=torch.bfloat16, low_cpu_mem_usage=True, token=False)
+    from diffusers import AutoencoderKLWan, WanImageToVideoPipeline
+    local_weights = dict(local_files_only=True, use_safetensors=True, low_cpu_mem_usage=True, token=False)
+    # Load the VAE directly in float32 so its weights are not first rounded to
+    # bfloat16. The same VAE encodes the input image and decodes the final clip.
+    vae = AutoencoderKLWan.from_pretrained(str(root), subfolder="vae", torch_dtype=torch.float32, **local_weights)
+    pipe = WanImageToVideoPipeline.from_pretrained(str(root), vae=vae, torch_dtype=torch.bfloat16, **local_weights)
     validate_image_pipeline(pipe)
     # ZeroGPU CUDA emulation at startup; no dynamically fetched AOTI/LoRA code.
     pipe.to("cuda")
+    if pipe.vae is not vae or pipe.vae.dtype != torch.float32 or pipe.transformer.dtype != torch.bfloat16:
+        raise ValueError("Inference precision drift")
     pipe.vae.enable_tiling()
     return pipe
 
