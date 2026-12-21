@@ -1,5 +1,31 @@
 # Slop Urself – Worlds-Integration
 
+## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
+
+- Kontingentzuordnung für die beiden tatsächlich erzeugten Clips in beiden
+  Richtungen belegt. Manuel2607 verlor beim Würfel 67 Sekunden und
+  Manuel260702 beim Ball laut eigener HF-Ablesung rund 66 Sekunden. Das
+  jeweils andere Konto blieb unverändert. Beide Clips sind länger als fünf
+  Sekunden. Beide verfehlten die sichtbare Sollbewegung. Der Ball bleibt
+  ohne Sichtfreigabe. Die klassische Zweierpartie ist nicht abgeschlossen.
+- `310f77f` und `040b15f` liegen auf `codex/wan-motion-candidate`.
+  308 App-Tests (ein optionaler Skip), 44 Wan-Tests, Frontend-/Worker-Build,
+  Typprüfung, Wrangler-Trockenlauf und workerd mit simulierten Anbietern
+  bestanden. GitHub [50753552732](https://github.com/manuelk2607/Slop_Urself/actions/runs/50753552732)
+  prüft `040b15f`. Der produktive Worker bleibt `8aa503c5-c15e-40be-816f-a4911f4c4e1e`.
+- Die vorherige Freigabe ist abgelaufen. Der kostenlose öffentliche Test-Space
+  wurde in den Vorbereitungsmodus gesetzt und alle neun freigegebenen
+  Quelldateien der Kandidatenrevision `34609f74330314f400d10c96e3ab646fa2964468`
+  vom Hub zurückgelesen und abgeglichen. Der neue Worker-Pin akzeptiert
+  ausschließlich diese Space-Revision im begrenzten Testpfad. Kein neuer
+  GPU-Auftrag, kein lokaler Modell-Download, keine öffentliche KI-Freigabe.
+- Nächste Aktion: tatsächliche Runtime-Revision und Modellbereitschaft
+  verifizieren. Bei bestandener Abnahme den einen bestehenden Ball-Testfall
+  mit 20 Schritten prüfen und vertikale Bewegung mit den bisherigen 4,81 px
+  bei 640 px Höhe vergleichen. Sichtprüfung und automatische Moderation
+  bleiben pro Ausgabe erforderlich. Allgemeine Medienmoderation und die
+  vollständige KI-Live-Partie sind weiterhin offen.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`
