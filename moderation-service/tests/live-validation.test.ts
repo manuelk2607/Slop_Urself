@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { createHash, randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { validationModerator } from '../src/live-validation.js';
 import { POLICY_VERSION } from '../src/policy.js';
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
@@ -40,15 +41,27 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const first = await request(input); assert.equal(first.post.status, 202);
     const ticket = await first.post.json() as { id: string };
     const get = (path: string, headers: HeadersInit) => fetch(root + path, { headers });
+    const receipts = () => {
+        const db = new DatabaseSync(join(directory, 'bindings.sqlite'), { readOnly: true });
+        try {
+            return db.prepare('SELECT job,status,duration_seconds,checked_frames FROM output_receipts').all().map(row => ({ ...row }));
+        } finally { db.close(); }
+    };
     const until = async (condition: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 50)); } throw Error('Fixture job did not finish'); };
     await until(async () => (await get('/jobs/' + ticket.id, first.headers)).status === 200);
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
+    assert.deepEqual(receipts(), []);
     const video = Buffer.from('synthetic HTTP protocol fixture, not a real safety qualification');
     const output = await request({ stage: 'output', mime: 'video/mp4', video: video.toString('base64') });
     assert.equal(output.post.status, 202); const outTicket = await output.post.json() as { id: string };
-    await until(async () => { try { return hash(await readFile(join(directory, jobId + '.mp4'))) === hash(video); } catch { return false; } });
+    await until(async () => {
+        if (receipts()[0]?.status !== 'review_required') return false;
+        return hash(await readFile(join(directory, jobId + '.mp4'))) === hash(video);
+    });
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
+    const awaitingReview = { job: jobId, status: 'review_required', duration_seconds: 5.04, checked_frames: 121 };
+    assert.deepEqual(receipts(), [awaitingReview]);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: 'f'.repeat(64), operatorApproved: true, reviewedAt: Date.now() }]));
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 202);
     options.engine.input = async () => { throw Error('provider failed'); };
@@ -70,6 +83,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
     assert.deepEqual(await readFile(otherFile), video);
     assert.deepEqual(await readFile(join(directory, jobId + '.mp4')), video);
+    assert.deepEqual(receipts(), [awaitingReview]);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(video), operatorApproved: true, reviewedAt: Date.now() }]));
     const approved = await get('/jobs/' + outTicket.id, output.headers); assert.equal(approved.status, 200);
@@ -78,5 +92,6 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(result.evaluationOnly, undefined); assert.equal(outputs, 1);
     await assert.rejects(readFile(join(directory, jobId + '.mp4')), { code: 'ENOENT' });
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 200);
+    assert.deepEqual(receipts(), [{ ...awaitingReview, status: 'approved' }]);
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });

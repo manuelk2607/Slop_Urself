@@ -64,6 +64,29 @@
   weiter gesperrt. Der nächste Ballauftrag ist beim Betreiber angefragt und
   darf genau einmal mit frischer Kontingentprüfung starten.
 
+### Unterbrochener Ball-Nachtest und dauerhafter Prüfstatus
+
+- Für Auftrag `df5363e5-6a18-4e88-a36f-56998208eda5` ist die echte
+  Eingabefreigabe in der lokalen SQLite-Bindung bestätigt. Nach der
+  Unterbrechung waren Prüfauftrag und etwaige Medien gemäß Löschfrist
+  entfernt. Ausgabedatei, Sollbewegung und zusätzlicher GPU-Verbrauch sind
+  für diesen Lauf nicht nachweisbar. Kein Folgeauftrag gestartet.
+- Die eng gefilterte historische Cloudflare-Abfrage antwortete mit HTTP 403.
+  HF zeigte den festgelegten Space auf kostenloser Hardware im Schlafmodus.
+  Das Testfenster ist am 21. Dezember um 11:03:57 UTC abgelaufen. Der
+  produktive Worker `47092c55-befc-49c7-b7f6-da14c4d8fa04` bestand erneut
+  alle 20 öffentlichen Prüfungen, einschließlich der allgemeinen KI-Sperre.
+- Der begrenzte Prüfdienst dokumentiert künftig in der vorhandenen lokalen
+  SQLite-Datei, ob die Ausgabe eingegangen, zurückgehalten, fehlgeschlagen,
+  zur Sichtprüfung bereit, freigegeben oder vor der Sichtprüfung abgelaufen
+  ist. Bei vollständig geprüften Ausgaben bleiben Dauer und Zahl der
+  geprüften Frames erhalten. Die Belege enthalten keine Medien, Prompts,
+  Profile oder Zugangsdaten. Die Medienlöschfrist bleibt bei sechs Minuten.
+- Nächster Live-Schritt: frische Sitzungen beider Testprofile, aktuelles
+  persönliches Restkontingent und ein neues begrenztes Testfenster mit dem
+  geprüften Prüfdienst. Erst dann den exakten Ball-Testfall prüfen.
+  Bewegungsqualität und vollständige klassische KI-Partie bleiben offen.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`

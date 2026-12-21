@@ -11,6 +11,7 @@ interface InputCase { accountId: string; pixelSha256: string; prompt: string }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
+type OutputStatus = 'review_required' | 'held' | 'failed' | 'approved' | 'review_expired';
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
@@ -31,6 +32,17 @@ export async function validationModerator(options: Options) {
     const bindings = new DatabaseSync(join(options.directory, 'bindings.sqlite'));
     await chmod(join(options.directory, 'bindings.sqlite'), 0o600);
     bindings.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS inputs (account TEXT PRIMARY KEY, job TEXT UNIQUE NOT NULL, allowed INTEGER NOT NULL DEFAULT 0);');
+    // At most one receipt per authorized fixture. It outlives the short media
+    // retention window and contains no media, account, prompt or credentials.
+    bindings.exec(`CREATE TABLE IF NOT EXISTS output_receipts (
+        job TEXT PRIMARY KEY, received_at INTEGER NOT NULL, status TEXT NOT NULL,
+        updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER
+    );`);
+    const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required', duration?: number, frames?: number) => {
+        bindings.prepare(`UPDATE output_receipts SET status=?, updated_at=?,
+            duration_seconds=coalesce(?,duration_seconds), checked_frames=coalesce(?,checked_frames)
+            WHERE job=? AND status=?`).run(status, Date.now(), duration ?? null, frames ?? null, job, previous);
+    };
     let busy = false, stopped = false;
     let nextCleanup = 0;
     const active = () => !stopped && options.expiresAt > Date.now();
@@ -41,7 +53,10 @@ export async function validationModerator(options: Options) {
             const path = reviewPath(job);
             try {
                 const file = await lstat(path);
-                if (now >= options.expiresAt || file.mtimeMs <= now - reviewRetentionMs) await rm(path, { force: true });
+                if (now >= options.expiresAt || file.mtimeMs <= now - reviewRetentionMs) {
+                    await rm(path, { force: true });
+                    recordOutput(job, 'review_expired', 'review_required');
+                }
             } catch (error) {
                 if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
             }
@@ -66,18 +81,22 @@ export async function validationModerator(options: Options) {
     };
     const outputReady = async (result: Record<string, unknown>) => {
         if (result.manualReviewPending !== true) return result;
+        if (!uuid(result.generationId)) return;
+        const receipt = bindings.prepare('SELECT status FROM output_receipts WHERE job=?').get(result.generationId);
+        if (receipt?.status === 'review_expired') return;
         let approvals: { jobId: string; sha256: string; operatorApproved: boolean; reviewedAt: number }[];
         try { approvals = JSON.parse(await readFile(join(options.directory, 'output-approvals.json'), 'utf8')); } catch { return; }
         if (!Array.isArray(approvals) || !approvals.some(a => a.jobId === result.generationId && a.sha256 === result.videoSha256 && a.operatorApproved === true
             && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now())) return;
-        if (!uuid(result.generationId)) return;
         await rm(reviewPath(result.generationId), { force: true });
+        recordOutput(result.generationId, 'approved', 'review_required');
         const { manualReviewPending: _, ...ready } = result;
         return { ...ready, decision: 'allow' };
     };
     const pump = async () => {
         if (busy || stopped) return; busy = true;
         let ticket: ReturnType<ModerationJobs['claim']>;
+        let outputJob: string | undefined;
         try {
             const now = Date.now();
             if (now >= nextCleanup) {
@@ -89,6 +108,7 @@ export async function validationModerator(options: Options) {
             ticket = jobs.claim(); if (!ticket) return;
             const data = ticket.input as Payload;
             await authorized(data);
+            if (data.stage === 'output') outputJob = data.jobId;
             const signal = AbortSignal.timeout(Math.max(1, Math.min(120_000, ticket.lease - Date.now())));
             const result = await (data.stage === 'input' ? options.engine.input(data.image!, data.prompt!, signal) : options.engine.output(data.video!, signal)) as Record<string, unknown>;
             signal.throwIfAborted(); await authorized(data);
@@ -103,8 +123,15 @@ export async function validationModerator(options: Options) {
                     review = { decision: 'review', manualReviewPending: true, generationId: data.jobId, videoSha256: hash(bytes), reviewAvailableAt: Date.now() };
                 }
             }
-            jobs.finish(ticket.id, ticket.run, { ...result, ...review, digest: ticket.digest, policyVersion: POLICY_VERSION, modelVersion: options.version, validationScope: options.id });
-        } catch { if (ticket!) jobs.finish(ticket.id, ticket.run); }
+            const finished = jobs.finish(ticket.id, ticket.run, { ...result, ...review, digest: ticket.digest, policyVersion: POLICY_VERSION, modelVersion: options.version, validationScope: options.id });
+            if (finished && outputJob) {
+                if (review.manualReviewPending === true) recordOutput(outputJob, 'review_required', 'received',
+                    result.durationSeconds as number, result.framesChecked as number);
+                else recordOutput(outputJob, 'held', 'received');
+            }
+        } catch {
+            if (ticket! && jobs.finish(ticket.id, ticket.run) && outputJob) recordOutput(outputJob, 'failed', 'received');
+        }
         finally { busy = false; if (stopped) { jobs.close(); bindings.close(); } }
     };
     const ticker = setInterval(() => { void pump(); }, 500); ticker.unref();
@@ -143,6 +170,11 @@ export async function validationModerator(options: Options) {
             if (data.policyVersion !== POLICY_VERSION || data.modelVersion !== options.version) throw new ValidationRejection('versions');
             await authorized(data, true);
             const job = jobs.create(digest, false, data);
+            if (data.stage === 'output') {
+                const now = Date.now();
+                bindings.prepare("INSERT OR IGNORE INTO output_receipts (job,received_at,status,updated_at) VALUES (?,?,'received',?)")
+                    .run(data.jobId, now, now);
+            }
             await deliver(job); void pump();
         } catch (error) {
             console.warn(JSON.stringify({ event: 'validation_moderation_rejected', phase: error instanceof ValidationRejection ? error.phase : 'service' }));
