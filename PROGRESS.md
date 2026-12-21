@@ -138,6 +138,19 @@
   App-Tests, Worker-Typprüfung und beide workerd-Prüfungen mit simulierten
   Anbietern bestanden. Der alte Producer-Pin wird im Integrationstest
   vor dem Upload zurückgewiesen. Das Spiel bleibt produktiv gesperrt.
+- Hugging Face meldet die neue Revision auch als tatsächlich laufende
+  Runtime auf `zero-a10g`. `/healthz` bestätigt das festgelegte Modell
+  geladen im Vorbereitungsmodus. Die Initialisierung prüft beide
+  Rechentypen vor der GPU-Registrierung. Kein Videoauftrag und kein
+  Cloudflare-Deployment.
+- [GitHub CI 50838305708](https://github.com/manuelk2607/Slop_Urself/actions/runs/50838305708)
+  auf `6660409` vollständig erfolgreich (Safety/CPU, Chromium, macOS
+  WebKit). Alle 20 öffentlichen Produktions-Smoke-Checks auf Worker
+  `47092c55-befc-49c7-b7f6-da14c4d8fa04` bestanden, einschließlich der
+  Sperre öffentlicher KI-Aufträge. Die Testsitzungen beider Profile und
+  ein neues befristetes Testfenster fehlen für den nächsten realen
+  Auftrag. Die sichtbare Umsetzung des Prompts und die vollständige
+  KI-Partie sind weiterhin offen.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
