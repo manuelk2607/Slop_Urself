@@ -23,9 +23,11 @@ const createVideo = async (page: Page, prompt: string) => {
     assert.ok((await page.locator('#secretTask').innerText()).length > 10);
     await page.locator('#promptInput').fill(prompt); await page.locator('#uploadButton').click();
     await Promise.all(pages.map(p => visible(p, 'screenVoting')));
-    // This suite tests voting variants. Confirm the preview without waiting
-    // for native playback or the 45-second preview deadline.
-    await page.locator('#finishPreviewButton').click();
+    // Let the server confirm the preview before testing the vote variants.
+    // Use keyboard activation so playback controls cannot intercept a click.
+    const finishPreview = page.getByRole('button', { name: 'Vorschau beenden – Ergebnis freigeben' });
+    await finishPreview.press('Enter');
+    await finishPreview.waitFor({ state: 'hidden' });
 };
 const rate = async (page: Page, task: number, fun: number, guess = '') => {
     await page.locator('#guessInput').fill(guess);

@@ -98,6 +98,14 @@ try {
     await visible(host, 'screenRoomLobby');
     assert.equal(await host.locator('#roomRoundCountInput').inputValue(), '1');
     const code = await host.locator('#displayRoomCode').innerText();
+    await host.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+            async writeText(value: string) { document.body.dataset.testClipboard = value; }
+        } });
+    });
+    await host.getByRole('button', { name: 'Code kopieren', exact: true }).click();
+    await host.waitForFunction(() => document.body.dataset.testClipboard !== undefined);
+    assert.equal(await host.locator('body').getAttribute('data-test-clipboard'), code);
     for (const [page, name] of [[guest, 'Guest'], [third, 'Third']] as const) {
         await page.locator('#usernameInput').fill(name);
         await page.locator('#roomCodeInput').fill(code);
