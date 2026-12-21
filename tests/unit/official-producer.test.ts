@@ -11,7 +11,7 @@ import {VIDEO_NEGATIVE_PROMPT} from '../../src/shared/video-prompt';
 import {verifyWanParameters,ProviderTrustError} from '../../src/ai/provider-trust';
 test('official provider is explicit, has a different recipe and cannot inherit old economy/fallback modes',()=>{
     const config={AI_PROVIDER_CHAIN:'wan22-official'};
-    assert.equal(providerSteps('wan22-official'),20);assert.equal(providerGpuSeconds('wan22-official',config),120);
+    assert.equal(providerSteps('wan22-official'),28);assert.equal(providerGpuSeconds('wan22-official',config),120);
     assert.equal(providerGpuSeconds('wan22-official',{...config,LTX_DURATION:'8'}),Infinity);
     assert.deepEqual(parseProviderChain('wan22-official'),['wan22-official']);
     for(const q of ['auto','quality','economy'] as const)assert.equal(qualityConfig(config,q).AI_PROVIDER_CHAIN,'wan22-official');
@@ -35,7 +35,7 @@ test('actual Worker-compatible permit verifies in Python and is bound to persona
     // Credentials are synthetic. No network, model loading or GPU invocation.
     const result=execFileSync('python3',['-c',`import sys,json,hashlib;sys.path.insert(0,'wan-service');from jobs import validate_permit;d=json.loads(sys.stdin.read());print(validate_permit(d['token'],d['secret'],'account-a',hashlib.sha256(bytes([1,2,3])).hexdigest(),'The ball bounces.',12))`],{input:JSON.stringify({token,secret:key}),encoding:'utf8'}).trim();
     assert.match(result,/^[a-f0-9-]{36}$/);
-    const payload=JSON.parse(Buffer.from(token.split('.')[0],'base64url').toString());assert.equal(payload.subject,'account-a');assert.equal(payload.steps,20);
+    const payload=JSON.parse(Buffer.from(token.split('.')[0],'base64url').toString());assert.equal(payload.subject,'account-a');assert.equal(payload.steps,28);
     await assert.rejects(officialPermit('short','account-a',image,'benign',12));
     assert.notEqual(token,await officialPermit(key,'account-b',image,'The ball bounces.',12));
 });

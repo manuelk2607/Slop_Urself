@@ -203,12 +203,12 @@ class OfficialTests(unittest.TestCase):
 
     def test_official_profile_is_not_silently_four_steps_or_shorter_video(self):
         args=official.parameters('The ball bounces.',640,640,12)
-        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,20))
+        self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,28))
         self.assertEqual(args['negative_prompt'], official.NEGATIVE_PROMPT)
         for source,target in [((640,640),(512,512)),((832,624),(640,480)),((624,832),(480,640))]:
             params=official.parameters('The ball bounces.',*source,12)
             self.assertEqual((params['width'],params['height']),target)
-        for steps,duration in [(4,5),(8,5),(12,5),(20,2),(50,5),(True,5)]:
+        for steps,duration in [(4,5),(8,5),(12,5),(20,5),(28,2),(50,5),(True,5)]:
             with self.assertRaises(ValueError):official.parameters('The ball bounces.',640,640,12,steps,duration)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):official.load_pipeline(directory)
@@ -226,7 +226,7 @@ class OfficialTests(unittest.TestCase):
         torch = SimpleNamespace(Generator=Mock(return_value=generator))
         pipe = Mock(return_value=SimpleNamespace(frames=[[resized]*121]))
         with patch.dict(sys.modules, {'torch':torch,'PIL':pil}):
-            self.assertEqual(len(official.infer(pipe,source,'The ball bounces.',12,20,5)),121)
+            self.assertEqual(len(official.infer(pipe,source,'The ball bounces.',12,28,5)),121)
             source.resize.assert_called_once_with((512,512),resample=1)
             generator.manual_seed.assert_called_once_with(12)
             self.assertIs(pipe.call_args.kwargs['image'],resized)
@@ -234,7 +234,7 @@ class OfficialTests(unittest.TestCase):
             self.assertEqual(pipe.call_args.kwargs['negative_prompt'],official.NEGATIVE_PROMPT)
             pipe.return_value.frames = [[source]*121]
             with self.assertRaises(ValueError):
-                official.infer(pipe,source,'The ball bounces.',12,20,5)
+                official.infer(pipe,source,'The ball bounces.',12,28,5)
 
     def test_pipeline_loads_verified_local_vae_without_rounding_its_weights(self):
         import sys

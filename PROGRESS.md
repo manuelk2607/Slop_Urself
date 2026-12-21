@@ -1,5 +1,21 @@
 # Slop Urself – Worlds-Integration
 
+## 21. Dezember 2026 – Wan-Kandidat mit 28 Schritten
+
+- Der tatsächliche Test mit 20 Schritten und Float32-VAE exportierte
+  5,041667 Sekunden. Der Ball zitterte. Manuel260702 verbrauchte rund
+  66 Sekunden, Manuel2607 blieb bei 300 Sekunden.
+- Für den nächsten vergleichbaren Test sind 28 Rauschreduktionsschritte
+  festgelegt. Eine lineare Hochrechnung des bisherigen Verbrauchs ergibt
+  rund 92 Sekunden. Die Auftragsprüfung reserviert weiter 120 Sekunden
+  persönliches Gratiskontingent. Die Hochrechnung ist weder Laufzeitbeleg
+  noch garantierte Abrechnungsgrenze. Prompt, Seed, Größe, Bildrate,
+  Modellgewichte und Moderation bleiben für den Vergleich gleich.
+  [Diffusers-Referenz](https://huggingface.co/docs/diffusers/en/api/pipelines/wan)
+- Der Kandidat enthält die veröffentlichte Raumcode-Korrektur aus main.
+  308 App-Tests (ein optionaler Skip), 45 Producer-Tests, Build und
+  Worker-Typprüfung bestanden. Die neue Bewegung ist noch ungemessen.
+
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
 - Kontingentzuordnung für die beiden tatsächlich erzeugten Clips in beiden

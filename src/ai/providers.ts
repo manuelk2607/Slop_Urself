@@ -1,4 +1,4 @@
-export const OFFICIAL_WAN_STEPS = 20;
+export const OFFICIAL_WAN_STEPS = 28;
 export type Provider = 'wan' | 'wan22' | 'wan22-fast' | 'wan22-official' | 'ltx';
 export type GenerationQuality = 'auto' | 'quality' | 'economy';
 export interface ProviderConfig {

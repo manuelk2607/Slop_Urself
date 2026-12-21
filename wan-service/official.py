@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent
 MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 MODEL_REVISION = "b8fff7315c768468a5333511427288870b2e9635"
-INFERENCE_STEPS = 20
+INFERENCE_STEPS = 28
 INFERENCE_SIZES = {(832, 624): (640, 480), (624, 832): (480, 640), (640, 640): (512, 512)}
 NEGATIVE_PROMPT = "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark"
 
