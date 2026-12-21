@@ -12,19 +12,26 @@
   308 App-Tests (ein optionaler Skip), 44 Wan-Tests, Frontend-/Worker-Build,
   Typprüfung, Wrangler-Trockenlauf und workerd mit simulierten Anbietern
   bestanden. GitHub [50753552732](https://github.com/manuelk2607/Slop_Urself/actions/runs/50753552732)
-  prüft `040b15f`. Der produktive Worker bleibt `8aa503c5-c15e-40be-816f-a4911f4c4e1e`.
+  für `040b15f` vollständig grün in Chromium, WebKit und Safety-CPU.
 - Die vorherige Freigabe ist abgelaufen. Der kostenlose öffentliche Test-Space
   wurde in den Vorbereitungsmodus gesetzt und alle neun freigegebenen
   Quelldateien der Kandidatenrevision `34609f74330314f400d10c96e3ab646fa2964468`
   vom Hub zurückgelesen und abgeglichen. Der neue Worker-Pin akzeptiert
   ausschließlich diese Space-Revision im begrenzten Testpfad. Kein neuer
   GPU-Auftrag, kein lokaler Modell-Download, keine öffentliche KI-Freigabe.
-- Nächste Aktion: tatsächliche Runtime-Revision und Modellbereitschaft
-  verifizieren. Bei bestandener Abnahme den einen bestehenden Ball-Testfall
-  mit 20 Schritten prüfen und vertikale Bewegung mit den bisherigen 4,81 px
-  bei 640 px Höhe vergleichen. Sichtprüfung und automatische Moderation
-  bleiben pro Ausgabe erforderlich. Allgemeine Medienmoderation und die
-  vollständige KI-Live-Partie sind weiterhin offen.
+- Runtime-Revision, Modellinitialisierung, kostenlose Hardware und
+  moderierte Prüfbereitschaft wurden bestätigt. Der befristete Test ist
+  auf Worker `76bdfc2e-5c25-410e-abf1-b6095d189453` aus `040b15f`
+  ausschließlich für die beiden bekannten Profile und synthetischen Testfälle
+  bis 10:46 UTC aktiv. Rücknahmeversion `8aa503c5-c15e-40be-816f-a4911f4c4e1e`.
+  20 Produktionsprüfungen bestanden; übrige Uploads weiterhin gesperrt.
+  Anonyme Auftragsabfrage HTTP 401. Noch kein neuer GPU-Auftrag.
+- Nächste Aktion: als Manuel_Test in einer klassischen Zweierlobby genau
+  einmal den freigegebenen Ball-Testfall absenden. Ausgabe in der privaten
+  Moderationsablage prüfen und vertikale Bewegung mit bisher 0,75 % der
+  Bildhöhe vergleichen. Sichtprüfung und automatische Moderation bleiben
+  pro Ausgabe erforderlich. Allgemeine Medienmoderation und die vollständige
+  KI-Live-Partie sind weiterhin offen.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
