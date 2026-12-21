@@ -212,9 +212,12 @@
   waren die Kopierprüfung, Chromium und Safety/CPU grün. WebKit blieb im
   späteren Variantentest an der noch nicht bestätigten Vorschau stehen.
   `0d85065` aktiviert die Vorschau dort per Tastatur und wartet auf die
-  bestätigte UI. Gezielter Variantentest in WebKit bestanden. Veröffentlichung
-  getrennt von der Wan-Abnahme nach vollständiger Prüfung des
-  [Folgecommits](https://github.com/manuelk2607/Slop_Urself/actions/runs/50895122673).
+  bestätigte UI. Gezielter Variantentest in WebKit und vollständige
+  [GitHub CI](https://github.com/manuelk2607/Slop_Urself/actions/runs/50895122673)
+  bestanden. `0d85065` auf main und als Worker
+  `858b1332-d477-480b-92ed-a75ea55e4be6` veröffentlicht.
+  Die beiden Beschriftungen und 20 Produktionsprüfungen sind bestätigt.
+  Die allgemeine KI-Sperre bleibt aktiv.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
