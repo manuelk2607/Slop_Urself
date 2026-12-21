@@ -196,9 +196,12 @@
   Manuel260702 wurden laut HF-Anzeige 1,1 von 5 Minuten verbraucht
   (rund 66 Sekunden, auf Zehntelminuten gerundet). Manuel2607 blieb
   bei 300 Sekunden. Die Nachprüfung bestätigt erneut die Zuordnung zum
-  erstellenden Konto. Kein Folgeauftrag. HF hat die Rückkehr in den
-  Vorbereitungsmodus angenommen. Keine vollständige KI-Partie und keine
-  allgemeine Freigabe.
+  erstellenden Konto. Kein Folgeauftrag. Die Sichtdatei wurde nach Ablauf
+  der Frist gelöscht. Der HF-Space bestätigt Vorbereitungsmodus und
+  deaktivierte Generierung. Cloudflare ist auf
+  `47092c55-befc-49c7-b7f6-da14c4d8fa04` zurückgestellt. Dort bestanden
+  erneut alle 20 öffentlichen Prüfungen. Keine vollständige KI-Partie und
+  keine allgemeine Freigabe.
 - Unabhängige Lobby-Korrektur `e7dd339` und Testkorrektur `36b43a8`
   auf `codex/copy-room-code`:
   „Code kopieren“ und „Copy code“ kopieren den reinen Raumcode. Build und
@@ -210,7 +213,8 @@
   späteren Variantentest an der noch nicht bestätigten Vorschau stehen.
   `0d85065` aktiviert die Vorschau dort per Tastatur und wartet auf die
   bestätigte UI. Gezielter Variantentest in WebKit bestanden. Veröffentlichung
-  getrennt von der Wan-Abnahme nach vollständiger Prüfung des Folgecommits.
+  getrennt von der Wan-Abnahme nach vollständiger Prüfung des
+  [Folgecommits](https://github.com/manuelk2607/Slop_Urself/actions/runs/50895122673).
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
