@@ -733,9 +733,8 @@ copyRoomCodeButton.addEventListener('click', async () => {
     if (!roomCode || roomCode === '----') return;
 
     try {
-        const invitation = new URL('/', location.origin); invitation.searchParams.set('room', roomCode);
-        await navigator.clipboard.writeText(invitation.href);
-        showRoomNotice(() => t("invitationCopied", roomCode));
+        await navigator.clipboard.writeText(roomCode);
+        showRoomNotice(() => t("roomCodeCopied", roomCode));
     } catch {
         showRoomNotice(() => t("roomCodeValue", roomCode));
     }
