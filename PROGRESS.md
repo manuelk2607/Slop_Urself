@@ -57,8 +57,12 @@
   `62e89fcbaa12f52ac2cee833dc7b034cb82b742a`. Neun HF-Dateien abgeglichen,
   workerd, Typprüfung und Wrangler-Trockenlauf bestanden. GitHub-Lauf
   [50756432890](https://github.com/manuelk2607/Slop_Urself/actions/runs/50756432890)
-  prüft `080ec4a`. Nächster Schritt: Runtime-Bereitschaft und CI bestätigen,
-  dann genau einen neuen Ballauftrag mit dem korrigierten Export ausführen.
+  für `080ec4a` vollständig grün in Chromium, WebKit und Safety-CPU.
+  Exakte HF-Runtime und Modellbereitschaft bestätigt. Worker
+  `47092c55-befc-49c7-b7f6-da14c4d8fa04` ist für die befristete Prüfung
+  veröffentlicht und besteht 20 Produktionsprüfungen. Allgemeine Generierung
+  weiter gesperrt. Der nächste Ballauftrag ist beim Betreiber angefragt und
+  darf genau einmal mit frischer Kontingentprüfung starten.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
