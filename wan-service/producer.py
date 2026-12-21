@@ -118,12 +118,14 @@ def infer(pipe, image, prompt, seed, steps, negative_prompt):
     return result
 
 
-def write_video(frames, path, expected_frames=81, fps=16):
+def write_video(frames, path, expected_frames=81, fps=16, *, expected_size=None):
     if (expected_frames, fps) not in ((81, 16), (121, 24)) or len(frames) != expected_frames or Path(path).suffix != ".mp4":
         raise ValueError("Expected a fixed frame/fps recipe and MP4 output")
-    import imageio_ffmpeg
     width, height = frames[0].size
-    parameters("Validate output dimensions", width, height, 0, 8)
+    allowed_sizes = (expected_size,) if expected_size is not None else BOUNDED_SIZES
+    if (width, height) not in allowed_sizes:
+        raise ValueError("Frame dimensions do not match the reviewed output size")
+    import imageio_ffmpeg
     if frames[0].mode != "RGB":
         raise ValueError("Expected RGB frames")
     writer = imageio_ffmpeg.write_frames(str(path), (width, height), fps=fps, codec="libx264",

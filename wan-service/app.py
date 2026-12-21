@@ -454,7 +454,7 @@ def build_app():
             with Image.open(path) as decoded:
                 if decoded.format!='PNG' or getattr(decoded,'n_frames',1)!=1:
                     raise ValueError('Expected one decoded PNG')
-                parameters(prompt,*decoded.size,seed,steps,duration_seconds)
+                profile=parameters(prompt,*decoded.size,seed,steps,duration_seconds)
                 decoded.load(); image=decoded.convert('RGB')
             stage='moderated_permit'
             job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
@@ -487,7 +487,8 @@ def build_app():
         try:
             frames=gpu(image,prompt,seed,steps,duration_seconds)
             stage='encode'
-            write_video(frames,video,expected_frames=121,fps=24)
+            write_video(frames,video,expected_frames=profile['num_frames'],fps=lock['fps'],
+                expected_size=(profile['width'],profile['height']))
             if video.stat().st_size>15*1024*1024:
                 video.unlink(missing_ok=True);raise ValueError('Oversized output')
             stage='private_result'
@@ -514,7 +515,7 @@ def build_app():
     with gr.Blocks(delete_cache=(MEDIA_SWEEP_SECONDS, MEDIA_TTL_SECONDS)) as demo:
         gr.Markdown('Controlled Wan producer. The game provides moderation, personal authorization and signed requests.')
         fields=[gr.JSON(label='Uploaded image'),gr.Textbox(label='Exact moderated prompt'),gr.Number(value=1,precision=0,label='Seed'),
-            gr.Number(value=12,precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
+            gr.Number(value=lock['steps'],precision=0,label='Steps'),gr.Number(value=5,label='Seconds'),gr.Textbox(label='Signed permit')]
         gr.Button('Generate authorized request').click(generate_video,inputs=fields,outputs=gr.JSON(),api_name='generate_video',concurrency_limit=1)
         if browser_preflight:
             gr.Markdown('Open this Space on huggingface.co, sign in, then check the browser context. This uses no GPU.')

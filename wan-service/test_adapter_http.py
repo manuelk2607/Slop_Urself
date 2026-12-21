@@ -449,6 +449,7 @@ class AdapterTests(unittest.TestCase):
     def test_scoped_signed_transport_blocks_swaps_and_anonymous_context_before_upload(self):
         import app,base64,hmac,io,json,uuid
         import gradio as gr
+        import imageio_ffmpeg
         from fastapi.testclient import TestClient
         from gradio.context import LocalContext
         from PIL import Image
@@ -474,8 +475,8 @@ class AdapterTests(unittest.TestCase):
                   patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',side_effect=lambda auth,**kw:
                       {'id':'account-a','name':'canonical-a'} if kw.get('include_username') else ('account-a' if auth==bearer else 'account-b')),
                   patch.object(app,'require_free_gpu_quota') as quota,patch.object(app,'claim_on_game') as claim,
-                  patch.object(app,'write_video',side_effect=lambda _,file,**kw:file.write_bytes(b'local-fixture')),
-                  patch.object(app,'infer') as infer,patch.object(app,'print',create=True) as diagnostic):
+                  patch.object(app,'infer',return_value=[Image.new('RGB',(512,512),'yellow')]*121) as infer,
+                  patch.object(app,'print',create=True) as diagnostic):
                 api,ready=app.build_app()
                 self.assertTrue(ready)
                 invalid=[{'x-slop-wan-transport':''},{'authorization':'Bearer foreign'}, {'x-hf-authorization':'Bearer foreign'},
@@ -519,6 +520,16 @@ class AdapterTests(unittest.TestCase):
                     self.assertTrue(any(event.get('msg')=='process_completed' and event.get('success') for event in events),events)
                     quota.assert_called_once_with(bearer,120);claim.assert_called_once_with(token);infer.assert_called_once()
                     self.assertFalse(Path(uploaded.json()[0]).exists())
+                    clip=str(Path(root)/'private'/(job+'.mp4'))
+                    frame_count,duration=imageio_ffmpeg.count_frames_and_secs(clip)
+                    self.assertEqual(frame_count,121)
+                    self.assertGreaterEqual(duration,5)
+                    video=imageio_ffmpeg.read_frames(clip)
+                    try:
+                        metadata=next(video)
+                        self.assertEqual((metadata['size'],metadata['fps'],metadata['codec']),((512,512),24,'h264'))
+                    finally:
+                        video.close()
                 request=gr.Request(headers=headers);context=LocalContext.request.set(request)
                 try:
                     with patch.dict(os.environ,{'SYSTEM':'spaces'}),patch.object(app,'scheduler_proxy_token',return_value=headers['x-ip-token']) as scheduler:
@@ -537,7 +548,7 @@ class AdapterTests(unittest.TestCase):
         from jobs import media_capability
         calls=[]
         def fake_infer(*args):
-            calls.append('fixture-inference');return [Image.new('RGB',(640,640),'yellow')]*121
+            calls.append('fixture-inference');return [Image.new('RGB',(512,512),'yellow')]*121
         spaces=types.SimpleNamespace(GPU=lambda **kwargs:lambda fn:fn)
         with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False'}),patch.dict(sys.modules,{'spaces':spaces}),patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'infer',side_effect=fake_infer),patch.object(app,'hf_subject',return_value='account-a'),patch.object(app,'claim_on_game') as claim:
             upload=Path(root)/'uploads';upload.mkdir();image=upload/'image.png';Image.new('RGB',(640,640),'yellow').save(image)

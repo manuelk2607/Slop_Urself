@@ -33,6 +33,22 @@
   pro Ausgabe erforderlich. Allgemeine Medienmoderation und die vollständige
   KI-Live-Partie sind weiterhin offen.
 
+### Balltest mit 20 Schritten und Korrektur des MP4-Exports
+
+- Auftrag `0acd73ba-9073-4026-aa02-c19010026a13`, Raum mit den vorgesehenen
+  Testprofilen, Worker `76bdfc2e-5c25-410e-abf1-b6095d189453`. Die echte
+  Eingabeprüfung hat freigegeben. Hugging Face meldete 20/20 Schritte in
+  45 Sekunden und danach `validation_output_failed` im Schritt `encode`.
+  Keine Ausgabe beim Moderationsdienst. Die Qualität lässt sich aus diesem
+  Lauf nicht bewerten. Der Auftrag wurde beendet und nicht wiederholt.
+- Ursache im MP4-Export nachvollzogen: Er verwendete die alte Liste für
+  Eingabebilder auch für die verkleinerten Ausgabe-Frames. Der Adapter reicht
+  jetzt Bildgröße, Bildanzahl und Bildrate aus der geprüften Modellkonfiguration
+  an den Encoder. Der Gradio-Schrittwert stammt aus dem gleichen Modell-Lock.
+  Der erweiterte Gradio-Regressionstest prüft die echte H.264-Kodierung bei
+  512×512 mit 121 Frames bei 24 fps und mindestens fünf Sekunden Dauer.
+  44 Producer-Tests bestanden. HF-Space zurück im Vorbereitungsmodus.
+
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 
 - Produktiv bestätigt: Worker `f614a407-bf9b-439a-96b3-9aea254b4a48`
