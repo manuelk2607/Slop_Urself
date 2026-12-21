@@ -164,7 +164,7 @@
   genehmigter Eingaben ohne externe Modellanfrage bestanden. Für Commit
   `4660c9c` ist Safety/CPU in
   [GitHub CI 50890274102](https://github.com/manuelk2607/Slop_Urself/actions/runs/50890274102)
-  grün. Die Browserjobs liefen beim letzten Abruf noch. Der
+  grün, ebenso Chromium und macOS WebKit. Der
   kostenlose HF-Space hat weiterhin Revision
   `edb01d861a8c4fd58522651d7429b861579fd937` geladen und meldet
   Vorbereitungsmodus. Kein GPU-Auftrag und kein Cloudflare-Deployment.
@@ -179,18 +179,21 @@
   `edb01d861a8c4fd58522651d7429b861579fd937` ist mit der Kampagne bis
   22:27 UTC aktiv. HF bestätigt `RUNNING` auf `zero-a10g` und das
   geladene Modell. Noch kein GPU-Auftrag.
-- Der Betreiber meldet einen neuen Raum. Persönliche Restkontingente,
-  Bestätigung beider Profile und Cloudflare-Anmeldung stehen aus.
-  Aktueller Produktionsworker weiterhin
-  `47092c55-befc-49c7-b7f6-da14c4d8fa04`. Build und Wrangler-Trockenlauf
-  für die befristete Fassung bestanden. Nächster Schritt ist der Abgleich
-  dieser Punkte, danach die begrenzte Veröffentlichung und ein einziger
-  neuer Ballauftrag. Die allgemeine KI-Sperre bleibt aktiv.
-- Unabhängige Lobby-Korrektur `e7dd339` auf `codex/copy-room-code`:
+- Die befristete Fassung aus `4660c9c` ist als produktiver Worker
+  `dd2ba5f5-9bc9-4658-a61e-2c62cd0e7893` verifiziert. Build, Wrangler-
+  Trockenlauf und 20 öffentliche Produktionsprüfungen bestanden.
+  Anonyme Prüfstatusabfrage HTTP 401 und allgemeine KI-Sperre aktiv.
+  Vorherige Version `47092c55-befc-49c7-b7f6-da14c4d8fa04` als Rückkehrpunkt.
+  Der Betreiber meldet einen neuen Raum. Vor dem einen Ballauftrag
+  stehen Bestätigung beider Profile nach Reload und frische persönliche
+  Restkontingente aus.
+- Unabhängige Lobby-Korrektur `e7dd339` und Testkorrektur `36b43a8`
+  auf `codex/copy-room-code`:
   „Code kopieren“ und „Copy code“ kopieren den reinen Raumcode. Build und
   gezielte Browserprüfungen in Chromium und WebKit, jeweils auf Deutsch
-  und Englisch, bestanden. Der vollständige
-  [GitHub-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/50892147001)
+  und Englisch, bestanden. Der Mehrspieler-Browsertest besteht lokal
+  mit beiden Browsern. Der vollständige
+  [GitHub-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/50893073137)
   läuft noch. Veröffentlichung getrennt von der laufenden Wan-Abnahme.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
