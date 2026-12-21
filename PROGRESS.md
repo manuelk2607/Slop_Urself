@@ -131,6 +131,13 @@
 - 45 Producer-Tests bestanden. Der neue CPU-Test prüft beide lokalen
   Ladeaufrufe und weist Präzisionsdrift ab. Ob Bewegung und Laufzeit auf
   ZeroGPU tatsächlich besser ausfallen, erfordert den echten Testclip.
+- Code `89ac435` im kostenlosen Prüf-Space als Revision
+  `edb01d861a8c4fd58522651d7429b861579fd937` veröffentlicht. Alle neun
+  freigegebenen Dateien vom Hub zurückgelesen und abgeglichen. Der
+  Testzweig akzeptiert ausschließlich die neue Revision. 13 gezielte
+  App-Tests, Worker-Typprüfung und beide workerd-Prüfungen mit simulierten
+  Anbietern bestanden. Der alte Producer-Pin wird im Integrationstest
+  vor dem Upload zurückgewiesen. Das Spiel bleibt produktiv gesperrt.
 
 ## 20. Dezember 2026 – Wiederverbindung nach dem Phasenwechsel
 

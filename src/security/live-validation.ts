@@ -8,7 +8,7 @@ export const VALIDATION_PAIR = [
     { pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'The yellow ball bounces gently in place. Static camera.', seed: 1 },
     { pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'The red cube slowly rotates in place. Static camera.', seed: 2 }
 ] as const;
-export const VALIDATION_PRODUCER_REVISION = '62e89fcbaa12f52ac2cee833dc7b034cb82b742a';
+export const VALIDATION_PRODUCER_REVISION = 'edb01d861a8c4fd58522651d7429b861579fd937';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
