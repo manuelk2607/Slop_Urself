@@ -1,5 +1,25 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
+
+- „KI-Konto“ zeigt das persönliche Restkontingent auch während einer
+  laufenden Partie an. Währenddessen zeigt der Dialog nur den Kontostand
+  und den Hinweis auf Lobby und Spielende. Neue oder getrennte Verbindungen
+  bleiben den bisherigen Kontoverwaltungsphasen vorbehalten.
+- 308 lokale Anwendungstests (ein optionaler Skip), Build, Worker-
+  Typprüfung und Wrangler-Trockenlauf bestanden. Chromium und WebKit
+  bestätigten in der lokalen Mehrspielerprüfung getrennte Restwerte
+  für Ersteller und Mitspieler, ausschließlich einen lesenden Kontoabruf
+  beim Öffnen sowie die wieder verfügbare Kontoverwaltung nach Spielende.
+  Der geprüfte Commit `2ab8f9d` ist auf `main`.
+  [GitHub-Testlauf 50985706862](https://github.com/manuelk2607/Slop_Urself/actions/runs/50985706862)
+- Cloudflare-Version `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` ist live.
+  Rücknahmeversion `858b1332-d477-480b-92ed-a75ea55e4be6`. Alle 20
+  öffentlichen Produktionsprüfungen bestanden. Das ausgelieferte
+  JavaScript stimmt bytegenau mit dem geprüften Build überein. Das erneute
+  Öffnen des angemeldeten Safari-Spielfensters lief ins Zeitlimit.
+  Öffentliche KI-Generierung bleibt gesperrt.
+
 ## 21. Dezember 2026 – Wan-Kandidat mit 28 Schritten
 
 - Der tatsächliche Test mit 20 Schritten und Float32-VAE exportierte

@@ -81,7 +81,6 @@ try {
     assert.deepEqual(await remaining(), [300, 300]);
     const upload = async (page: Page) => {
         await page.locator('#creatorControls').waitFor({ state: 'visible' });
-        assert.equal(await page.locator('#hfAccountButton').isDisabled(), true);
         await page.locator('#imageInput').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: png });
         await page.locator('#imagePreview').waitFor({ state: 'visible' });
         await page.locator('#promptInput').fill('The subject waves.'); await page.locator('#uploadButton').click();
@@ -91,10 +90,29 @@ try {
             return video.readyState >= 2 && video.duration >= 5 && video.currentTime > 0.3 && !video.error;
         })));
     };
+    const readBudgetDuringMatch = async (page: Page, account: string, seconds: number) => {
+        const requests: string[] = [];
+        const collect = (request: import('playwright').Request) => {
+            const pathname = new URL(request.url()).pathname;
+            if (pathname.startsWith('/api/hf')) requests.push(`${request.method()} ${pathname}`);
+        };
+        page.on('request', collect);
+        try {
+            await page.locator('#hfAccountButton').click();
+            await page.locator('#hfMatchHint').waitFor({ state: 'visible' });
+            await page.locator('#hfStatus').filter({ hasText: `${account} · ${seconds} / 300 GPU-Sekunden` }).waitFor();
+            assert.equal(await page.locator('#hfManagement').isVisible(), false);
+            await page.locator('#hfCloseButton').click();
+            assert.deepEqual(requests, ['GET /api/hf']);
+        } finally { page.off('request', collect); }
+    };
     for (let round = 1; round <= 2; round++) {
         await upload(host);
         assert.deepEqual(await remaining(), [300 - 70 * round, 300 - 70 * (round - 1)]);
-        if (round === 1) { await host.reload(); await host.locator('#screenVoting').waitFor({ state: 'visible' }); }
+        if (round === 1) {
+            await Promise.all([readBudgetDuringMatch(host, 'hf-a', 230), readBudgetDuringMatch(guest, 'hf-b', 300)]);
+            await host.reload(); await host.locator('#screenVoting').waitFor({ state: 'visible' });
+        }
         await guest.locator('[data-points="4"]').click(); await host.locator('#screenResult').waitFor({ state: 'visible' });
         await host.locator('#nextRoundButton').click(); await upload(guest);
         assert.deepEqual(await remaining(), [300 - 70 * round, 300 - 70 * round]);
@@ -111,6 +129,11 @@ try {
         assert.equal('token' in status, false);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
     }
+    await host.locator('#hfAccountButton').click();
+    await host.locator('#hfConnectButton:enabled').waitFor({ state: 'visible' });
+    assert.equal(await host.locator('#hfDisconnectButton').isVisible(), true);
+    assert.equal(await host.locator('#hfMatchHint').isVisible(), false);
+    await host.locator('#hfCloseButton').click();
     assert.deepEqual(errors, []);
     await guest.screenshot({ path: artifactPath('slopurself-personal-hf-game.png'), fullPage: true });
     // A new game profile bound to the same verified HF subject may watch, but

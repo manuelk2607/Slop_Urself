@@ -55,7 +55,7 @@
     </section>
     <div id="accountBar" class="account-bar" hidden>
         <span id="accountName"></span>
-        <button id="hfAccountButton" class="btn-muted" type="button" title="Hugging-Face-Konto verwalten" data-ui-title="manageHf"><span data-ui-text="aiAccount">KI-Konto</span></button>
+        <button id="hfAccountButton" class="btn-muted" type="button" title="Hugging-Face-Konto und Kontingent anzeigen" data-ui-title="manageHf"><span data-ui-text="aiAccount">KI-Konto</span></button>
         <a id="worldsAccount" href="/auth/worlds" hidden data-ui-text="worldsAccount">Worlds-Konto</a>
         <button id="signOutButton" class="btn-muted" type="button" data-ui-text="signOut">Abmelden</button>
     </div>
@@ -66,17 +66,20 @@
             <button id="hfCloseButton" class="icon-button" type="button" aria-label="Schließen" title="Schließen" data-ui-aria-label="close" data-ui-title="close">Schließen</button>
         </div>
         <p id="hfStatus" role="status"></p>
-        <p class="hint-text" data-ui-text="hfArchiveRequired">Verbinde dein eigenes Hugging-Face-Konto. Die Verbindung ist auch für Archivpartien erforderlich.</p>
         <p id="hfError" class="error-msg" role="alert"></p>
-        <div id="hfDevice" hidden>
-            <div class="hf-device-code"><code id="hfDeviceCode"></code><button id="hfCopyCode" class="icon-button" type="button" title="Code kopieren" aria-label="Code kopieren" data-ui-title="copyCode" data-ui-aria-label="copyCode"></button></div>
-            <p data-ui-text="hfInstructions">Öffne Hugging Face, gib den Code dort ein und bestätige die Verbindung.</p>
-            <a id="hfDeviceLink" class="btn-primary" target="_blank" rel="noopener noreferrer" data-ui-text="hfConfirm">Bei Hugging Face bestätigen</a>
-            <button id="hfDeviceCancel" class="btn-muted" type="button" data-ui-text="cancel">Abbrechen</button>
+        <p id="hfMatchHint" class="hint-text" hidden data-ui-text="hfMatchHint">Deine Verbindung kannst du in der Lobby oder nach Spielende ändern.</p>
+        <div id="hfManagement">
+            <p class="hint-text" data-ui-text="hfArchiveRequired">Verbinde dein eigenes Hugging-Face-Konto. Die Verbindung ist auch für Archivpartien erforderlich.</p>
+            <div id="hfDevice" hidden>
+                <div class="hf-device-code"><code id="hfDeviceCode"></code><button id="hfCopyCode" class="icon-button" type="button" title="Code kopieren" aria-label="Code kopieren" data-ui-title="copyCode" data-ui-aria-label="copyCode"></button></div>
+                <p data-ui-text="hfInstructions">Öffne Hugging Face, gib den Code dort ein und bestätige die Verbindung.</p>
+                <a id="hfDeviceLink" class="btn-primary" target="_blank" rel="noopener noreferrer" data-ui-text="hfConfirm">Bei Hugging Face bestätigen</a>
+                <button id="hfDeviceCancel" class="btn-muted" type="button" data-ui-text="cancel">Abbrechen</button>
+            </div>
+            <button id="hfConnectButton" class="btn-primary" type="button" disabled data-ui-text="connectHf">Hugging Face verbinden</button>
+            <button id="hfDisconnectButton" class="btn-muted" type="button" hidden data-ui-text="disconnectHf">Verbindung trennen</button>
+            <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer" data-ui-text="hfRegister">Kostenloses HF-Konto erstellen</a>
         </div>
-        <button id="hfConnectButton" class="btn-primary" type="button" disabled data-ui-text="connectHf">Hugging Face verbinden</button>
-        <button id="hfDisconnectButton" class="btn-muted" type="button" hidden data-ui-text="disconnectHf">Verbindung trennen</button>
-        <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer" data-ui-text="hfRegister">Kostenloses HF-Konto erstellen</a>
     </dialog>
     <section id="screenAuth" class="game-screen" style="display:none;">
         <h1>Slop Urself!</h1>
