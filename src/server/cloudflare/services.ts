@@ -7,7 +7,7 @@ import type { Account } from '../../auth/session';
 import { cloudflareAuth } from './profiles';
 import { generationQuality, providerGpuSeconds } from '../../ai/providers';
 import { requireFreeValidationBudget } from '../../ai/quota';
-import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, type ArchiveArtifact } from '../../storage/archive';
+import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, VideoSourceExpiredError, type ArchiveArtifact } from '../../storage/archive';
 import { ArchiveStatusCache } from '../archive';
 import { takeRateLimit, type RateBuckets, type RateRule } from '../../security/rate-limit';
 import { json } from './runtime';
@@ -222,7 +222,11 @@ export class ServiceDurableObject {
         const independent = path.startsWith('/hf/') || ['/quota/display', '/quota/capacity', '/quota/token', '/security/validation/ready', '/security/validation/identity'].includes(path);
         const result = (independent ? Promise.resolve() : path.startsWith('/security/') ? this.securityOperations : path.startsWith('/quota/') ? this.quotaOperations : path.startsWith('/profiles/') ? this.profileOperations : this.archiveOperations).then(action).catch(error => {
             if (error instanceof HfOAuthError) console.info('[HF] OAuth callback failed', error.code);
-            return json({ error: error instanceof Error ? error.message : 'Dienst nicht erreichbar.', ...(error instanceof HfRequiredError ? { code: 'hf_required' } : error instanceof ModerationError || error instanceof HfOAuthError ? { code: error.code } : {}) }, { status: error instanceof HistoryError ? error.status : error instanceof HfRequiredError ? 403 : 503 });
+            const code = error instanceof HfRequiredError ? 'hf_required'
+                : error instanceof ModerationError || error instanceof HfOAuthError || error instanceof VideoSourceExpiredError ? error.code : undefined;
+            const status = error instanceof HistoryError ? error.status
+                : error instanceof HfRequiredError ? 403 : error instanceof VideoSourceExpiredError ? 410 : 503;
+            return json({ error: error instanceof Error ? error.message : 'Dienst nicht erreichbar.', ...(code && { code }) }, { status });
         });
         if (independent) return result;
         if (path.startsWith('/security/')) this.securityOperations = result;

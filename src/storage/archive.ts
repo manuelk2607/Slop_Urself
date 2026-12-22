@@ -11,6 +11,11 @@ export interface ArchiveConfig extends ModerationConfig {
 }
 export interface ArchivedObject { key: string; size: number; modified: string }
 export interface ArchiveArtifact { generationId: string; submittedAt: number; releaseId?: string }
+export class VideoSourceExpiredError extends Error {
+    readonly code = 'video_source_expired';
+    constructor() { super('Der Downloadlink des KI-Videos ist abgelaufen. Für diese Runde ist kein gespeichertes Video verfügbar.'); }
+}
+class VideoDownloadUnavailableError extends Error {}
 export const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
 export const archiveLimit = (config: ArchiveConfig) => Math.max(20, Math.min(1024, Number(config.VIDEO_ARCHIVE_MB) || 512)) * 1024 * 1024;
 export const archiveEnabled = (config: ArchiveConfig) => Boolean(config.AWS_ACCESS_KEY_ID && config.AWS_SECRET_ACCESS_KEY && config.AWS_ENDPOINT_URL_S3);
@@ -48,24 +53,48 @@ export async function downloadVideo(url: string) {
     for (let hop = 0; hop < 4; hop++) {
         if (target.protocol !== 'https:' || !(/^[a-z0-9-]+\.hf\.space$/.test(target.hostname) || target.hostname === 'huggingface.co' || target.hostname.endsWith('.hf.co'))) throw new Error('Ungültige Videoquelle.');
         const response = await fetch(target, { redirect: 'manual', signal });
-        if (response.status >= 300 && response.status < 400 && response.headers.get('location')) { target = new URL(response.headers.get('location')!, target); continue; }
-        if (response.status === 403 || response.status === 404) throw new Error('Die KI-Videodatei ist nicht mehr erreichbar. Es wurde kein abspielbares Video gespeichert.');
-        if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_VIDEO_BYTES) throw new Error('Video nicht erreichbar oder größer als 15 MB.');
-        const reader = response.body.getReader(); const parts: Uint8Array[] = []; let length = 0;
-        try {
-            while (true) {
-                const part = await reader.read(); if (part.done) break;
-                length += part.value.length;
-                if (length > MAX_VIDEO_BYTES) throw new Error('Video ist größer als 15 MB.');
-                parts.push(part.value);
-            }
-        } finally { await reader.cancel(); }
-        const bytes = new Uint8Array(length); let offset = 0;
-        for (const part of parts) { bytes.set(part, offset); offset += part.length; }
-        if (length < 12 || new TextDecoder().decode(bytes.slice(4, 8)) !== 'ftyp') throw new Error('KI-Ergebnis ist keine MP4-Datei.');
-        return bytes;
+        if (response.status >= 300 && response.status < 400 && response.headers.get('location')) {
+            await response.body?.cancel(); target = new URL(response.headers.get('location')!, target); continue;
+        }
+        if ([403, 404, 410].includes(response.status)) {
+            await response.body?.cancel();
+            throw new VideoDownloadUnavailableError('Die KI-Videodatei ist nicht mehr erreichbar. Es wurde kein abspielbares Video gespeichert.');
+        }
+        return readVideoBytes(response);
     }
     throw new Error('Zu viele Weiterleitungen der Videoquelle.');
+}
+
+async function readVideoBytes(response: Response) {
+    if (!response.ok || !response.body || Number(response.headers.get('content-length')) > MAX_VIDEO_BYTES) {
+        await response.body?.cancel();
+        throw new Error('Video nicht erreichbar oder größer als 15 MB.');
+    }
+    const reader = response.body.getReader(); const parts: Uint8Array[] = []; let length = 0;
+    try {
+        while (true) {
+            const part = await reader.read(); if (part.done) break;
+            length += part.value.length;
+            if (length > MAX_VIDEO_BYTES) throw new Error('Video ist größer als 15 MB.');
+            parts.push(part.value);
+        }
+    } finally { await reader.cancel(); }
+    const bytes = new Uint8Array(length); let offset = 0;
+    for (const part of parts) { bytes.set(part, offset); offset += part.length; }
+    if (length < 12 || new TextDecoder().decode(bytes.slice(4, 8)) !== 'ftyp') throw new Error('KI-Ergebnis ist keine MP4-Datei.');
+    return bytes;
+}
+
+function wanVideoLinkExpiry(url: string, generationId: string) {
+    const target = new URL(url);
+    const pathname = target.pathname.replace(/^\/--replicas\/[a-zA-Z0-9_-]+(?=\/)/, '');
+    const expiry = target.searchParams.getAll('expires'), access = target.searchParams.getAll('access');
+    // This timestamp is only a signal to stop fetching the provider URL. It
+    // does not establish that the object exists or authorize its publication.
+    if (target.protocol === 'https:' && /^[a-z0-9-]+\.hf\.space$/.test(target.hostname)
+        && !target.username && !target.password && !target.port && !target.hash
+        && pathname === `/private-videos/${generationId}.mp4` && expiry.length === 1 && access.length === 1
+        && /^\d{10}$/.test(expiry[0]) && /^[a-f0-9]{64}$/.test(access[0])) return Number(expiry[0]) * 1000;
 }
 
 async function matchesStoredVideo(config: ArchiveConfig, key: string, expected: Uint8Array) {
@@ -101,11 +130,34 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
     const context = { generationId: artifact?.generationId, roomCode, releaseId: artifact?.releaseId };
     let stage: AiTelemetry['stage'] = 'download';
     try {
-        const bytes = await downloadVideo(url);
+        const key = `videos/${artifact?.submittedAt ?? Date.now()}-${roomCode ? roomCode.toLowerCase() + '-' : ''}${artifact?.generationId || crypto.randomUUID()}.mp4`;
+        const review = artifact && { generationId: artifact.generationId, retryUntil: artifact.submittedAt + AI_JOB_MAX_AGE_MS };
+        const expiry = review && config.AI_PROVIDER === 'wan22-official' ? wanVideoLinkExpiry(url, review.generationId) : undefined;
+        let bytes: Uint8Array<ArrayBuffer>;
+        try {
+            if (expiry !== undefined && expiry <= Date.now()) throw new VideoSourceExpiredError();
+            bytes = await downloadVideo(url);
+        } catch (error) {
+            if (!review || expiry === undefined || !config.moderationJournal
+                || !(error instanceof VideoSourceExpiredError || error instanceof VideoDownloadUnavailableError)) throw error;
+            stage = 'archive';
+            const stored = await client(config).fetch(endpoint(config, key), {
+                redirect: 'manual', signal: AbortSignal.timeout(30_000)
+            });
+            if (stored.status !== 200) {
+                await stored.body?.cancel();
+                if (stored.status === 404 || stored.status === 410) throw error;
+                throw new Error('Videoarchiv nicht erreichbar.');
+            }
+            const bytes = await readVideoBytes(stored);
+            stage = 'output_moderation';
+            await moderateOutput(bytes, config, { ...review, existingOnly: true });
+            logAiEvent('archive_recovered', { ...context, stage });
+            return `/api/videos/${key}`;
+        }
         // Nothing is uploaded, evicted or advertised until the complete output passes.
         stage = 'output_moderation';
-        await moderateOutput(bytes, config, artifact && { generationId: artifact.generationId, retryUntil: artifact.submittedAt + AI_JOB_MAX_AGE_MS });
-        const key = `videos/${artifact?.submittedAt ?? Date.now()}-${roomCode ? roomCode.toLowerCase() + '-' : ''}${artifact?.generationId || crypto.randomUUID()}.mp4`;
+        await moderateOutput(bytes, config, review);
         stage = 'inventory';
         const objects = await listArchive(config);
         const remaining = new Set(objects.map(object => `/api/videos/${object.key}`));
@@ -139,7 +191,7 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
         return `/api/videos/${key}`;
     } catch (error) {
         if (!(error instanceof ModerationError && error.code === 'moderation_pending')) {
-            logAiEvent('archive_failed', { ...context, stage, errorCode: error instanceof ModerationError ? error.code : 'storage_or_media' });
+            logAiEvent('archive_failed', { ...context, stage, errorCode: error instanceof ModerationError || error instanceof VideoSourceExpiredError ? error.code : 'storage_or_media' });
         }
         throw error;
     }

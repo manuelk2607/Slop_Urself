@@ -409,6 +409,8 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     moderationRejected: "The moderation service stopped the content review.",
     archiveModerationExpired: "The review of the finished video expired. The video was withheld.",
     archiveModerationChanged: "The finished video changed during review and was withheld.",
+    archiveModerationMissing: "The stored video lacks its original review and was withheld.",
+    producerVideoExpired: "The AI video download link expired. There is no stored video for this round.",
     invalidSession: "Invalid browser session.",
     accountDeleted: "This account has been deleted.",
     passwordProtected: "This profile is protected. Enter its password.",

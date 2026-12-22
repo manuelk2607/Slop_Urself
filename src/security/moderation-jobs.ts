@@ -4,7 +4,7 @@ import { MODERATION_CHECKPOINT_TTL_MS, type ModerationJournal } from './moderati
 class LostAcknowledgement extends Error {}
 export class ModerationRequestPending extends Error {}
 export class ModerationArchiveTicketError extends Error {
-    constructor(readonly reason: 'expired' | 'changed') { super('The archive moderation ticket is no longer valid.'); }
+    constructor(readonly reason: 'expired' | 'changed' | 'missing') { super('The archive moderation ticket is no longer valid.'); }
 }
 export class ModerationRequestRejected extends Error {
     constructor(readonly method: 'GET' | 'POST', readonly status: number) {
@@ -20,8 +20,9 @@ export async function moderationRequest(url: string, secret: string, body: strin
         const aborted = () => { clearTimeout(timer); signal.removeEventListener('abort', aborted); reject(new Error('Moderation deadline')); };
         signal.addEventListener('abort', aborted, { once: true });
         if (signal.aborted) aborted();
-    }), durable?: { journal: ModerationJournal; key: string; retainUntil?: number; previousKey?: string }, validationId?: string) {
+    }), durable?: { journal: ModerationJournal; key: string; retainUntil?: number; previousKey?: string; existingOnly?: boolean }, validationId?: string) {
     const endpoint = new URL(url), asynchronous = endpoint.pathname.endsWith('/jobs/validate');
+    if (durable?.existingOnly && !asynchronous) throw new ModerationArchiveTicketError('missing');
     // Each durable retry makes one short request and releases the room or
     // archive queue while the provider processes the existing ticket.
     const signal = AbortSignal.timeout(30_000);
@@ -61,13 +62,14 @@ export async function moderationRequest(url: string, secret: string, body: strin
         requireArchiveWindow();
         // Existing workers stored tickets by content digest. Adopt any live
         // ticket for these bytes before creating a new output checkpoint.
-        if (!checkpoint && durable.previousKey && durable.retainUntil !== undefined) {
+        if (!checkpoint && !durable.existingOnly && durable.previousKey && durable.retainUntil !== undefined) {
             const previous = await durable.journal.load(durable.previousKey);
             if (previous?.digest === digest && previous.expiresAt > Date.now()) {
                 checkpoint = { ...previous, retainUntil: Math.max(previous.expiresAt, durable.retainUntil) };
                 await durable.journal.save(durable.key, checkpoint);
             }
         }
+        if (durable.existingOnly && !checkpoint?.id) throw new ModerationArchiveTicketError('missing');
         if (checkpoint && durable.retainUntil !== undefined) {
             if (checkpoint.digest !== digest) throw new ModerationArchiveTicketError('changed');
             if (checkpoint.expiresAt <= Date.now()) throw new ModerationArchiveTicketError('expired');

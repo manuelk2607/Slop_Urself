@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
+
+- M12/M31. Wenn ein privater Wan-Link abgelaufen oder die Datei zeitweise
+  verschwunden ist, prüft das Spiel die vorhandene Archivdatei unter dem
+  festen Schlüssel des Generierungsauftrags. Nur identische Videodaten
+  mit dem ursprünglichen Prüfticket und aktuellem vollständigem Urteil
+  können veröffentlicht werden. Der Abruf legt keinen Folgeauftrag an.
+- Ein erfolgreich gespeichertes Video bleibt dadurch nach einer verlorenen
+  Speicherantwort wiederauffindbar. Fehlt bei abgelaufenem Link auch die
+  Archivdatei, zeigt das Spiel den konkreten Fehler und beendet die
+  Wiederaufnahme. Eine vorübergehende 404-Antwort vor dem Ablauf bleibt
+  bei fehlender Archivdatei wiederholbar. Geänderte Videobytes und
+  fehlende Prüftickets werden zurückgehalten. Kein erneuter Archiv-Upload
+  oder Löschvorgang.
+- 312 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung, Wrangler-
+  Trockenlauf und beide workerd-Integrationen bestanden. Die neue
+  Regression prüft die verlorene Speicherantwort, 404 und Linkablauf,
+  Ausfall der Moderationsqualifikation, geänderte Bytes, fehlendes Ticket
+  und den Fehlertransport zwischen den Cloudflare-Diensten.
+- Der nächste echte Test verwendet nach Freigabe den präziseren Ball-Prompt.
+  Die Wiederaufnahme wurde mit simuliertem Wan und Archiv geprüft. Der
+  öffentliche Worker `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` hält die KI-Sperre.
+
 ## 22. Dezember 2026 – Wiederaufnahme der Video-Inhaltsprüfung
 
 - Ein Archivauftrag behält sein Prüfticket und den Digest der geprüften

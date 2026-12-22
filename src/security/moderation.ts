@@ -52,7 +52,7 @@ interface Verdict {
     decodeComplete?: unknown; frameCount?: unknown; framesChecked?: unknown; durationSeconds?: unknown;
     codec?: unknown; pixelFormat?: unknown;
 }
-interface ArchiveReview { generationId: string; retryUntil: number }
+interface ArchiveReview { generationId: string; retryUntil: number; existingOnly?: boolean }
 async function evaluate(stage: 'input' | 'output', payload: Record<string, unknown>, config: ModerationConfig, archive?: ArchiveReview) {
     if (config.AI_PROVIDER === 'mock') return;
     generationSafetyReady(config);
@@ -67,23 +67,27 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
     const endpointKey = `${config.MODERATION_URL}:${credentialScope}`;
     const previousKey = `${endpointKey}:${digest}`;
     const ticketKey = archive ? `${endpointKey}:archive:${archive.generationId}` : previousKey;
-    const key = archive ? `${ticketKey}:${digest}` : ticketKey;
+    const key = archive ? `${ticketKey}:${digest}${archive.existingOnly ? ':recover' : ''}` : ticketKey;
     const pending = inFlight.get(key); if (pending) return pending;
     if (inFlight.size >= 16) throw unavailable();
     const work = (async () => {
         let verdict: Verdict;
         try {
+            if (archive?.existingOnly && !config.moderationJournal) throw new ModerationArchiveTicketError('missing');
             const durable = config.moderationJournal ? {
                 journal: config.moderationJournal,
                 key: await sha256(new TextEncoder().encode(ticketKey)),
-                ...(archive ? { retainUntil: archive.retryUntil, previousKey: await sha256(new TextEncoder().encode(previousKey)) } : {})
+                ...(archive ? { retainUntil: archive.retryUntil, ...(archive.existingOnly ? { existingOnly: true }
+                    : { previousKey: await sha256(new TextEncoder().encode(previousKey)) }) } : {})
             } : undefined;
             verdict = await moderationRequest(config.MODERATION_URL!, config.MODERATION_SECRET!, body, digest, undefined,
                 durable, scope?.campaign.id) as Verdict;
         } catch (error) {
-            if (error instanceof ModerationArchiveTicketError) throw new ModerationError('moderation_rejected', error.reason === 'expired'
-                ? 'Die Prüfung des fertigen Videos ist abgelaufen. Das Video wurde nicht freigegeben.'
-                : 'Das fertige Video hat sich während der Prüfung geändert. Es wurde nicht freigegeben.');
+            if (error instanceof ModerationArchiveTicketError) throw new ModerationError('moderation_rejected', {
+                expired: 'Die Prüfung des fertigen Videos ist abgelaufen. Das Video wurde nicht freigegeben.',
+                changed: 'Das fertige Video hat sich während der Prüfung geändert. Es wurde nicht freigegeben.',
+                missing: 'Die ursprüngliche Prüfung des gespeicherten Videos fehlt. Das Video wurde nicht freigegeben.'
+            }[error.reason]);
             if (error instanceof ModerationRequestPending) {
                 throw new ModerationError('moderation_pending', 'Die Inhaltsprüfung ist noch nicht abgeschlossen.');
             }
