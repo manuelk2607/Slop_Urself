@@ -15,8 +15,15 @@
   Der erste Release-Lauf bestand in Chromium und Safety-CPU. WebKit
   übersprang im Test die exakt erwartete Sekunde. Der simulierte Auftrag
   wartet jetzt auf den im Browser beobachteten Phasenwechsel. Der
-  Neuladetest besteht lokal in Chromium und WebKit. Nächster Schritt:
-  vollständige Release-CI, dann Deployment und Produktionsprüfung.
+  Neuladetest besteht lokal in Chromium und WebKit.
+- `6c18322` bestand Chromium, macOS WebKit und Safety-CPU im
+  [Release-Lauf 51101785213](https://github.com/manuelk2607/Slop_Urself/actions/runs/51101785213).
+  Fast-forward auf `main`; Cloudflare-Version `76715827-ff72-464e-85d1-67782f346f61`
+  wurde veröffentlicht und mit 20 öffentlichen Prüfungen bestätigt.
+  Worlds und persönliche HF-Anbindung bleiben aktiv. Die normale
+  Konfiguration hält die KI-Sperre. Der Produktionscheck startete
+  keine GPU-Aufträge und schrieb keine Datenbankeinträge. Diese Version
+  ist auch das Rückkehrziel des separaten Einzelfalltests.
 
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
