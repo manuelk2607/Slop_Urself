@@ -137,7 +137,9 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
         logAiEvent('archived', { ...context, stage });
         return `/api/videos/${key}`;
     } catch (error) {
-        logAiEvent('archive_failed', { ...context, stage, errorCode: error instanceof ModerationError ? error.code : 'storage_or_media' });
+        if (!(error instanceof ModerationError && error.code === 'moderation_pending')) {
+            logAiEvent('archive_failed', { ...context, stage, errorCode: error instanceof ModerationError ? error.code : 'storage_or_media' });
+        }
         throw error;
     }
 }

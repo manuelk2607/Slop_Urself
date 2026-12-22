@@ -72,7 +72,7 @@ export class NodeInputs {
             await task.callbacks.approved(image);
         } catch (error) {
             retry = !task.cancelled && task.callbacks.current() && task.input!.expiresAt > Date.now()
-                && error instanceof ModerationError && error.code === 'moderation_unavailable' && !generationReleaseHeld(this.config);
+                && error instanceof ModerationError && error.retryable && !generationReleaseHeld(this.config);
             if (!retry && !task.cancelled && task.callbacks.current()) await task.callbacks.rejected(error);
         } finally {
             task.running = false;

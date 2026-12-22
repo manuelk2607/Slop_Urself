@@ -531,7 +531,7 @@ export class RoomDurableObject {
             });
         })().catch(error => this.enqueue(async () => {
             if (!this.inputMatches(room, input)) return;
-            if (error instanceof ModerationError && error.code === 'moderation_unavailable' && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code, undefined, room.players)))) {
+            if (error instanceof ModerationError && error.retryable && input.expiresAt > Date.now() && (!generationReleaseHeld(this.env) || validationScope(validationConfig(this.env, room.code, undefined, room.players)))) {
                 input.retryAt = Date.now() + 15_000; await this.inputs.save(input); return;
             }
             logAiEvent('input_preparation_failed', { stage, generationId: input.id, roomCode: room.code,

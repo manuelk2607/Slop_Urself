@@ -30,6 +30,41 @@
   Nächster Schritt: beide aktiven Profile und aktuelles Gratisbudget im
   Spiel verifizieren, dann einen begrenzten Balltest beaufsichtigen.
 
+### Echter Balltest, 22. Dezember 2026
+
+- Beide Worlds-Profile in der klassischen Prüfrunde 528A. Persönliches
+  Startkontingent bestätigt: 300 Sekunden für Manuel2607, 233 für
+  Manuel260702. Begrenzter Worker `ac03dc60-81de-434a-9ad1-118e27f2032f`,
+  20 Produktionsprüfungen erfolgreich. Der freie Space lief mit dem exakt
+  gepinnten Producer und Modell. Der Upload wurde einmal als Manuel_Test
+  im privaten Safari-Fenster abgesendet. Eingabeprüfung hat freigegeben.
+- Wan-Auftrag `257f302d-e624-494e-9ce9-90c5b8887a02` lieferte H.264
+  yuv420p, 512×512, 121 Frames und 5,041667 Sekunden. Die automatische
+  Prüfung erfasste alle Frames. Vertikale Bewegung 1,93 % der Bildhöhe,
+  horizontale Bewegung 2,30 % der Breite. Die Sichtprüfung an sieben
+  Einzelbildern zeigt keinen erkennbaren Sprung. Mit 20 Schritten betrug
+  die vertikale Spannweite 1,44 %. Mehr Schritte allein haben das
+  gewünschte Bewegungsmuster im Vergleich nicht hergestellt.
+- Beide Safari-Profile zeigten denselben Status „Video ist fertig“ mit
+  ausstehender Sichtfreigabe. Keine Archivfreigabe und kein zweiter
+  GPU-Auftrag. Manuel2607 blieb laut Spiel-API bei 300 Sekunden. Die
+  aktualisierte Hugging-Face-Abrechnung von Manuel260702 stieg von
+  1,1 auf 2,5 von 5 Minuten (gerundet etwa 84 Sekunden Verbrauch).
+- Vorübergehende Cloudflare-Version zurückgenommen. Stabile Version
+  `858b1332-d477-480b-92ed-a75ea55e4be6` ist live. 20 öffentliche Prüfungen
+  einschließlich Ablehnung unerlaubter GPU-Anforderungen bestanden.
+  Der festgelegte kostenlose Space läuft wieder im Vorbereitungsmodus.
+- Die erwartete Wartezeit auf Moderation wurde live als
+  `archive_failed` protokolliert. Der Anwendungscode unterscheidet den
+  bestätigten ausstehenden Prüfvorgang von einem Ausfall. Die Wiederaufnahme
+  nutzt denselben Auftrag. Das Archiv bleibt bis zur Freigabe unberührt.
+  309 lokale App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und
+  workerd mit simulierten Anbietern bestanden.
+- Nächster Vergleich: eine präzisere vertikale Bewegungsanweisung vor
+  dem Einsatz als neuer fester Testfall prüfen und freigeben. Bewegungs-
+  qualität, allgemeine Moderation für Spielermedien und die vollständige
+  KI-Live-Partie bleiben offen.
+
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
 - Kontingentzuordnung für die beiden tatsächlich erzeugten Clips in beiden

@@ -2,6 +2,7 @@ import { boundedJson } from '../server/body';
 import type { ModerationJournal } from './moderation-journal';
 
 class LostAcknowledgement extends Error {}
+export class ModerationRequestPending extends Error {}
 export class ModerationRequestRejected extends Error {
     constructor(readonly method: 'GET' | 'POST', readonly status: number) {
         super('The moderation service rejected the request.');
@@ -77,7 +78,7 @@ export async function moderationRequest(url: string, secret: string, body: strin
             if (typeof value.id !== 'string' || !/^[a-f0-9-]{36}$/.test(value.id)) throw new Error('Invalid moderation ticket');
             checkpoint.id = value.id; await durable.journal.save(durable.key, checkpoint);
         }
-        throw new Error('Moderation pending');
+        throw new ModerationRequestPending('Moderation pending');
     }
     let response;
     try { response = await request(url, 'POST'); }

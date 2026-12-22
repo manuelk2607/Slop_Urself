@@ -25,8 +25,8 @@ test('output tickets survive service eviction and pending returns without occupy
                 : Response.json({ digest, status: 'pending' }, { status: 202 });
         };
         const check = () => moderateOutput(new Uint8Array([1, 2, 3]), { ...config, moderationJournal: new StoredModerationJournal(state) });
-        await assert.rejects(check(), /Inhaltsprüfung/); assert.equal(posts, 1); assert.equal(gets, 0);
-        await assert.rejects(check()); assert.equal(posts, 1); assert.equal(gets, 1);
+        await assert.rejects(check(), { code: 'moderation_pending' }); assert.equal(posts, 1); assert.equal(gets, 0);
+        await assert.rejects(check(), { code: 'moderation_pending' }); assert.equal(posts, 1); assert.equal(gets, 1);
         const saved = JSON.stringify([...state.data]);
         assert.ok(saved.includes(id)); assert.ok(!saved.includes(config.MODERATION_SECRET)); assert.ok(!saved.includes('https:'));
         complete = true; await check(); assert.equal(posts, 1); assert.equal(gets, 2);
