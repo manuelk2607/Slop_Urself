@@ -15,9 +15,21 @@
 - 10 gezielte App-Tests, 47 Moderationstests, Build, Worker-Typprüfung und
   der neue workerd-Einzelfall bestanden. workerd simulierte den Anbieter
   und prüfte, dass nur der neue Prompt im vorgesehenen Konto die Queue
-  erreicht. Die Cloudflare-Anmeldung wurde erneuert. Modell-Pin und
-  kostenlose Hardware im Vorbereitungsmodus bestätigt. Noch kein
-  GPU-Auftrag für diese Fassung. Die öffentliche KI-Sperre bleibt aktiv.
+  erreicht. Insgesamt bestanden 313 App-Tests (ein optionaler Skip),
+  47 Moderationstests, 45 echte Gradio-CPU-Vertragstests und beide
+  workerd-Integrationen. Für `cfb596d` ist der
+  [GitHub-Lauf 51100236881](https://github.com/manuelk2607/Slop_Urself/actions/runs/51100236881)
+  vollständig grün. Safety-CPU bestand nach Wiederholung des beim
+  Paketdownload abgebrochenen Jobs.
+- Der temporäre Moderationsdienst wurde nach verzögerter DNS-Veröffentlichung
+  von außen geprüft. Nur der authentifizierte Testzugriff ist zulässig.
+  Der festgelegte Wan-Stand ist auf kostenloser Hardware initialisiert.
+  Worker `6b93b4a9-344e-40db-a22e-3d00e23f865f` ist nach Trockenlauf
+  und 20 öffentlichen Prüfungen für genau einen Ballauftrag live.
+  Die öffentliche KI-Sperre bleibt aktiv. Bei Beginn der Beobachtung
+  gab es keine Aufträge aus diesem Testfenster. Rückkehrziel
+  `76715827-ff72-464e-85d1-67782f346f61` ist die bereits geprüfte
+  stabile Archivversion aus `6c18322` auf `main`.
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
