@@ -1,5 +1,23 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
+
+- M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
+  auch ohne eine weitere Meldung. Cloudflare setzt den vorhandenen
+  Service-Alarm auf den nächsten Ablauf. Node bereinigt nach erfolgreichem
+  Start und danach im laufenden Betrieb. Frühere Meldungen werden bei
+  der Wiederaufnahme der Dienste berücksichtigt. Videosperren bleiben
+  unabhängig von der Meldeaufbewahrung wirksam.
+- 313 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und lokale
+  workerd-Integration bestanden. Der neue Alarmtest prüft Ablauf und
+  Folgealarm nach Instanzwechsel. Der Node-Starttest bestätigt die
+  Entfernung aus der Testdatei und die fortbestehende Sperre.
+- Entwicklungszweig `codex/content-report-retention`. Keine produktiven
+  Meldedaten bearbeitet. Die bereits separat geprüfte Meldefunktion auf
+  `main` wartet seit Ablauf des Einmalcodes auf Cloudflare-Anmeldung.
+  Nächster Schritt: CI für die Aufbewahrung prüfen und erst danach
+  zum freigegebenen Release-Stand hinzufügen.
+
 ## 22. Dezember 2026 – Clip während der Wiedergabe melden
 
 - M04: Spieler können ein gespeichertes Video schon während der Partie
