@@ -74,6 +74,22 @@
   persönliche Budget. Bewegungsqualität, allgemeine Moderation für
   Spielermedien und die vollständige KI-Live-Partie bleiben offen.
 
+### Vorbereitung des präziseren Ball-Prompts, 22. Dezember 2026
+
+- Ein synthetischer Prüfaufruf hat dasselbe Ballbild mit dem präziseren
+  Prompt vollständig dekodiert und als `allow` bewertet (HTTP 200,
+  2.626 ms). Der Body-Digest stimmte. Der Freigabe-Endpunkt wies
+  die unqualifizierte Ausführung vor jedem Modellaufruf mit HTTP 503 ab.
+  Bericht `.local/dec22-proposed-ball-moderation-report.json` mit geprüfter
+  Prompt-SHA-256 `6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd`.
+  Ein kostenloser synthetischer Moderationsaufruf, null GPU-Aufträge.
+  Freigabe für genau diese neue Eingabe angefragt. Der fest freigegebene
+  Testfall im Quellcode wurde noch nicht geändert.
+- Zwei unabhängige Arbeiten laufen weiter. Das persönliche Kontingent
+  während Partien auf `codex/hf-quota-during-match` (`2ab8f9d`), und ein
+  CPU-Test von Nemotron 3.5 Content Safety mit ausschließlich synthetischen
+  Motiven. Die produktive KI-Freigabe bleibt gesperrt.
+
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
 - Kontingentzuordnung für die beiden tatsächlich erzeugten Clips in beiden
