@@ -17,6 +17,8 @@ export function huggingFaceConnection() {
     const copyButton = document.getElementById('hfCopyCode') as HTMLButtonElement;
     const cancel = document.getElementById('hfDeviceCancel') as HTMLButtonElement;
     const requirement = document.getElementById('hfRequirement')!;
+    const management = document.getElementById('hfManagement')!;
+    const matchHint = document.getElementById('hfMatchHint')!;
     open.prepend(createElement(Link2, { width: 16, height: 16, 'aria-hidden': 'true' }));
     close.replaceChildren(createElement(X, { width: 20, height: 20, 'aria-hidden': 'true' }));
     copyButton.replaceChildren(createElement(Copy, { width: 20, height: 20, 'aria-hidden': 'true' }));
@@ -63,6 +65,8 @@ export function huggingFaceConnection() {
     }
     async function load() {
         resetDevice();
+        management.hidden = locked;
+        matchHint.hidden = !locked;
         const version = epoch;
         connect.disabled = disconnect.disabled = true; error.textContent = '';
         copy(status, () => t("checkingHf"));
@@ -95,6 +99,7 @@ export function huggingFaceConnection() {
     dialog.addEventListener('close', stop);
     copyButton.addEventListener('click', () => { void navigator.clipboard.writeText(code.textContent || '').then(() => { copy(copyButton, () => t("codeCopied"), 'title'); }).catch(() => { copy(error, () => t("copyCodeManually")); }); });
     cancel.addEventListener('click', async () => {
+        if (locked || !pending) return;
         stop(); cancel.disabled = true;
         try { await requestDevice('DELETE'); resetDevice(); await load(); }
         catch (reason) { copy(error, () => systemText((reason as Error).message, 'requestFailed')); }
@@ -121,20 +126,25 @@ export function huggingFaceConnection() {
         catch (reason) { copy(error, () => systemText((reason as Error).message, 'requestFailed')); pending = false; disconnect.disabled = locked; }
     });
     return {
-        lock(value: boolean) { locked = value && !recovering; open.disabled = locked; if (locked && dialog.open) dialog.close(); },
+        lock(value: boolean) {
+            const next = value && !recovering;
+            if (next === locked) return;
+            locked = next;
+            if (dialog.open) void load();
+        },
         async ensurePlayer() {
             if (!required) return true;
             try {
                 const response = await fetch('/api/hf?quota=0', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
                 if (response.ok && (await response.json() as Connection).connected) return true;
             } catch { /* The connection dialog offers recovery. */ }
-            recovering = true; locked = false; open.disabled = false;
+            recovering = true; locked = false;
             if (!dialog.open) dialog.showModal();
             await load();
             return false;
         },
         require() {
-            recovering = true; locked = false; open.disabled = false;
+            recovering = true; locked = false;
             if (!dialog.open) dialog.showModal();
             void load();
         },
