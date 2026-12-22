@@ -47,6 +47,12 @@
   und keine Freigabe. Der laufende Moderationsdienst bleibt auf der
   zugelassenen Fassung. Die Zusatzmessung ist lokal auf eine tatsächliche
   Ausgabe anwendbar, sobald ein autorisierter Auftrag vorliegt.
+- 16:21 UTC: Worlds-Anmeldung von Manuel_Test im gezielt geöffneten
+  Testbrowser abgeschlossen. Die Spieloberfläche las für das zugeordnete
+  Konto Manuel260702 148 von 300 Sekunden. Die klassische Lobby ist
+  geöffnet. Der Worker lässt den Start mit nur einem Profil nicht zu.
+  Für den Start fehlt der Beitritt von Manuel. Es liegt bisher kein
+  neuer Eingabebeleg vor.
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
