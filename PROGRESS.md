@@ -19,6 +19,16 @@
   im Vorbereitungsmodus veröffentlicht. Alle neun Paketdateien vom
   Hub zurückgelesen und abgeglichen. Der Kandidat erwartet genau diese
   Revision. Kein Cloudflare-Deployment und kein neuer GPU-Auftrag.
+- 22. Dezember: GitHub-Lauf [50898631047](https://github.com/manuelk2607/Slop_Urself/actions/runs/50898631047)
+  für `10e6fa4` bestand vollständig in Chromium, WebKit und Safety-CPU.
+  Wrangler-Trockenlauf und workerd mit simulierten Anbietern bestanden.
+  Die laufende Space-Revision stimmt mit dem Pin überein. Das Modell
+  `b8fff7315c768468a5333511427288870b2e9635` ist auf `zero-a10g` geladen.
+  Der öffentliche Worker meldet die stabile Version
+  `858b1332-d477-480b-92ed-a75ea55e4be6`.
+  Der Betreiber meldet 233 kostenlose Restsekunden für das zweite Konto.
+  Nächster Schritt: beide aktiven Profile und aktuelles Gratisbudget im
+  Spiel verifizieren, dann einen begrenzten Balltest beaufsichtigen.
 
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
