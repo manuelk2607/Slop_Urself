@@ -31,7 +31,7 @@ import { releaseId } from '../../security/release';
 import type { GenerationStage } from '../../shared/generation';
 import { generationView } from '../../game/rules';
 import { requireControlledWan } from '../../ai/official-producer';
-import { validationConfig, validationScope, validationMember, validationInput, digest } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationInput, validationJobs, digest } from '../../security/live-validation';
 
 declare class WebSocketPair { 0: CloudflareWebSocket; 1: CloudflareWebSocket }
 
@@ -348,6 +348,9 @@ export class RoomDurableObject {
         }
         const validation = validationScope(config), options = gameOptions(room.options);
         if (validation && (room.spectators?.length || room.players.length !== 2 || room.players.some(p => !validation.campaign.members.some(m => m.accountId === p.accountId)) || options.mode !== 'classic' || options.sharedImage || options.secretTasks || options.guessPrompt || options.phaseSeconds)) throw new Error('Nur die bestätigte klassische Zwei-Spieler-Prüfrunde ist freigegeben.');
+        const approvedJobs = validation && validationJobs(validation.campaign);
+        const creators = approvedJobs && room.players.filter(player => approvedJobs.some(job => job.accountId === player.accountId)).map(player => player.id);
+        if (creators && creators.length !== approvedJobs?.length) throw new Error('Die bestätigten Ersteller fehlen in der Prüfrunde.');
         await service(this.env, '/hf/roster', { participants: room.players });
         if (validation) await service(this.env, '/security/validation/ready', { code: room.code, participants: room.players });
         if (gameOptions(room.options).sharedImage) await readSharedImage(this.state.storage, room.sharedImage);
@@ -357,7 +360,7 @@ export class RoomDurableObject {
         else await service(this.env, '/quota/reserve', { code: room.code, rounds: room.maxRounds, players: room.players.length, quality: gameOptions(room.options).quality, participants: room.players });
         const disconnected = room.players.some(p => ![...this.sockets].some(([socket, meta]) => meta.playerId === p.id && socket.readyState === 1));
         if (startProblem(room) || disconnected) { await service(this.env, '/quota/release', { code: room.code }); throw new Error(startProblem(room) || 'Warte, bis alle Spieler verbunden sind.'); }
-        startRounds(room);
+        startRounds(room, creators);
         playArchiveVideo(room);
         await this.saveRoom();
         this.broadcastRoomUpdate();

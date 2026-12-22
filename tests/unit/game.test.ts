@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Room, finishVoting, removePlayer, activeCreator, roomSnapshot, finalStandings, playerForConnection, startRounds, advanceTurn, extendRound } from '../../src/game/rules';
+import { Room, finishVoting, removePlayer, activeCreator, roomSnapshot, finalStandings, playerForConnection, startRounds, advanceTurn, extendRound, recordVote, remainingVideosFor } from '../../src/game/rules';
 
 function room(): Room {
     return { code: 'TEST', hostId: 'a', players: ['a', 'b', 'c'].map(id => ({
@@ -16,6 +16,23 @@ test('simultaneous completion attempts score the round once', () => {
     assert.equal(r.players[0].score, 9);
     assert.equal(r.state, 'RESULTS');
     assert.deepEqual(r.lastResult, { authorName: 'a', roundPoints: 9 });
+});
+
+test('one approved creator can finish a two-player round with the other player voting', () => {
+    const r = room();
+    r.players = r.players.slice(0, 2);
+    r.maxRounds = 1;
+    r.currentVotes = {};
+    startRounds(r, ['b']);
+    assert.equal(activeCreator(r)?.id, 'b');
+    assert.equal(roomSnapshot(r).turnCount, 1);
+    assert.equal(remainingVideosFor(r, 'a'), 0);
+    assert.equal(remainingVideosFor(r, 'b'), 1);
+    r.state = 'VOTING';
+    recordVote(r, r.players[0], { ballotId: r.ballotId, videoNumber: 1, currentRound: 1, points: 4 });
+    assert.equal(finishVoting(r), true);
+    assert.equal(r.state, 'GAME_OVER');
+    assert.deepEqual(finalStandings(r).map(({ name, score }) => ({ name, score })), [{ name: 'b', score: 4 }, { name: 'a', score: 0 }]);
 });
 
 test('disconnect keeps the current author and waits for their session to resume', () => {

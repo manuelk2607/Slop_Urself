@@ -9,7 +9,7 @@ const state = await mkdtemp(join(tmpdir(), 'slop-generation-ui-'));
 const server = spawn(process.execPath, ['--import', 'tsx', 'tests/support/generation-server.ts'], {
     env: { ...process.env, PORT: '3327', AI_PROVIDER: 'mock', AUTH_MODE: 'disabled', DATABASE_URL: '', HF_TOKEN: '', TEST_PROFILE_DB: 'false',
         HF_LOCAL_STORAGE_DIR: join(state, 'hf'), MODERATION_LOCAL_STORAGE_DIR: join(state, 'moderation'), ARCHIVE_RESERVATIONS_LOCAL_STORAGE_DIR: join(state, 'archive') },
-    stdio: ['ignore', 'pipe', 'inherit']
+    stdio: ['ignore', 'pipe', 'inherit', 'ipc']
 });
 const exit = new Promise(resolve => server.once('exit', resolve));
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
@@ -30,12 +30,19 @@ try {
     await page.locator('#imagePreview').waitFor({ state: 'visible' });
     await page.locator('#promptInput').fill('The cube rotates.'); await page.locator('#uploadButton').click();
     await page.waitForFunction(() => document.getElementById('loadingText')?.textContent?.includes('GPU-Platz'));
-    await page.waitForFunction(() => document.getElementById('loadingElapsed')?.textContent?.includes('0:01'));
+    const elapsed = await (await page.waitForFunction(() => {
+        const match = /(\d+):(\d{2})/.exec(document.getElementById('loadingElapsed')?.textContent || '');
+        return match && (Number(match[1]) * 60 + Number(match[2]));
+    })).jsonValue();
+    assert.ok(typeof elapsed === 'number' && elapsed > 0);
     await page.reload();
     await page.waitForFunction(() => document.getElementById('loadingText')?.textContent?.includes('GPU-Platz'));
-    assert.doesNotMatch(await page.locator('#loadingElapsed').innerText(), /0:00/);
+    const afterReload = /(\d+):(\d{2})/.exec(await page.locator('#loadingElapsed').innerText());
+    assert.ok(afterReload && Number(afterReload[1]) * 60 + Number(afterReload[2]) >= elapsed);
+    server.send('begin-inference');
     await page.waitForFunction(() => document.getElementById('loadingText')?.textContent?.includes('berechnet'));
     assert.equal(await page.locator('#loadingElapsed').getAttribute('aria-live'), 'off');
+    server.send('finish-inference');
     await page.locator('#screenVoting').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#loadingElapsed').innerText(), '');
     assert.deepEqual(errors, []);

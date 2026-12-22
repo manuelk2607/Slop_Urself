@@ -93,13 +93,13 @@ export function activeCreator(room: Room) {
 }
 export const roomAccountIds = (room: Room) => [...new Set(room.players.map(p => p.accountId).filter((id): id is string => Boolean(id)))];
 
-export function startRounds(room: Room) {
+export function startRounds(room: Room, creatorIds = room.players.map(player => player.id)) {
     room.ballotId = crypto.randomUUID();
-    room.roundPlayers = room.players.map(p => p.id);
-    room.pendingCreators = [...room.roundPlayers];
+    room.roundPlayers = [...creatorIds];
+    room.pendingCreators = [...creatorIds];
     room.currentRound = 1;
     room.videoNumber = 1;
-    room.activeCreatorIndex = 0;
+    room.activeCreatorIndex = room.players.findIndex(player => player.id === creatorIds[0]);
     room.state = 'IDLE';
     room.tasks = gameOptions(room.options).secretTasks ? assignTasks(room.roundPlayers) : {};
     room.guesses = {}; room.guessesReviewed = false; room.voteDetails = {};

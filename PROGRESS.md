@@ -35,6 +35,16 @@
   Manuel2607 angefragt. Kein Auftrag für Manuel260702. Eine bessere
   Bewegung ist erst mit realer Ausgabe nachgewiesen. Produktionsworker
   `76715827-ff72-464e-85d1-67782f346f61` bleibt beim allgemeinen KI-Stopp.
+- Die Prüfrunde plant nur tatsächlich freigegebene Ersteller ein. Bei
+  einem freigegebenen Clip kann das zweite Profil bewerten, auch wenn es
+  selbst keinen Zug hat. Danach wird der Endstand erreicht. Die Regression
+  prüft auch einen zugelassenen Ersteller, der nicht Host ist. Das ist
+  ein gezielter Einzelclip-Test, kein Nachweis einer KI-Partie mit zwei
+  Generierungen. 317 App-Tests (ein optionaler Skip), Build und
+  Worker-Typprüfung bestanden. Der aus `6c18322` übernommene stabile
+  Wiederverbindungstest bestand lokal in Chromium und WebKit. CI nutzt
+  nun auch den workerd-Fall für die neue fest gebundene Producer-Version.
+  Kein neuer GPU-Auftrag und kein Worker-Deployment für dieses Paket.
 
 ## 22. Dezember 2026 – Einmaliger Balltest mit präziserer Bewegung
 

@@ -52,6 +52,7 @@ try {
     await run(['tests/integration/hf-boundaries-runtime.mts']);
     await run(['tests/integration/live-validation-runtime.mts']);
     await run(['tests/integration/live-validation-runtime.mts', '--single-ball']);
+    await run(['tests/integration/live-validation-runtime.mts', '--guidance-ball']);
     await run(['tests/integration/personal-proxy-runtime.mts']);
     await run(['tests/integration/hf-runtime.mts']);
     await run(['tests/integration/worlds-runtime.mts']);
