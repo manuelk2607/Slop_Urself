@@ -54,16 +54,25 @@
   `858b1332-d477-480b-92ed-a75ea55e4be6` ist live. 20 öffentliche Prüfungen
   einschließlich Ablehnung unerlaubter GPU-Anforderungen bestanden.
   Der festgelegte kostenlose Space läuft wieder im Vorbereitungsmodus.
+  Die lokale Videodatei wurde nach Ablauf der sechsminütigen Sichtprüfung
+  gelöscht. Der Prüfbeleg blieb erhalten. Die lokale Prüfdatenbank enthielt
+  keine Eingabe- oder Mediendaten mehr. Prüfdienst und Tunnel wurden beendet.
 - Die erwartete Wartezeit auf Moderation wurde live als
   `archive_failed` protokolliert. Der Anwendungscode unterscheidet den
   bestätigten ausstehenden Prüfvorgang von einem Ausfall. Die Wiederaufnahme
   nutzt denselben Auftrag. Das Archiv bleibt bis zur Freigabe unberührt.
   309 lokale App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und
-  workerd mit simulierten Anbietern bestanden.
+  workerd mit simulierten Anbietern bestanden. GitHub-Lauf
+  [50982517807](https://github.com/manuelk2607/Slop_Urself/actions/runs/50982517807)
+  für `47b3fab` bestand in Chromium, WebKit und Safety-CPU. Die Korrektur
+  liegt auf `codex/wan-motion-candidate` für den nächsten Test.
 - Nächster Vergleich: eine präzisere vertikale Bewegungsanweisung vor
-  dem Einsatz als neuer fester Testfall prüfen und freigeben. Bewegungs-
-  qualität, allgemeine Moderation für Spielermedien und die vollständige
-  KI-Live-Partie bleiben offen.
+  dem Einsatz als neuer fester Testfall prüfen und freigeben. Entwurf:
+  `The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.`
+  Bild, Seed und Modell für den Vergleich beibehalten. Bewertet werden die
+  sichtbare Aufwärts- und Abwärtsbewegung bei stabiler Kamera sowie das
+  persönliche Budget. Bewegungsqualität, allgemeine Moderation für
+  Spielermedien und die vollständige KI-Live-Partie bleiben offen.
 
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
