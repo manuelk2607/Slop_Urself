@@ -408,6 +408,7 @@ export const gameDe = {
     archiveModerationExpired: "Die Prüfung des fertigen Videos ist abgelaufen. Das Video wurde nicht freigegeben.",
     archiveModerationChanged: "Das fertige Video hat sich während der Prüfung geändert. Es wurde nicht freigegeben.",
     archiveModerationMissing: "Die ursprüngliche Prüfung des gespeicherten Videos fehlt. Das Video wurde nicht freigegeben.",
+    validationReviewDeclined: "Das Testvideo wurde nach der Sichtprüfung nicht freigegeben.",
     producerVideoExpired: "Der Downloadlink des KI-Videos ist abgelaufen. Für diese Runde ist kein gespeichertes Video verfügbar.",
     invalidSession: "Ungültige Browsersitzung.",
     accountDeleted: "Dieses Benutzerkonto wurde gelöscht.",

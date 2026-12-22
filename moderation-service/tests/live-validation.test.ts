@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -141,8 +141,8 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });
 
-test('a late approval cannot release the output between cleanup runs', async t => {
-    const directory = await mkdtemp(join(tmpdir(), 'slop-expired-review-'));
+async function pendingOutput(t: TestContext) {
+    const directory = await mkdtemp(join(tmpdir(), 'slop-pending-review-'));
     const id = randomUUID(), accountId = randomUUID(), jobId = randomUUID(), version = 'b'.repeat(64);
     const secret = 'isolated-validation-protocol-fixture-secret-only-32';
     const prompt = 'Exact reviewed fixture.';
@@ -177,6 +177,11 @@ test('a late approval cannot release the output between cleanup runs', async t =
     const output = await request({ stage: 'output', mime: 'video/mp4', video: bytes.toString('base64') });
     const path = join(directory, jobId + '.mp4');
     await until(() => readFile(path).then(file => file.equals(bytes), () => false));
+    return { directory, output, path, jobId, bytes };
+}
+
+test('a late approval cannot release the output between cleanup runs', async t => {
+    const { directory, output, path, jobId, bytes } = await pendingOutput(t);
     const past = new Date(Date.now() - 6 * 60_000 - 1000);
     await utimes(path, past, past);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(bytes), operatorApproved: true, reviewedAt: Date.now() }]));
@@ -185,6 +190,22 @@ test('a late approval cannot release the output between cleanup runs', async t =
     assert.deepEqual(await expired.json(), { status: 'failed', digest: output.headers['x-content-sha256'] });
     await assert.rejects(readFile(path), { code: 'ENOENT' });
     assert.equal((await output.poll()).status, 503);
+});
+
+test('an exact operator rejection is terminal and removes the private review file', async t => {
+    const { directory, output, path, jobId, bytes } = await pendingOutput(t);
+    const decisions = join(directory, 'output-approvals.json');
+    const exact = { jobId, sha256: hash(bytes), reviewedAt: Date.now() };
+    await writeFile(decisions, JSON.stringify([{ ...exact, sha256: 'f'.repeat(64), operatorApproved: false }]));
+    assert.equal((await output.poll()).status, 202);
+    await writeFile(decisions, JSON.stringify([{ ...exact, operatorApproved: true }, { ...exact, operatorApproved: false }]));
+    const declined = await output.poll();
+    assert.equal(declined.status, 200);
+    assert.deepEqual(await declined.json().then(({ decision, operatorRejected }) => ({ decision, operatorRejected })),
+        { decision: 'review', operatorRejected: true });
+    await assert.rejects(readFile(path), { code: 'ENOENT' });
+    await writeFile(decisions, JSON.stringify([{ ...exact, operatorApproved: true }]));
+    assert.equal((await (await output.poll()).json()).operatorRejected, true);
 });
 
 async function until(condition: () => Promise<boolean>) {

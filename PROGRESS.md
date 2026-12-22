@@ -69,11 +69,20 @@
 - Das Einzelfallfenster wurde beendet. Die stabile Worker-Version
   `76715827-ff72-464e-85d1-67782f346f61` ist wieder aktiv und bestand danach
   20 Produktionsprüfungen einschließlich der KI-Sperre. Hugging Face
-  bestätigte die Wiederherstellung der Vorbereitungsvariable. Die
-  Laufzeitbestätigung des neu gestarteten Space folgt. GitHub CI für
-  den tatsächlich ausgelieferten stabilen Commit `6c18322` bestand auch
-  auf `main` im Lauf
+  bestätigte den Vorbereitungsmodus auch im laufenden Space. Öffentliche
+  Generierungsbereitschaft ist aus. GitHub CI für den tatsächlich
+  ausgelieferten stabilen Commit `6c18322` bestand auch auf `main` im Lauf
   [51105241900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51105241900).
+- Der Kandidat kann jetzt eine explizite Ablehnung nach Sichtprüfung
+  abschließen. Sie ist an den exakten Auftrag, Videodigest und die
+  Prüffrist gebunden. Der Dienst entfernt den privaten Prüfclip, eine
+  spätere widersprüchliche Freigabe kann ihn nicht mehr veröffentlichen.
+  Das Spiel beendet das Warten mit einer konkreten Meldung in DE und EN.
+  314 App-Tests (ein optionaler Skip), 48 Moderationstests, Builds,
+  Worker-Typprüfung und workerd-Einzelfall bestanden. Die neue
+  Entscheidung ist auf dem Kandidaten getestet und noch nicht live.
+  Der vorherige Messungs-Commit `16a9153` bestand die vollständige
+  [GitHub-CI 51107439108](https://github.com/manuelk2607/Slop_Urself/actions/runs/51107439108).
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 

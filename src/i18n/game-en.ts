@@ -410,6 +410,7 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     archiveModerationExpired: "The review of the finished video expired. The video was withheld.",
     archiveModerationChanged: "The finished video changed during review and was withheld.",
     archiveModerationMissing: "The stored video lacks its original review and was withheld.",
+    validationReviewDeclined: "The test video was withheld after visual review.",
     producerVideoExpired: "The AI video download link expired. There is no stored video for this round.",
     invalidSession: "Invalid browser session.",
     accountDeleted: "This account has been deleted.",

@@ -7,7 +7,7 @@ import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation
 import { HfConnections } from '../../src/auth/huggingface';
 import { ArchiveReservations } from '../../src/storage/reservations';
 import { archiveVideo } from '../../src/storage/archive';
-import { generationSafetyReady, blockedGenerationCapacity } from '../../src/security/moderation';
+import { generationSafetyReady, blockedGenerationCapacity, moderateOutput } from '../../src/security/moderation';
 import { officialPermit } from '../../src/ai/official-producer';
 import { verifyProducerPermit, producerClaimResponse } from '../../src/security/producer-claims';
 import worker, { ServiceDurableObject } from '../../src/server/cloudflare/worker';
@@ -175,6 +175,23 @@ test('bounded live tests never evict or reconcile existing videos even when stor
     assert.equal(storage.data.size, 0);
     await assert.rejects(archiveVideo('https://fixture.hf.space/video.mp4', config, [], async () => { reconciled = true; }, c.room));
     assert.equal(reconciled, false); assert.ok(!calls.includes('DELETE') && !calls.includes('PUT'));
+});
+
+test('only an exact scoped refusal ends the video review without approval or polling', async t => {
+    const c = campaign();
+    const config = validationConfig(env(c), c.room, { id: crypto.randomUUID(), accountId: c.members[0].accountId });
+    let response = { operatorRejected: true, decision: 'review', validationScope: c.id };
+    t.mock.method(globalThis, 'fetch', async (_target: unknown, init?: RequestInit) => Response.json({
+        ...response, digest: await digest(String(init?.body)), policyVersion: config.MODERATION_POLICY_VERSION,
+        modelVersion: config.MODERATION_MODEL_VERSION, decodeComplete: true, frameCount: 121, framesChecked: 121,
+        durationSeconds: 5.04, codec: 'h264', pixelFormat: 'yuv420p',
+    }));
+    const check = () => moderateOutput(new Uint8Array([1, 2, 3]), config);
+    await assert.rejects(check(), { code: 'moderation_rejected', retryable: false, message: /Sichtprüfung/ });
+    response = { ...response, decision: 'allow' };
+    await assert.rejects(check(), { code: 'moderation_unavailable' });
+    response = { ...response, decision: 'review', validationScope: crypto.randomUUID() };
+    await assert.rejects(check(), { code: 'moderation_unavailable' });
 });
 
 test('pair approval follows both profiles across rooms but admitted jobs and spending do not move', async () => {

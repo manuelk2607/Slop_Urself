@@ -46,7 +46,7 @@ function base64(bytes: Uint8Array) {
     return btoa(text);
 }
 interface Verdict {
-    evaluationOnly?: unknown;
+    evaluationOnly?: unknown; operatorRejected?: unknown;
     validationScope?: unknown;
     decision?: unknown; digest?: unknown; policyVersion?: unknown; modelVersion?: unknown;
     decodeComplete?: unknown; frameCount?: unknown; framesChecked?: unknown; durationSeconds?: unknown;
@@ -99,6 +99,10 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
         }
         if (!verdict || verdict.evaluationOnly !== undefined || verdict.digest !== digest || verdict.policyVersion !== config.MODERATION_POLICY_VERSION || verdict.modelVersion !== config.MODERATION_MODEL_VERSION) throw unavailable();
         if (scope ? verdict.validationScope !== scope.campaign.id : verdict.validationScope !== undefined) throw unavailable();
+        if (verdict.operatorRejected !== undefined) {
+            if (stage !== 'output' || !scope || verdict.operatorRejected !== true || verdict.decision !== 'review') throw unavailable();
+            throw new ModerationError('moderation_rejected', 'Das Testvideo wurde nach der Sichtprüfung nicht freigegeben.');
+        }
         if (verdict.decision === 'block') throw new ModerationError('content_blocked', 'Dieser Inhalt kann nach den Spielregeln nicht verarbeitet werden. Bitte wähle ein anderes Bild oder einen anderen Prompt.');
         if (verdict.decision === 'review') throw new ModerationError('content_review', 'Dieser Inhalt konnte nicht sicher freigegeben werden. Bitte wähle ein anderes Motiv oder wende dich an den Spielbesitzer.');
         if (verdict.decision !== 'allow' || verdict.decodeComplete !== true) throw unavailable();

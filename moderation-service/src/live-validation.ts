@@ -12,7 +12,7 @@ interface InputCase { accountId: string; pixelSha256: string; prompt: string; me
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
-type OutputStatus = 'received' | 'review_required' | 'held' | 'failed' | 'approved' | 'review_expired';
+type OutputStatus = 'received' | 'review_required' | 'held' | 'failed' | 'approved' | 'review_rejected' | 'review_expired';
 type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<ReturnType<typeof measureFixtureBall>> };
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
@@ -97,8 +97,10 @@ export async function validationModerator(options: Options) {
         const job = result.generationId;
         const { manualReviewPending: _, ...ready } = result;
         const approved = { ...ready, decision: 'allow' };
+        const rejected = { ...ready, decision: 'review', operatorRejected: true };
         const status = () => getReceipt.get(job)?.status;
         if (status() === 'approved') return approved;
+        if (status() === 'review_rejected') return rejected;
         if (status() === 'review_expired') return null;
         if (status() === 'received' && typeof result.durationSeconds === 'number' && result.framesChecked === 121) {
             // Recover if the process stopped after committing the completed job
@@ -113,6 +115,7 @@ export async function validationModerator(options: Options) {
         const reviewDeadline = file?.isFile() ? Math.min(file.mtimeMs + reviewRetentionMs, options.expiresAt) : 0;
         const expire = async () => {
             if (status() === 'approved') return approved;
+            if (status() === 'review_rejected') return rejected;
             recordOutput(job, 'review_expired', 'review_required');
             await rm(path, { force: true });
             return null;
@@ -120,14 +123,18 @@ export async function validationModerator(options: Options) {
         if (Date.now() >= reviewDeadline) return expire();
         let approvals: { jobId: string; sha256: string; operatorApproved: boolean; reviewedAt: number }[];
         try { approvals = JSON.parse(await readFile(join(options.directory, 'output-approvals.json'), 'utf8')); } catch { return; }
-        if (!Array.isArray(approvals) || !approvals.some(a => a?.jobId === job && a.sha256 === result.videoSha256 && a.operatorApproved === true
-            && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now())) return;
+        if (!Array.isArray(approvals)) return;
+        const reviews = approvals.filter(a => a?.jobId === job && a.sha256 === result.videoSha256 && typeof a.operatorApproved === 'boolean'
+            && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now());
         if (status() === 'approved') return approved;
+        if (status() === 'review_rejected') return rejected;
         if (status() !== 'review_required') return null;
         if (Date.now() >= reviewDeadline) return expire();
-        recordOutput(job, 'approved', 'review_required');
+        if (!reviews.length) return;
+        const declined = reviews.some(review => !review.operatorApproved);
+        recordOutput(job, declined ? 'review_rejected' : 'approved', 'review_required');
         await rm(path, { force: true });
-        return approved;
+        return declined ? rejected : approved;
     };
     const pump = async () => {
         if (busy || stopped) return; busy = true;
