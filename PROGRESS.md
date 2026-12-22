@@ -21,10 +21,15 @@
   45 Gradio-/CPU-Tests bestanden. Der neue Producer ist aus `cce1046`
   als `5ead193aa761252e012c2ce3d0e76bb10dacacaf` in Hugging Face
   veröffentlicht. Alle neun Paketdateien wurden bytegenau zurückgelesen.
-  Der Space verwendet ausschließlich die vorhandene Gratis-Hardware und
-  startet mit deaktivierter Inferenz. Die frühere Testfreigabe bleibt an
-  ihren vorherigen Producer gebunden. Der neue workerd-Fall weist beide
-  fremden Eingaben und die alte Producer-Revision zurück.
+  Der Space verwendet ausschließlich die vorhandene Gratis-Hardware.
+  16:44 UTC: Hub und laufender Space bestätigten exakt dieselbe Revision.
+  `/healthz` meldete geladenes Modell, `preparationOnly: true`,
+  `generationAvailable: false` und die abgesicherte Konfiguration
+  6,5 / 28 Schritte / 121 Frames / 24 fps. Die frühere Testfreigabe bleibt
+  an ihren vorherigen Producer gebunden. Der workerd-Fall für `5dcfaac`
+  weist beide fremden Eingaben und die alte Producer-Revision zurück.
+  [GitHub CI 51113189423](https://github.com/manuelk2607/Slop_Urself/actions/runs/51113189423)
+  läuft für den geprüften neuen Code.
 - Der bisherige Einzelfall ist abgeschlossen. Für den neuen Vergleich
   wurde eine eigene Freigabe für höchstens 120 kostenlose Sekunden von
   Manuel2607 angefragt. Kein Auftrag für Manuel260702. Eine bessere
