@@ -64,8 +64,13 @@
   ist in diesem Lauf erneut nicht erfüllt. Der Clip bleibt privat und
   erhält keine Freigabe zur Spielwiedergabe. Die KI-Partie ist nicht
   abgeschlossen. Persönlicher HF-Wert im Spiel: 148 → 61 Sekunden beim
-  Konto Manuel260702, also 87 Sekunden. Der Nachher-Wert des zweiten
-  Kontos steht für diesen Lauf noch aus. Es wurde kein Folgeauftrag gesendet.
+  Konto Manuel260702, also 87 Sekunden. Der Betreiber bestätigte im
+  separaten Spielfenster für Manuel2607 weiterhin 300 Sekunden. Die
+  individuelle Belastung ist für diesen echten Auftrag damit belegt.
+  Es wurde kein Folgeauftrag gesendet. Der Prüfclip wurde nach Ende der
+  Aufbewahrungsfrist entfernt, die lokale Prüfdatenbank enthielt keine
+  Auftragspayloads mehr. Der temporäre Moderationsdienst und der Tunnel
+  wurden beendet.
 - Das Einzelfallfenster wurde beendet. Die stabile Worker-Version
   `76715827-ff72-464e-85d1-67782f346f61` ist wieder aktiv und bestand danach
   20 Produktionsprüfungen einschließlich der KI-Sperre. Hugging Face
