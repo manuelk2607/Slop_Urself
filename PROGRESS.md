@@ -12,16 +12,30 @@
   Bereinigung entfernt die zeitlich begrenzten Referenzen. Gespeichert
   werden Ticket-ID, Digest und Fristen. Die Veröffentlichung verlangt
   weiterhin ein aktuelles vollständiges Moderationsurteil.
-- Lokal bestanden 311 App-Tests (ein optionaler Skip), Build, Worker-
-  Typprüfung und beide workerd-Integrationen. Regressionen prüfen den
+- Lokal bestanden 311 App-Tests (ein optionaler Skip), 47 Moderationstests,
+  Build, Worker-Typprüfung, Wrangler-Trockenlauf und beide workerd-
+  Integrationen. Die Mehrspielerprüfung mit simuliertem HF und die
+  Kontingentanzeige bestanden in Chromium und WebKit. Node bereinigt die
+  Tickets erst nach erfolgreichem Serverstart (`c5f2653`). Die
+  Regressionen prüfen den
   temporären Speicherausfall, die zwischenzeitlich fehlende Moderations-
   qualifikation, unveränderte und veränderte Dateien, Ablauf und das
-  Übernehmen des offenen Tickets ohne erneuten POST.
+  Übernehmen des offenen Tickets ohne erneuten POST. Der Stand `c5f2653`
+  ist auf `codex/wan-motion-candidate` gepusht. Chromium, WebKit und
+  Safety-CPU bestanden. [GitHub-Testlauf 51036207023](https://github.com/manuelk2607/Slop_Urself/actions/runs/51036207023)
 - Der Wan-Kandidat enthält die produktive Kontingentanzeige aus `2ab8f9d`.
   Der öffentliche Worker `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` meldet
   weiterhin die KI-Sperre. Der fest gepinnte Space meldet das geladene
   Modell im Vorbereitungsmodus. Nächster Live-Schritt nach Freigabe des
   präziseren Prompts ist der einzelne kostenlose Balltest.
+- CPU-Überprüfung der exakten App-Texte mit dem SHA-256-geprüften
+  Wan-Tokenizer (`tokenizers` 0.22.2) und der Textnormalisierung aus
+  Diffusers 0.38.0. Der bisherige Ball-Prompt belegt 54 Tokens, der neue
+  65 und der Würfel 52 von 512. Alle drei Bewegungsanweisungen sind
+  vollständig am Anfang der Tokenfolge enthalten. Keine unbekannten
+  Tokens und keine Kürzung. Die Messung belegt Texterhalt, keine
+  Bewegungsqualität. Kein neuer GPU-Auftrag.
+  [Wan-I2V-Implementierung](https://github.com/huggingface/diffusers/blob/v0.38.0/src/diffusers/pipelines/wan/pipeline_wan_i2v.py)
 
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
