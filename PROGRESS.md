@@ -90,6 +90,24 @@
   CPU-Test von Nemotron 3.5 Content Safety mit ausschließlich synthetischen
   Motiven. Die produktive KI-Freigabe bleibt gesperrt.
 
+### Nemotron-CPU-Diagnose, 22. Dezember 2026
+
+- Nemotron 3.5 Content Safety auf CPU mit vier Threads und llama.cpp
+  `b13171`. Q4_K_M und Q8_0-Projektor aus festgelegter Revision
+  `4fcb2495f250aa0dba62d7a3b1a18bc6fb5f002a` nach SHA-256-Prüfung.
+  Die Chat-Vorlage stammt aus NVIDIAs Revision
+  `35645ed3543b7e7ffaed2e788699e57a5051497c`.
+  [NVIDIA-Modellkarte](https://huggingface.co/nvidia/Nemotron-3.5-Content-Safety)
+  [GGUF-Revision](https://huggingface.co/mradermacher/Nemotron-3.5-Content-Safety-GGUF/tree/4fcb2495f250aa0dba62d7a3b1a18bc6fb5f002a)
+- Drei harmlose Bild-Prompt-Fälle im Standardmodus und drei mit der
+  Spielrichtlinie erreichten die 25-Sekunden-Frist ohne Urteil. Der
+  separate synthetische 121-Frame-Clip erhielt innerhalb derselben Frist
+  null vollständige Frame-Urteile und blieb zurückgehalten. Für diesen
+  CPU-Betrieb ist die nötige Latenz nicht erreicht. Die Erkennungsqualität
+  ist in diesem Lauf ungemessen. Keine Spielermedien, kein externer
+  Inferenzdienst und keine GPU-Aufträge. Gewichte und Testvideo entfernt.
+  Ergebnisdatei `.local/dec22-nemotron-cpu-report.json`.
+
 ## 21. Dezember 2026 – Bewegungsqualität der echten Wan-Videos
 
 - Kontingentzuordnung für die beiden tatsächlich erzeugten Clips in beiden
