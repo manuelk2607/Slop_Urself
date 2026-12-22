@@ -10,7 +10,7 @@
   keinen Auftrag beginnen. Die Lobby verteilt keine privaten Restwerte.
 - 315 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und
   workerd-Einzelfall bestanden. Die neue Regression prüft Startfreigabe,
-  Vorhersage, Reservierung, Überspringen und Gegenprüfung mit zwei
+  Rundenanzeige, Reservierung, Überspringen und Gegenprüfung mit zwei
   tatsächlich budgetpflichtigen Testprofilen.
 - Für den nächsten kausal isolierten Test erhöht der Producer die
   Textgewichtung von 5,0 auf 6,5. Bild, Prompt, Seed, 28 Schritte,
@@ -18,6 +18,13 @@
   Mediensicherheit bleibt unverändert. `/healthz` weist bei geladenem
   Modell die Gewichtung, Schritte, Bildzahl und Bildrate aus.
   [Diffusers-Referenz](https://huggingface.co/docs/diffusers/api/pipelines/wan#diffusers.WanImageToVideoPipeline.__call__)
+  45 Gradio-/CPU-Tests bestanden. Der neue Producer ist aus `cce1046`
+  als `5ead193aa761252e012c2ce3d0e76bb10dacacaf` in Hugging Face
+  veröffentlicht. Alle neun Paketdateien wurden bytegenau zurückgelesen.
+  Der Space verwendet ausschließlich die vorhandene Gratis-Hardware und
+  startet mit deaktivierter Inferenz. Die frühere Testfreigabe bleibt an
+  ihren vorherigen Producer gebunden. Der neue workerd-Fall weist beide
+  fremden Eingaben und die alte Producer-Revision zurück.
 - Der bisherige Einzelfall ist abgeschlossen. Für den neuen Vergleich
   wurde eine eigene Freigabe für höchstens 120 kostenlose Sekunden von
   Manuel2607 angefragt. Kein Auftrag für Manuel260702. Eine bessere

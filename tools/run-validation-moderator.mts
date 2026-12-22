@@ -6,14 +6,16 @@ import { validationModerator } from '../moderation-service/src/live-validation.j
 import { createManagedEngine } from '../moderation-service/src/managed.js';
 import { managedRuntimeVersion } from '../moderation-service/src/version.js';
 import { ManagedRequestBudget } from '../moderation-service/src/request-budget.js';
-import { parseValidationCampaign, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, validationJobs } from '../src/security/live-validation.js';
+import { parseValidationCampaign, SINGLE_BALL, SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, VALIDATION_PAIR, validationJobs } from '../src/security/live-validation.js';
 import { buildVideoPrompt } from '../src/shared/video-prompt.js';
 import { POLICY_VERSION } from '../moderation-service/src/policy.js';
 
 const verifyOnly = process.argv.includes('--verify-input-evidence-only');
 const serve = process.argv.includes('--serve-approved-fixed-pair');
-const singleBall = process.argv.includes('--serve-approved-single-ball');
-if ([verifyOnly, serve, singleBall].filter(Boolean).length !== 1) throw Error('Select exactly one bounded validation operation');
+const baselineBall = process.argv.includes('--serve-approved-single-ball');
+const guidanceBall = process.argv.includes('--serve-approved-ball-guidance');
+const singleBall = baselineBall || guidanceBall;
+if ([verifyOnly, serve, baselineBall, guidanceBall].filter(Boolean).length !== 1) throw Error('Select exactly one bounded validation operation');
 const cwd = process.cwd(); process.chdir('moderation-service'); let base: string;
 try { base = await managedRuntimeVersion('gemini-free', 'gemini-only'); } finally { process.chdir(cwd); }
 const evidenceArg = process.argv.indexOf('--input-evidence'), evidencePath = resolve(process.argv[evidenceArg + 1] || '');
@@ -61,7 +63,8 @@ if (singleBall) {
 const arg = process.argv.indexOf('--campaign'), file = resolve(process.argv[arg + 1] || '');
 if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected a controlled local campaign file');
 const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
-if (!campaign || campaign.operatorApproval !== (singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02')) throw Error('Recorded exact operator approval required');
+if (!campaign || campaign.operatorApproval !== (guidanceBall ? GUIDANCE_BALL_APPROVAL : baselineBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02'))
+    throw Error('Recorded exact operator approval required');
 const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, seed }) => ({
     accountId, pixelSha256, prompt: buildVideoPrompt(prompt), measureBall: seed === 1
 }));

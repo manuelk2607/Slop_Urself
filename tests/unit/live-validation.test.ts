@@ -2,12 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
+import { GUIDANCE_BALL_APPROVAL, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, validationJobs, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 import { HfConnections } from '../../src/auth/huggingface';
 import { ArchiveReservations } from '../../src/storage/reservations';
 import { archiveVideo } from '../../src/storage/archive';
-import { generationSafetyReady, blockedGenerationCapacity, moderateOutput } from '../../src/security/moderation';
+import { generationSafetyReady, blockedGenerationCapacity, moderateOutput, type ModerationConfig } from '../../src/security/moderation';
 import { officialPermit } from '../../src/ai/official-producer';
 import { verifyProducerPermit, producerClaimResponse } from '../../src/security/producer-claims';
 import worker, { ServiceDurableObject } from '../../src/server/cloudflare/worker';
@@ -16,7 +16,8 @@ const secret = 'isolated-validation-fixture-secret-only-at-least-32';
 const campaign = (): ValidationCampaign => ({ id: crypto.randomUUID(), room: 'TEST', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
     operatorApproval: 'fixed-pair-approved-2026-11-02', moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64),
     members: [{ accountId: crypto.randomUUID(), subject: 'fixture-a' }, { accountId: crypto.randomUUID(), subject: 'fixture-b' }] });
-const env = (c: ValidationCampaign) => ({ AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(c), MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret });
+const env = (c: ValidationCampaign): ModerationConfig & { WAN_PRODUCER_SECRET: string } => ({ AI_PROVIDER: 'wan22',
+    AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(c), MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret });
 const store = () => { const data = new Map<string, unknown>(); return { data, get: async <T>(k: string) => structuredClone(data.get(k)) as T | undefined, put: async (k: string, v: unknown) => { data.set(k, structuredClone(v)); } }; };
 test('only the exact server-configured room receives an expiring branded scope; the public release stays blocked', () => {
     const c = campaign(), base = env(c), scoped = validationConfig(base, 'TEST');
@@ -86,6 +87,18 @@ test('the revised ball approval permits only its precise prompt and one job by t
     await assert.rejects(restart.admit({ ...value, jobId: crypto.randomUUID(), roomCode: 'CD34' }));
     assert.equal((await restart.entries()).length, 1);
     assert.equal((await restart.context(value.jobId)).claimed, true);
+});
+test('higher guidance requires its own one-job approval and exact producer revision', () => {
+    const baseline: ValidationCampaign = { ...campaign(), operatorApproval: SINGLE_BALL_APPROVAL };
+    const reversed: ValidationCampaign = { ...baseline, operatorApproval: GUIDANCE_BALL_APPROVAL,
+        members: [baseline.members[1], baseline.members[0]] };
+    const pinned = validationConfig(env(reversed), reversed.room);
+    assert.ok('WAN_SPACE_REVISION' in pinned);
+    assert.equal(pinned.WAN_SPACE_REVISION, '5ead193aa761252e012c2ce3d0e76bb10dacacaf');
+    const prior = validationConfig(env(baseline), baseline.room);
+    assert.ok('WAN_SPACE_REVISION' in prior);
+    assert.equal(prior.WAN_SPACE_REVISION, VALIDATION_PRODUCER_REVISION);
+    assert.deepEqual(validationJobs(reversed), [{ ...reversed.members[0], ...SINGLE_BALL }]);
 });
 test('real HTTP/Services claims require durable admission and personal scope; public config remains blocked', async () => {
     const c = campaign(), base = env(c), storage = store(), id = crypto.randomUUID(), bytes = new Uint8Array([1, 2]);

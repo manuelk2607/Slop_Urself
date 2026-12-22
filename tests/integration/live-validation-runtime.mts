@@ -5,12 +5,14 @@ import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
 import { OFFICIAL_WAN_STEPS } from '../../src/ai/providers';
 import { buildVideoPrompt } from '../../src/shared/video-prompt';
-import { SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, type ValidationCampaign } from '../../src/security/live-validation';
+import { GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, validationProducerRevision, type ValidationCampaign } from '../../src/security/live-validation';
 
-const singleBall = process.argv.includes('--single-ball');
+const guidanceBall = process.argv.includes('--guidance-ball');
+const singleBall = guidanceBall || process.argv.includes('--single-ball');
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
 const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
-    operatorApproval: singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02', members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
+    operatorApproval: guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
+    members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
 const secret = 'workerd-only-live-validation-fixture-key-at-least-32';
@@ -57,7 +59,8 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
     MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
-const retiredProducerRevision = 'edb01d861a8c4fd58522651d7429b861579fd937';
+const producerRevision = validationProducerRevision(campaign);
+const retiredProducerRevision = guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
 const allocations: string[] = [], joins: string[] = [];
 let uploaded = false;
 const queued = new Map<string, string>();
@@ -97,11 +100,11 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({
         base: 300, current: mode === 'quota-spent-during-upload' && uploaded ? 119 : 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
     });
-    if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? retiredProducerRevision : VALIDATION_PRODUCER_REVISION }] });
+    if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? retiredProducerRevision : producerRevision }] });
     if (url.hostname === 'huggingface.co') return Response.json({
         host: 'https://manuel2607-slopurself-wan22-validated.hf.space',
-        sha: mode === 'normal' || mode === 'evaluation' ? VALIDATION_PRODUCER_REVISION : retiredProducerRevision,
-        runtime: { sha: mode === 'drift' ? retiredProducerRevision : VALIDATION_PRODUCER_REVISION }
+        sha: mode === 'normal' || mode === 'evaluation' ? producerRevision : retiredProducerRevision,
+        runtime: { sha: mode === 'drift' ? retiredProducerRevision : producerRevision }
     });
     if (path === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } }, { headers: { 'x-proxied-replica': 'wan-fixture' } });
     if (path === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });

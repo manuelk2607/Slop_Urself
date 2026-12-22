@@ -9,15 +9,17 @@ export const VALIDATION_PAIR = [
     { pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'The red cube slowly rotates in place. Static camera.', seed: 2 }
 ] as const;
 export const SINGLE_BALL_APPROVAL = 'fixed-ball-hops-approved-2026-12-22';
+export const GUIDANCE_BALL_APPROVAL = 'fixed-ball-hops-guidance6p5-approved-2026-12-22';
 export const SINGLE_BALL = {
     ...VALIDATION_PAIR[0],
     prompt: 'The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.'
 } as const;
 export const VALIDATION_PRODUCER_REVISION = '90e90dbf7a9e3282472b71619496375b5b067684';
+const GUIDANCE_PRODUCER_REVISION = '5ead193aa761252e012c2ce3d0e76bb10dacacaf';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
-    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL;
+    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL;
     members: [ValidationMember, ValidationMember];
     moderatorUrl: string; moderatorVersion: string;
 }
@@ -31,7 +33,7 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
         if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room)))
-            || (c.operatorApproval !== 'fixed-pair-approved-2026-11-02' && c.operatorApproval !== SINGLE_BALL_APPROVAL)
+            || (c.operatorApproval !== 'fixed-pair-approved-2026-11-02' && c.operatorApproval !== SINGLE_BALL_APPROVAL && c.operatorApproval !== GUIDANCE_BALL_APPROVAL)
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
@@ -49,6 +51,9 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     const scope = config.liveValidation;
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
+export function validationProducerRevision(campaign: ValidationCampaign) {
+    return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
+}
 export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, code: string, job?: { id: string; accountId: string },
     players?: readonly { accountId?: string }[]): T {
     if (env.AI_PROVIDER === 'mock') return env;
@@ -64,7 +69,7 @@ export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, 
     scopes.add(scope);
     return { ...env, liveValidation: scope, AI_PROVIDER: 'wan22-official', AI_PROVIDER_CHAIN: 'wan22-official',
         AI_GPU_SECONDS_PER_ROUND: '120', AI_ROUND_LIMIT: '1', LTX_DURATION: '5', AI_IMAGE_PROFILE: 'bounded',
-        WAN_SPACE_ID: 'Manuel2607/SlopUrself-Wan22-Validated', WAN_SPACE_REVISION: VALIDATION_PRODUCER_REVISION,
+        WAN_SPACE_ID: 'Manuel2607/SlopUrself-Wan22-Validated', WAN_SPACE_REVISION: validationProducerRevision(campaign),
         WAN_MODEL_ID: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', WAN_MODEL_REVISION: 'b8fff7315c768468a5333511427288870b2e9635',
         MODERATION_URL: campaign.moderatorUrl, MODERATION_MODEL_VERSION: campaign.moderatorVersion, MODERATION_POLICY_VERSION: 'slop-content-2026-10-25-v1' };
 }
@@ -74,9 +79,9 @@ export function validationMember(scope: ValidationScope, accountId: string | und
     return { ...scope.campaign.members[index], ...VALIDATION_PAIR[index] };
 }
 export function validationJobs(campaign: ValidationCampaign) {
-    return campaign.operatorApproval === SINGLE_BALL_APPROVAL
-        ? [{ ...campaign.members[0], ...SINGLE_BALL }]
-        : campaign.members.map((member, index) => ({ ...member, ...VALIDATION_PAIR[index] }));
+    return campaign.operatorApproval === 'fixed-pair-approved-2026-11-02'
+        ? campaign.members.map((member, index) => ({ ...member, ...VALIDATION_PAIR[index] }))
+        : [{ ...campaign.members[0], ...SINGLE_BALL }];
 }
 function validationJobMember(campaign: ValidationCampaign, accountId: string | undefined) {
     const member = validationJobs(campaign).find(job => job.accountId === accountId);
