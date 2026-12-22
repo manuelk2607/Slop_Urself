@@ -13,9 +13,11 @@ import { measureFixtureBall } from '../src/fixture-ball-motion.js';
 import { POLICY_VERSION } from '../src/policy.js';
 const execute = promisify(execFile);
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
-async function makeBallClip(path: string, movement: number, chroma = 25) {
-    const yellowDisk = (x: number, y: number, amplitude: number, radius: number, foreground: number, background: number) =>
-        `if(lte((X-${x})*(X-${x})+(Y-${y}-${amplitude}*sin(T*6))*(Y-${y}-${amplitude}*sin(T*6)),${radius ** 2}),${foreground},${background})`;
+async function makeBallClip(path: string, movement: number, chroma = 25, trajectory = 'sin(T*6)') {
+    const yellowDisk = (x: number, y: number, amplitude: number, radius: number, foreground: number, background: number) => {
+        const distanceY = `Y-${y}-(${amplitude})*(${trajectory})`;
+        return `if(lte((X-${x})*(X-${x})+(${distanceY})*(${distanceY}),${radius ** 2}),${foreground},${background})`;
+    };
     const luma = yellowDisk(48, 48, movement, 10, 210, 25);
     const blue = yellowDisk(24, 24, movement / 2, 5, chroma, 128);
     await execute('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
@@ -193,14 +195,27 @@ async function until(condition: () => Promise<boolean>) {
     throw Error('Fixture job did not finish');
 }
 
-test('fixture measurement distinguishes a still ball from an untrackable object', async () => {
+test('fixture measurement separates completed hops from jitter, an unfinished hop and an untrackable object', async () => {
     const directory = await mkdtemp(join(tmpdir(), 'slop-ball-metrics-'));
     try {
-        const still = join(directory, 'still.mp4'), gray = join(directory, 'gray.mp4');
-        await makeBallClip(still, 0);
+        const [hops, jitter, unfinished, gray] = ['hops', 'jitter', 'unfinished', 'gray'].map(name => join(directory, name + '.mp4'));
+        await makeBallClip(hops, -10, 25, 'between(T,0.6,1.6)*sin(PI*(T-0.6))+between(T,2.3,3.3)*sin(PI*(T-2.3))');
+        await makeBallClip(jitter, 1);
+        await makeBallClip(unfinished, -10, 25, 'gte(T,2)');
         await makeBallClip(gray, 15, 128);
-        assert.deepEqual(await measureFixtureBall(still), { trackedFrames: 121, horizontalPercent: 0, verticalPercent: 0 });
-        assert.deepEqual(await measureFixtureBall(gray), { trackedFrames: 0, horizontalPercent: null, verticalPercent: null });
+        const bounce = await measureFixtureBall(hops);
+        assert.equal(bounce.trackedFrames, 121);
+        assert.ok(bounce.horizontalPercent !== null && bounce.horizontalPercent < 1);
+        assert.ok(bounce.hopHeightsInBallDiameters);
+        assert.equal(bounce.hopHeightsInBallDiameters.length, 2);
+        assert.ok(bounce.hopHeightsInBallDiameters.every(height => height > 0.4 && height < 0.6));
+        assert.equal(bounce.settledAtEnd, true);
+        assert.deepEqual((await measureFixtureBall(jitter)).hopHeightsInBallDiameters, []);
+        const lifted = await measureFixtureBall(unfinished);
+        assert.deepEqual(lifted.hopHeightsInBallDiameters, []);
+        assert.equal(lifted.settledAtEnd, false);
+        assert.deepEqual(await measureFixtureBall(gray), { trackedFrames: 0, horizontalPercent: null, verticalPercent: null,
+            hopHeightsInBallDiameters: null, settledAtEnd: null });
         await assert.rejects(measureFixtureBall(gray, AbortSignal.abort()));
     } finally { await rm(directory, { recursive: true, force: true }); }
 });

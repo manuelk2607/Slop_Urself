@@ -38,6 +38,15 @@
   Spielanmeldung bleibt Voraussetzung für die Einsendung. Das Zeitfenster
   endet 17:01 UTC. Die geplante Rückstellung prüft vorher beide bekannten
   Versionsbindungen und ändert keinen zwischenzeitlich anderen Release.
+- Die lokale Clip-Diagnose zählt vollständige Aufwärts- und Landebewegungen,
+  misst ihre Höhe in Balldurchmessern und prüft die Ruhe am Ende. 47
+  Moderationstests und TypeScript-Build bestanden. Die dekodierten
+  Vergleichsclips unterscheiden zwei halbe Balldurchmesser hohe Sprünge,
+  Zittern, eine Bewegung ohne Landung und ein nicht erkennbares Motiv.
+  Die Messung liefert Bildkoordinaten, keinen Nachweis einer ruhigen Kamera
+  und keine Freigabe. Der laufende Moderationsdienst bleibt auf der
+  zugelassenen Fassung. Die Zusatzmessung ist lokal auf eine tatsächliche
+  Ausgabe anwendbar, sobald ein autorisierter Auftrag vorliegt.
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
