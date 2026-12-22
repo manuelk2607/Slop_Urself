@@ -1,12 +1,17 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import dotenv from 'dotenv';
-import { parseValidationCampaign, VALIDATION_PRODUCER_REVISION } from '../src/security/live-validation.js';
+import { parseValidationCampaign, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs } from '../src/security/live-validation.js';
 import { gitMainRevision } from '../src/ai/provider-trust.js';
-if (!process.argv.includes('--activate-approved-two-video-window')) throw Error('Explicit bounded free validation approval required');
+const pair = process.argv.includes('--activate-approved-two-video-window');
+const ball = process.argv.includes('--activate-approved-one-ball-window');
+if (pair === ball) throw Error('Explicit bounded free validation approval required');
 const flag = process.argv.indexOf('--campaign'), file = resolve(process.argv[flag + 1] || '');
 if (flag < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected the reviewed local campaign file');
-const campaign = parseValidationCampaign(await readFile(file, 'utf8')); if (!campaign) throw Error('Invalid/expired exact-pair campaign');
+const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
+if (!campaign || campaign.operatorApproval !== (ball ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02'))
+    throw Error('Invalid, expired or mismatched approval');
+const maximumVideos = validationJobs(campaign).length;
 const env = dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local')); if (!env.HF_DEPLOY_TOKEN) throw Error('Local scoped deployment credential required');
 const repo = 'Manuel2607/SlopUrself-Wan22-Validated';
 async function api(path: string, init: RequestInit = {}) {
@@ -33,5 +38,5 @@ await writeFile(receipt, JSON.stringify({ campaign: campaign.id, revision: main,
 for (const [key, value] of Object.entries({ WAN_VALIDATION_CAMPAIGN_ID: campaign.id, WAN_VALIDATION_EXPIRES_AT: String(Math.floor(campaign.expiresAt / 1000)), WAN_PREPARATION_ONLY: 'no' })) {
     await (await api('/variables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }) })).body?.cancel();
 }
-await writeFile(receipt, JSON.stringify({ campaign: campaign.id, revision: main, acknowledged: true, expiresAt: campaign.expiresAt, gpuRequests: 0, next: 'Verify exact runtime readiness and both live quotas before one actual game upload per account.' }, null, 2) + '\n', { mode: 0o600 });
-console.info(JSON.stringify({ acknowledged: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos: 2, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));
+await writeFile(receipt, JSON.stringify({ campaign: campaign.id, revision: main, acknowledged: true, expiresAt: campaign.expiresAt, maximumVideos, gpuRequests: 0 }, null, 2) + '\n', { mode: 0o600 });
+console.info(JSON.stringify({ acknowledged: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));

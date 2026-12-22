@@ -27,7 +27,8 @@ class ValidationRejection extends Error {
  */
 export async function validationModerator(options: Options) {
     if (!uuid(options.id) || options.expiresAt <= Date.now() || options.expiresAt > Date.now() + 6 * 3600_000 || options.secret.length < 32
-        || !/^[a-f0-9]{64}$/.test(options.version) || options.cases.length !== 2 || new Set(options.cases.map(c => c.accountId)).size !== 2
+        || !/^[a-f0-9]{64}$/.test(options.version) || ![1, 2].includes(options.cases.length)
+        || new Set(options.cases.map(c => c.accountId)).size !== options.cases.length
         || options.cases.some(c => !uuid(c.accountId) || !/^[a-f0-9]{64}$/.test(c.pixelSha256) || !c.prompt || c.prompt.length > 512)) throw Error('Bounded validation configuration required');
     await mkdir(options.directory, { recursive: true, mode: 0o700 });
     const jobs = new ModerationJobs(join(options.directory, 'jobs.sqlite'), options.secret, options.version);

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
+import { SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 import { HfConnections } from '../../src/auth/huggingface';
 import { ArchiveReservations } from '../../src/storage/reservations';
@@ -63,6 +63,29 @@ test('the permanent two-slot fence survives recreation, permit expiry and a new 
     await assert.rejects(new ValidationLedger(storage, c).claim(claim));
     assert.equal((await ledger.context(value.jobId)).claimed, true);
     assert.doesNotMatch(JSON.stringify([...storage.data]), /Bearer|base64|yellow|hf_/);
+});
+test('the revised ball approval permits only its precise prompt and one job by the first account', async () => {
+    const c = { ...campaign(), room: 'approved-pair', operatorApproval: SINGLE_BALL_APPROVAL } as const;
+    const [creator, viewer] = c.members;
+    const config = validationConfig(env(c), 'AB12', undefined, [creator, viewer]);
+    const ball = `data:image/png;base64,${(await readFile('tests/fixtures/live-validation/ball.png')).toString('base64')}`;
+    const cube = `data:image/png;base64,${(await readFile('tests/fixtures/live-validation/cube.png')).toString('base64')}`;
+    assert.ok(validationScope(config));
+    assert.equal((await validationInput(config, creator.accountId, ball, SINGLE_BALL.prompt))?.seed, 1);
+    await assert.rejects(validationInput(config, creator.accountId, ball, VALIDATION_PAIR[0].prompt));
+    await assert.rejects(validationInput(config, viewer.accountId, cube, VALIDATION_PAIR[1].prompt));
+    await assert.rejects(validationInput(config, viewer.accountId, ball, SINGLE_BALL.prompt));
+    const storage = store(), ledger = new ValidationLedger(storage, c);
+    const value = { ...creator, roomCode: 'AB12', jobId: crypto.randomUUID(), pixelSha256: SINGLE_BALL.pixelSha256,
+        imageSha256: 'b'.repeat(64), promptSha256: await digest(buildVideoPrompt(SINGLE_BALL.prompt)), seed: SINGLE_BALL.seed };
+    await assert.rejects(ledger.admit({ ...value, ...viewer }));
+    await assert.rejects(ledger.admit({ ...value, promptSha256: await digest(buildVideoPrompt(VALIDATION_PAIR[0].prompt)) }));
+    await ledger.admit(value);
+    await ledger.claim({ id: value.jobId, subject: value.subject, imageSha256: value.imageSha256, promptSha256: value.promptSha256, seed: value.seed });
+    const restart = new ValidationLedger(storage, c);
+    await assert.rejects(restart.admit({ ...value, jobId: crypto.randomUUID(), roomCode: 'CD34' }));
+    assert.equal((await restart.entries()).length, 1);
+    assert.equal((await restart.context(value.jobId)).claimed, true);
 });
 test('real HTTP/Services claims require durable admission and personal scope; public config remains blocked', async () => {
     const c = campaign(), base = env(c), storage = store(), id = crypto.randomUUID(), bytes = new Uint8Array([1, 2]);

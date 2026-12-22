@@ -8,11 +8,16 @@ export const VALIDATION_PAIR = [
     { pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'The yellow ball bounces gently in place. Static camera.', seed: 1 },
     { pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'The red cube slowly rotates in place. Static camera.', seed: 2 }
 ] as const;
+export const SINGLE_BALL_APPROVAL = 'fixed-ball-hops-approved-2026-12-22';
+export const SINGLE_BALL = {
+    ...VALIDATION_PAIR[0],
+    prompt: 'The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.'
+} as const;
 export const VALIDATION_PRODUCER_REVISION = '90e90dbf7a9e3282472b71619496375b5b067684';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
-    operatorApproval: 'fixed-pair-approved-2026-11-02';
+    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL;
     members: [ValidationMember, ValidationMember];
     moderatorUrl: string; moderatorVersion: string;
 }
@@ -25,7 +30,8 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
     try {
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
-        if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room))) || c.operatorApproval !== 'fixed-pair-approved-2026-11-02'
+        if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room)))
+            || (c.operatorApproval !== 'fixed-pair-approved-2026-11-02' && c.operatorApproval !== SINGLE_BALL_APPROVAL)
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
@@ -67,10 +73,20 @@ export function validationMember(scope: ValidationScope, accountId: string | und
     if (index < 0) throw new Error('Dieses Konto gehört nicht zur begrenzten Prüfung.');
     return { ...scope.campaign.members[index], ...VALIDATION_PAIR[index] };
 }
+export function validationJobs(campaign: ValidationCampaign) {
+    return campaign.operatorApproval === SINGLE_BALL_APPROVAL
+        ? [{ ...campaign.members[0], ...SINGLE_BALL }]
+        : campaign.members.map((member, index) => ({ ...member, ...VALIDATION_PAIR[index] }));
+}
+function validationJobMember(campaign: ValidationCampaign, accountId: string | undefined) {
+    const member = validationJobs(campaign).find(job => job.accountId === accountId);
+    if (!member) throw new Error('Für dieses Konto ist kein Generierungsauftrag freigegeben.');
+    return member;
+}
 export async function validationInput(config: ValidationConfig, accountId: string | undefined, image: string, prompt: string) {
     const scope = validationScope(config); if (!scope) return;
-    const member = validationMember(scope, accountId);
-    if (buildVideoPrompt(prompt) !== buildVideoPrompt(member.prompt) || await imagePixelDigest(image, { width: 640, height: 640 }) !== member.pixelSha256) throw new Error('Für diese Prüfung sind ausschließlich die zwei bestätigten Bilder und Prompts freigegeben.');
+    const member = validationJobMember(scope.campaign, accountId);
+    if (buildVideoPrompt(prompt) !== buildVideoPrompt(member.prompt) || await imagePixelDigest(image, { width: 640, height: 640 }) !== member.pixelSha256) throw new Error('Für diese Prüfung sind ausschließlich die bestätigten Bilder und Prompts freigegeben.');
     return member;
 }
 export async function digest(bytes: Uint8Array | string) {
@@ -86,7 +102,7 @@ export class ValidationLedger {
     private key() { return `live-validation:v1:${this.campaign.id}`; }
     async entries() { return await this.storage.get<ValidationAdmission[]>(this.key()) || []; }
     async admit(value: Omit<ValidationAdmission, 'claimed'>) {
-        const scope = { campaign: this.campaign }, member = validationMember(scope, value.accountId);
+        const member = validationJobMember(this.campaign, value.accountId);
         if (this.campaign.expiresAt <= Date.now() || !uuid(value.jobId) || value.subject !== member.subject || value.seed !== member.seed
             || value.pixelSha256 !== member.pixelSha256 || !/^[a-f0-9]{64}$/.test(value.imageSha256) || value.promptSha256 !== await digest(buildVideoPrompt(member.prompt))) throw new Error('Ungültiger Prüfauftrag.');
         if (this.campaign.room === 'approved-pair' && !/^[A-Z0-9]{4}$/.test(value.roomCode || '')) throw new Error('Prüfraum fehlt.');
@@ -95,7 +111,7 @@ export class ValidationLedger {
             if (Object.keys(value).some(k => previous[k as keyof ValidationAdmission] !== value[k as keyof typeof value])) throw new Error('Dieser Prüfplatz ist bereits vergeben.');
             return;
         }
-        if (entries.length >= 2) throw new Error('Die zwei genehmigten Prüfplätze sind vergeben.');
+        if (entries.length >= validationJobs(this.campaign).length) throw new Error('Die genehmigten Prüfplätze sind vergeben.');
         await this.storage.put(this.key(), [...entries, { ...value, claimed: false }]);
     }
     async context(jobId: string, roomCode?: string) {

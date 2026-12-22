@@ -5,18 +5,19 @@ import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
 import { OFFICIAL_WAN_STEPS } from '../../src/ai/providers';
 import { buildVideoPrompt } from '../../src/shared/video-prompt';
-import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
+import { SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, type ValidationCampaign } from '../../src/security/live-validation';
 
+const singleBall = process.argv.includes('--single-ball');
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
-const campaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
-    operatorApproval: 'fixed-pair-approved-2026-11-02', members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
+const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
+    operatorApproval: singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02', members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
 const secret = 'workerd-only-live-validation-fixture-key-at-least-32';
 const contents = `
 import worker, {ServiceDurableObject} from './src/server/cloudflare/worker';
 import {AiPendingError,generateAiVideo,resumeAiVideo} from './src/ai/generation';
-import {validationConfig,ValidationLedger,parseValidationCampaign,VALIDATION_PAIR,digest} from './src/security/live-validation';
+import {validationConfig,ValidationLedger,parseValidationCampaign,VALIDATION_PAIR,validationJobs,digest} from './src/security/live-validation';
 import {buildVideoPrompt} from './src/shared/video-prompt';
 const images=${JSON.stringify(images)}, jobs=${JSON.stringify([jobA, jobB])};
 export class TestServices extends ServiceDurableObject {
@@ -24,8 +25,8 @@ export class TestServices extends ServiceDurableObject {
  async fetch(request){
   if(new URL(request.url).pathname==='/seed'){
    const c=parseValidationCampaign(this.testEnv.LIVE_VALIDATION_CAMPAIGN),ledger=new ValidationLedger(this.testState.storage,c);
-   for(let i=0;i<2;i++)await ledger.admit({roomCode:'TEST',jobId:jobs[i],...c.members[i],pixelSha256:VALIDATION_PAIR[i].pixelSha256,
-     imageSha256:await digest(Uint8Array.from(atob(images[i].split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(VALIDATION_PAIR[i].prompt)),seed:i+1});
+   for(const [i, fixture] of validationJobs(c).entries())await ledger.admit({roomCode:'TEST',jobId:jobs[i],...c.members[i],pixelSha256:fixture.pixelSha256,
+     imageSha256:await digest(Uint8Array.from(atob(images[i].split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(fixture.prompt)),seed:fixture.seed});
    return Response.json({seeded:true});
   }
   return super.fetch(request);
@@ -40,7 +41,8 @@ export default {async fetch(request,env){
   let checkpoint;
   const lifecycle={ resultTimeoutMs:1000, saveJob:async job=>{checkpoint=structuredClone(job);} };
   try{
-   const url=await generateAiVideo(images[index],VALIDATION_PAIR[index].prompt,config,()=>{},async()=>{},lifecycle).catch(error=>{
+   const prompt=path.endsWith('/old-a') ? VALIDATION_PAIR[0].prompt : (validationJobs(c)[index] || VALIDATION_PAIR[index]).prompt;
+   const url=await generateAiVideo(images[index],prompt,config,()=>{},async()=>{},lifecycle).catch(error=>{
     if(index!==1 || !(error instanceof AiPendingError) || checkpoint?.status!=='submitting')throw error;
     return resumeAiVideo(checkpoint,config,undefined,lifecycle);
    });
@@ -109,7 +111,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     if (path === '/gradio_api/queue/join') {
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.deepEqual(body.data[0], { path: '/tmp/fixture/input.png', orig_name: 'input.png', mime_type: 'image/png' });
-        assert.equal(body.data[1], buildVideoPrompt(subject === 'fixture-a' ? 'The yellow ball bounces gently in place. Static camera.' : 'The red cube slowly rotates in place. Static camera.'));
+        assert.equal(body.data[1], buildVideoPrompt(validationJobs(campaign).find(fixture => fixture.subject === subject)!.prompt));
         assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], OFFICIAL_WAN_STEPS); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });
         if (claim.status !== 201) return Response.json({}, { status: 503 });
@@ -137,15 +139,23 @@ try {
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.equal(uploaded, true); assert.equal(joins.length, 0, 'Recheck the free budget before the GPU queue');
     mode = 'normal'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 200);
-    mode = 'index-lag';
-    const recovered = await runtime.dispatchFetch('https://game.test/run/b');
-    assert.equal(recovered.status, 200);
-    assert.equal((await recovered.json() as { eventId: string }).eventId, 'event-fixture-b');
-    assert.deepEqual(joins, ['fixture-a', 'fixture-b'], 'A lost response must not call queue/join again');
-    assert.deepEqual(allocations, ['fixture-a', 'fixture-b']);
-    assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
-    assert.deepEqual(allocations, ['fixture-a', 'fixture-b'], 'A replay can never allocate again, even with a newly signed permit');
+    if (singleBall) {
+        assert.equal((await runtime.dispatchFetch('https://game.test/run/old-a')).status, 409);
+        assert.equal((await runtime.dispatchFetch('https://game.test/run/b')).status, 409);
+        assert.deepEqual(joins, ['fixture-a']);
+        assert.deepEqual(allocations, ['fixture-a']);
+        console.info('PASS: only the revised ball prompt and its assigned account reached the simulated GPU queue.');
+    } else {
+        mode = 'index-lag';
+        const recovered = await runtime.dispatchFetch('https://game.test/run/b');
+        assert.equal(recovered.status, 200);
+        assert.equal((await recovered.json() as { eventId: string }).eventId, 'event-fixture-b');
+        assert.deepEqual(joins, ['fixture-a', 'fixture-b'], 'A lost response must not call queue/join again');
+        assert.deepEqual(allocations, ['fixture-a', 'fixture-b']);
+        assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
+        assert.deepEqual(allocations, ['fixture-a', 'fixture-b'], 'A replay can never allocate again, even with a newly signed permit');
+    }
     const config = await (await runtime.dispatchFetch('https://game.test/api/config')).json() as { generationBlocked: boolean };
     assert.equal(config.generationBlocked, true);
-    console.info('PASS: workerd binds two personal credentials, exact inputs, model pins and durable claims, and recovers a lost submission reply without rejoining. Providers simulated, zero GPU calls.');
+    console.info('PASS: workerd binds personal credentials, exact inputs, model pins and durable claims. Providers simulated, zero GPU calls.');
 } finally { await runtime.dispose(); }

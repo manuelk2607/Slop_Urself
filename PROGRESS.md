@@ -1,5 +1,24 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Einmaliger Balltest mit präziserer Bewegung
+
+- Der Betreiber hat denselben synthetischen Ball mit dem Prompt
+  `The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.`
+  für genau einen Auftrag von Manuel260702 und höchstens 120 Gratissekunden
+  freigegeben. Gemeldeter Startwert 148 Sekunden. Das zweite HF-Konto
+  meldet 300 Sekunden und hat für dieses Zeitfenster keinen Auftrag.
+- Eingabebeleg und ursprünglicher Seed bleiben fest gebunden. Der Worker
+  erlaubt nur den bestätigten Prompt und die geprüften Pixel im Konto des
+  Erstellers. Das dauerhafte Register verweigert weitere Jobs, auch über
+  einen neuen Raum. Der Moderationsdienst akzeptiert ebenfalls nur diesen
+  einen Fall und verlangt die vollständige Ausgabeprüfung und Sichtfreigabe.
+- 10 gezielte App-Tests, 47 Moderationstests, Build, Worker-Typprüfung und
+  der neue workerd-Einzelfall bestanden. workerd simulierte den Anbieter
+  und prüfte, dass nur der neue Prompt im vorgesehenen Konto die Queue
+  erreicht. Die Cloudflare-Anmeldung wurde erneuert. Modell-Pin und
+  kostenlose Hardware im Vorbereitungsmodus bestätigt. Noch kein
+  GPU-Auftrag für diese Fassung. Die öffentliche KI-Sperre bleibt aktiv.
+
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
 - M12/M31. Wenn ein privater Wan-Link abgelaufen oder die Datei zeitweise
