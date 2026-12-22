@@ -85,10 +85,11 @@
   Ein kostenloser synthetischer Moderationsaufruf, null GPU-Aufträge.
   Freigabe für genau diese neue Eingabe angefragt. Der fest freigegebene
   Testfall im Quellcode wurde noch nicht geändert.
-- Zwei unabhängige Arbeiten laufen weiter. Das persönliche Kontingent
-  während Partien auf `codex/hf-quota-during-match` (`2ab8f9d`), und ein
-  CPU-Test von Nemotron 3.5 Content Safety mit ausschließlich synthetischen
-  Motiven. Die produktive KI-Freigabe bleibt gesperrt.
+- Die Kontingentanzeige ist aus `2ab8f9d` auf `main` als
+  Worker `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` veröffentlicht. 20
+  öffentliche Produktionsprüfungen und der Bytevergleich des ausgelieferten
+  JavaScripts bestanden. Nächste begrenzte Worker-Fassung auf diesem
+  Produktionsstand aufbauen, sobald die neue Eingabe autorisiert ist.
 
 ### Nemotron-CPU-Diagnose, 22. Dezember 2026
 
