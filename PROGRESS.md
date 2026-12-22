@@ -18,7 +18,11 @@
   Trockenlauf und beide workerd-Integrationen bestanden. Die neue
   Regression prüft die verlorene Speicherantwort, 404 und Linkablauf,
   Ausfall der Moderationsqualifikation, geänderte Bytes, fehlendes Ticket
-  und den Fehlertransport zwischen den Cloudflare-Diensten.
+  und den Fehlertransport zwischen den Cloudflare-Diensten. Chromium und
+  WebKit zeigten im lokalen Browsercheck die konkrete Fehlermeldung unter
+  DE und EN, gaben die Eingabe wieder frei und öffneten keine Abstimmung.
+  Für `227f24e` bestand auch der vollständige GitHub-Lauf in Chromium,
+  WebKit und Safety-CPU. [GitHub-Testlauf 51040633030](https://github.com/manuelk2607/Slop_Urself/actions/runs/51040633030)
 - Der nächste echte Test verwendet nach Freigabe den präziseren Ball-Prompt.
   Die Wiederaufnahme wurde mit simuliertem Wan und Archiv geprüft. Der
   öffentliche Worker `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` hält die KI-Sperre.
