@@ -30,6 +30,14 @@
   gab es keine Aufträge aus diesem Testfenster. Rückkehrziel
   `76715827-ff72-464e-85d1-67782f346f61` ist die bereits geprüfte
   stabile Archivversion aus `6c18322` auf `main`.
+- 16:15 UTC: Betrieb und Einzelfall-Monitor sind bestätigt. Es gibt
+  keinen Eingabebeleg und kein KI-Ereignis für dieses Testfenster.
+  Der nur auf Slop Urself geöffnete Testbrowser zeigt die Worlds-Anmeldung.
+  Für die Bedienung der bereits angemeldeten Safari-Fenster liegt kein
+  auf die Spielseite begrenzter Zugriff vor. Die notwendige echte
+  Spielanmeldung bleibt Voraussetzung für die Einsendung. Das Zeitfenster
+  endet 17:01 UTC. Die geplante Rückstellung prüft vorher beide bekannten
+  Versionsbindungen und ändert keinen zwischenzeitlich anderen Release.
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
