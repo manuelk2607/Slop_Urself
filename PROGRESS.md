@@ -44,7 +44,14 @@
   Worker-Typprüfung bestanden. Der aus `6c18322` übernommene stabile
   Wiederverbindungstest bestand lokal in Chromium und WebKit. CI nutzt
   nun auch den workerd-Fall für die neue fest gebundene Producer-Version.
+  [GitHub CI 51114298877](https://github.com/manuelk2607/Slop_Urself/actions/runs/51114298877)
+  bestand für `209d2ad` vollständig in Chromium, WebKit auf macOS und
+  Safety-CPU. Die erneute Browserprüfung des Archivs endete beim
+  Worlds-Login und liefert keinen neuen Archivnachweis. Der zuvor
+  zurückgehaltene Clip endete mit `review_expired`, ohne Sichtfreigabe.
   Kein neuer GPU-Auftrag und kein Worker-Deployment für dieses Paket.
+  Nächster Schritt nach Freigabe des neuen Einzelauftrags: Cloudflare-Zugang
+  erneuern und den fest gebundenen Test mit Manuel2607 ausführen.
 
 ## 22. Dezember 2026 – Einmaliger Balltest mit präziserer Bewegung
 
