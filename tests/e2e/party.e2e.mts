@@ -50,6 +50,25 @@ try {
             await voter.locator('#votingVideoPlayer').evaluate(async (video: HTMLVideoElement) => { await video.play(); });
             await voter.waitForFunction(() => (document.getElementById('votingVideoPlayer') as HTMLVideoElement).currentTime > 0);
             assert.match(await host.locator('#phaseCountdown').innerText(), /Noch \d+ s/);
+            if (mode === 'archive-vote' && turn === 0) {
+                const clip = await voter.locator('#votingVideoPlayer').getAttribute('src');
+                const reportButton = voter.getByRole('button', { name: 'Inhalt melden', exact: true });
+                await reportButton.click();
+                const dialog = voter.getByRole('dialog', { name: 'Inhalt melden' });
+                await dialog.waitFor({ state: 'visible' });
+                assert.equal(await voter.locator('#votingVideoPlayer').evaluate((video: HTMLVideoElement) => video.paused), true);
+                await dialog.getByLabel('Was ist das Problem?').selectOption('other');
+                const submitted = voter.waitForResponse(response => response.url().endsWith('/api/moderation/reports') && response.request().method() === 'POST');
+                await dialog.getByRole('button', { name: 'Meldung senden' }).click();
+                const response = await submitted;
+                assert.equal(response.status(), 200);
+                assert.deepEqual(response.request().postDataJSON(), { url: clip, reason: 'other' });
+                await dialog.getByRole('status').filter({ hasText: 'Danke. Die Meldung wurde zur Prüfung gespeichert.' }).waitFor();
+                await dialog.getByRole('button', { name: 'Schließen' }).click();
+                await dialog.waitFor({ state: 'hidden' });
+                assert.equal(await voter.locator('#votingVideoPlayer').getAttribute('src'), clip);
+                console.log('PASS: an authenticated voter can report the current clip without interrupting the round.');
+            }
             if (mode === 'archive-guess') await voter.locator('#guessInput').fill('A plausible action');
             await voter.locator('[data-points="4"]').click();
             if (mode === 'archive-vote') await judge.locator('[data-points="5"]').click();

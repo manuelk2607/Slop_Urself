@@ -124,6 +124,7 @@ try {
     await host.waitForFunction(() => (document.getElementById('votingVideoPlayer') as HTMLVideoElement).readyState >= 2);
     const video = await host.locator('#votingVideoPlayer').evaluate((v: HTMLVideoElement) => ({ width: v.videoWidth, duration: v.duration, paused: v.paused }));
     assert.ok(video.width > 0 && video.duration >= 5 && !video.paused, JSON.stringify(video));
+    assert.equal(await guest.locator('#reportVotingVideoButton').isVisible(), false, 'Bundled mock clips are not reportable.');
     await guest.locator('[data-points="4"]').click();
     await guest.reload();
     await visible(guest, 'screenVoting');

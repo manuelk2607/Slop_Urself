@@ -1,5 +1,19 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Clip während der Wiedergabe melden
+
+- M04: Spieler können ein gespeichertes Video schon während der Partie
+  melden. Die Meldung verwendet die bestehende Authentifizierung,
+  Prüfung der Leserechte und Begrenzung pro Konto. Der Dialog pausiert
+  die lokale Wiedergabe und bindet die Meldung an den gezeigten Clip.
+  Ein späterer Serverstatus überschreibt keinen neu geöffneten Dialog.
+- Build, Worker-Typprüfung und 312 App-Tests (ein optionaler Skip)
+  bestanden. Die lokale Mehrspielerprüfung mit einem echten Meldeabruf
+  bestand in Chromium und WebKit. Der Wrangler-Trockenlauf hält die
+  öffentliche Generierung gesperrt. Kein Produktiv-Deployment für dieses
+  Paket. Nächster Schritt: vollständigen GitHub-Lauf abwarten, danach
+  den bestehenden Cloudflare-Zugang für das unabhängige Release prüfen.
+
 ## 22. Dezember 2026 – Wiederaufnahme für die stabile Version
 
 - M12/M31. Nach einem Speicherfehler nutzt die Wiederaufnahme dasselbe
