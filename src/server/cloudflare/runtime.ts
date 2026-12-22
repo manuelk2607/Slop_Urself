@@ -3,6 +3,7 @@ import { roundLimit } from '../../game/rules';
 import { HistoryError } from '../statistics';
 import { HfRequiredError, HfOAuthError, isHfOAuthCode, hfOAuthMessage } from '../../auth/huggingface';
 import { ModerationError } from '../../security/moderation';
+import { VideoSourceExpiredError } from '../../storage/archive';
 
 export async function service(env: Env, path: string, payload?: unknown) {
     if (!env.SERVICES && env.AI_PROVIDER === 'mock') return { aiRoundLimit: getAiRoundLimit(env), playerCount: (payload as { players?: number })?.players || 1, quotaMode: 'mock' };
@@ -14,8 +15,9 @@ export async function service(env: Env, path: string, payload?: unknown) {
     const result = await response.json() as Record<string, any>;
     if (!response.ok) {
         if (result.code === 'hf_required') throw new HfRequiredError();
+        if (result.code === 'video_source_expired') throw new VideoSourceExpiredError();
         if (isHfOAuthCode(result.code)) throw new HfOAuthError(result.code, hfOAuthMessage(result.code));
-        if (['moderation_unavailable', 'moderation_rejected', 'content_blocked', 'content_review'].includes(result.code)) throw new ModerationError(result.code, result.error);
+        if (['moderation_pending', 'moderation_unavailable', 'moderation_rejected', 'content_blocked', 'content_review'].includes(result.code)) throw new ModerationError(result.code, result.error);
         throw new HistoryError(result.error || 'KI- oder Videospeicher nicht erreichbar.', response.status);
     }
     return result;

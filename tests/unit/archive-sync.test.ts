@@ -1,9 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { archiveVideo } from '../../src/storage/archive';
+import { archiveVideo, VideoSourceExpiredError } from '../../src/storage/archive';
 import { archiveStatus } from '../../src/server/archive';
 import type { GameRepository } from '../../src/database/repository';
 import { moderationFixture, testModerationConfig } from '../support/moderation-fixture';
+import { StoredModerationJournal } from '../../src/security/moderation-journal';
+import { service } from '../../src/server/cloudflare/runtime';
+import { ServiceDurableObject } from '../../src/server/cloudflare/services';
 
 const config = { AI_PROVIDER: 'mock', AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', AWS_ENDPOINT_URL_S3: 'https://storage.test', VIDEO_ARCHIVE_MB: '20' };
 const oldKey = 'videos/1234567890123-old.mp4';
@@ -48,6 +51,93 @@ test('a lost PUT response retries the same artifact without duplicate objects or
             assert.equal(reconciled, false);
         }
         assert.equal(checks, 5); assert.equal(puts, 1); assert.equal(deletes, 0);
+    } finally { globalThis.fetch = original; }
+});
+
+test('a missing Wan source recovers only the exact stored bytes with the original live moderation ticket', async () => {
+    const original = globalThis.fetch;
+    const artifact = { generationId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', submittedAt: Date.now() };
+    const key = `videos/${artifact.submittedAt}-abcd-${artifact.generationId}.mp4`;
+    const ticket = '10000000-0000-0000-0000-000000000001';
+    const bytes = Uint8Array.from([0, 0, 0, 16, 102, 116, 121, 112, 109, 112, 52, 50, 0, 0, 0, 0]);
+    const moderated = { ...config, ...testModerationConfig, AI_PROVIDER: 'wan22-official', MODERATION_URL: 'https://moderation.test/jobs/validate' };
+    const storage = () => {
+        const values = new Map<string, unknown>();
+        return { get: async <T>(key: string) => structuredClone(values.get(key)) as T | undefined,
+            put: async <T>(key: string, value: T) => { values.set(key, structuredClone(value)); } };
+    };
+    const journalState = storage(), calls: string[] = [];
+    let providerOnline = true, moderationQualified = true, stored: Uint8Array | undefined;
+    globalThis.fetch = async (input, init) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        const url = new URL(request.url);
+        if (url.hostname === 'demo.hf.space') {
+            calls.push('wan');
+            return providerOnline ? new Response(bytes) : new Response(null, { status: 404 });
+        }
+        if (url.hostname === 'moderation.test') {
+            calls.push(`${request.method} ${url.pathname}`);
+            const digest = request.headers.get('x-content-sha256');
+            if (request.method === 'POST') return Response.json({ id: ticket, digest, status: 'pending' }, { status: 202 });
+            assert.equal(url.pathname, `/jobs/${ticket}`);
+            if (!moderationQualified) return Response.json({ error: 'qualification_required' }, { status: 503 });
+            return Response.json({ decision: 'allow', digest, policyVersion: moderated.MODERATION_POLICY_VERSION,
+                modelVersion: moderated.MODERATION_MODEL_VERSION, decodeComplete: true, frameCount: 121, framesChecked: 121,
+                durationSeconds: 5.041667, codec: 'h264', pixelFormat: 'yuv420p' });
+        }
+        assert.equal(url.hostname, 'storage.test');
+        if (url.searchParams.has('list-type')) {
+            calls.push('list');
+            return new Response('<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>');
+        }
+        assert.ok(url.pathname.endsWith(`/${key}`));
+        assert.equal(request.redirect, 'manual');
+        calls.push(request.method);
+        if (request.method === 'GET') return stored ? new Response(stored) : new Response(null, { status: 404 });
+        assert.equal(request.method, 'PUT');
+        stored = new Uint8Array(await request.arrayBuffer());
+        return new Response(null, { status: 503 });
+    };
+    const source = (expired = false) => {
+        const expires = Math.floor(Date.now() / 1000) + (expired ? -1 : 120);
+        return `https://demo.hf.space/--replicas/test/private-videos/${artifact.generationId}.mp4?expires=${expires}&access=${'1'.repeat(64)}`;
+    };
+    const run = (expired = false, journal = journalState) => archiveVideo(source(expired),
+        { ...moderated, moderationJournal: new StoredModerationJournal(journal) }, [], undefined, 'ABCD', artifact);
+    try {
+        await assert.rejects(run(), { code: 'moderation_pending' });
+        await assert.rejects(run(), /dauerhaft gespeichert/);
+        assert.deepEqual(calls, ['wan', 'POST /jobs/validate', 'wan', `GET /jobs/${ticket}`, 'list', 'PUT']);
+        providerOnline = false;
+        calls.length = 0;
+        assert.equal(await run(), `/api/videos/${key}`);
+        assert.deepEqual(calls, ['wan', 'GET', `GET /jobs/${ticket}`]);
+        calls.length = 0;
+        assert.equal(await run(true), `/api/videos/${key}`);
+        assert.deepEqual(calls, ['GET', `GET /jobs/${ticket}`]);
+        calls.length = 0;
+        moderationQualified = false;
+        await assert.rejects(run(true), { code: 'moderation_unavailable' });
+        assert.deepEqual(calls, ['GET', `GET /jobs/${ticket}`]);
+        moderationQualified = true;
+        calls.length = 0;
+        await assert.rejects(run(true, storage()), { code: 'moderation_rejected', message: /ursprüngliche Prüfung/ });
+        assert.deepEqual(calls, ['GET']);
+        calls.length = 0;
+        stored![15] = 1;
+        await assert.rejects(run(true), { code: 'moderation_rejected', message: /geändert/ });
+        assert.deepEqual(calls, ['GET']);
+        stored = undefined;
+        calls.length = 0;
+        await assert.rejects(run(), /nicht mehr erreichbar/);
+        assert.deepEqual(calls, ['wan', 'GET']);
+        calls.length = 0;
+        await assert.rejects(run(true), VideoSourceExpiredError);
+        assert.deepEqual(calls, ['GET']);
+        const services = new ServiceDurableObject({ storage: { ...journalState, getAlarm: async () => null, setAlarm: async () => {} } } as never, moderated as never);
+        const env = { ...moderated, SERVICES: { idFromName: () => 'service', get: () => services } } as never;
+        await assert.rejects(service(env, '/archive', { url: source(true), code: 'ABCD', artifact }), VideoSourceExpiredError);
+        assert.deepEqual(calls, ['GET', 'GET']);
     } finally { globalThis.fetch = original; }
 });
 

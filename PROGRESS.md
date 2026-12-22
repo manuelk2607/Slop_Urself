@@ -1,5 +1,20 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Wiederaufnahme für die stabile Version
+
+- M12/M31. Nach einem Speicherfehler nutzt die Wiederaufnahme dasselbe
+  Moderationsticket. Das aktuelle Urteil muss sich weiterhin auf exakt
+  dieselben Videobytes beziehen. Ist der private Downloadlink abgelaufen,
+  kann eine bereits gespeicherte Datei mit diesem Ticket wiedergefunden
+  werden. Fehlt die Datei, endet der Vorgang mit einer konkreten Meldung.
+- Die Änderungen stammen aus dem in Chromium, WebKit und Safety-CPU
+  geprüften Kandidaten `227f24e`. Die stabile Fassung enthält nur die
+  Wiederaufnahme samt Regressionstests. Modell, Testumfang und die
+  öffentliche KI-Sperre werden dabei beibehalten.
+- Im Release-Zweig bestanden Build und 312 App-Tests (ein optionaler Skip).
+  Nächster Schritt: Release-CI und Produktionsprüfung. Der neue synthetische
+  Ball-Prompt wartet weiterhin auf die Freigabe für einen begrenzten Test.
+
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
 - „KI-Konto“ zeigt das persönliche Restkontingent auch während einer

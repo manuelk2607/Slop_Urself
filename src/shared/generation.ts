@@ -1,4 +1,5 @@
 export type GenerationStage = 'moderation' | 'preparing' | 'queue' | 'inference' | 'result' | 'archive' | 'validationReview' | 'retry';
+export const AI_JOB_MAX_AGE_MS = 15 * 60_000;
 export type AiProgress = (message: string, stage?: GenerationStage) => void;
 export interface GenerationView { id: string; startedAt: number; stage: GenerationStage }
 const labels: Record<GenerationStage, string> = {

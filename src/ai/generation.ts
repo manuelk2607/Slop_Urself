@@ -7,7 +7,7 @@ import { approvedProvider, verifyProviderIdentity, verifyWanParameters, verifyPi
 import { boundedJson } from '../server/body';
 import { GradioProviderError as AiProviderError, isGradioEventId, readQueueResult } from './gradio';
 import { logAiEvent, type AiTelemetry } from './telemetry';
-import type { AiProgress } from '../shared/generation';
+import { AI_JOB_MAX_AGE_MS, type AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
 import { officialPermit, requireControlledWan, validationTransportPermit } from './official-producer';
 import { validationScope, validationMember, validationInput } from '../security/live-validation';
@@ -33,7 +33,7 @@ export interface AiConfig extends ProviderConfig, ModerationConfig {
 }
 
 export { MAX_IMAGE_BYTES, validateImage } from './image-input';
-export const AI_JOB_MAX_AGE_MS = 15 * 60_000;
+export { AI_JOB_MAX_AGE_MS } from '../shared/generation';
 export const AI_RETRY_MS = 15_000;
 export interface AiJob {
     providerIdentity?: ProviderIdentity;

@@ -5,6 +5,7 @@ import { testProviderConfig, testProviderMetadata, testProviderSettings } from '
 import { archiveRecovery } from '../../src/ai/recovery';
 import { AiPendingError, AI_JOB_MAX_AGE_MS, type AiJob } from '../../src/ai/generation';
 import { ModerationError } from '../../src/security/moderation';
+import { VideoSourceExpiredError } from '../../src/storage/archive';
 test('provider release requires fixed source, matching running revision and declared model revision', () => {
     assert.throws(() => approvedProvider({}));
     assert.throws(() => approvedProvider({ ...testProviderConfig, WAN_SPACE_REVISION: 'main' }));
@@ -29,6 +30,11 @@ test('archive outages retry completed jobs without allowing a new generation; bl
     const error = new Error('storage down');
     const retry = archiveRecovery(error, job); assert.ok(retry instanceof AiPendingError); assert.equal(retry.job, job);
     assert.ok(archiveRecovery(new ModerationError('moderation_unavailable', 'offline'), job) instanceof AiPendingError);
+    const pending = new ModerationError('moderation_pending', 'waiting');
+    assert.ok(archiveRecovery(pending, job) instanceof AiPendingError);
+    assert.equal(archiveRecovery(pending, job, job.submittedAt + AI_JOB_MAX_AGE_MS), pending);
+    const expired = new VideoSourceExpiredError();
+    assert.equal(archiveRecovery(expired, job), expired);
     const blocked = new ModerationError('content_blocked', 'blocked'); assert.equal(archiveRecovery(blocked, job), blocked);
     assert.equal(archiveRecovery(error, { ...job, status: 'running' }), error);
     assert.equal(archiveRecovery(error, job, job.submittedAt + AI_JOB_MAX_AGE_MS), error);

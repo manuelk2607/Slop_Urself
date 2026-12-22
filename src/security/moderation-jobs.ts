@@ -1,13 +1,16 @@
 import { boundedJson } from '../server/body';
-import type { ModerationJournal } from './moderation-journal';
+import { MODERATION_CHECKPOINT_TTL_MS, type ModerationJournal } from './moderation-journal';
 
 class LostAcknowledgement extends Error {}
+export class ModerationRequestPending extends Error {}
+export class ModerationArchiveTicketError extends Error {
+    constructor(readonly reason: 'expired' | 'changed' | 'missing') { super('The archive moderation ticket is no longer valid.'); }
+}
 export class ModerationRequestRejected extends Error {
     constructor(readonly method: 'GET' | 'POST', readonly status: number) {
         super('The moderation service rejected the request.');
     }
 }
-const CHECKPOINT_TTL_MS = 360_000;
 const ACKNOWLEDGEMENT_GRACE_MS = 30_000;
 
 export async function moderationRequest(url: string, secret: string, body: string, digest: string,
@@ -17,16 +20,20 @@ export async function moderationRequest(url: string, secret: string, body: strin
         const aborted = () => { clearTimeout(timer); signal.removeEventListener('abort', aborted); reject(new Error('Moderation deadline')); };
         signal.addEventListener('abort', aborted, { once: true });
         if (signal.aborted) aborted();
-    }), durable?: { journal: ModerationJournal; key: string }, validationId?: string) {
+    }), durable?: { journal: ModerationJournal; key: string; retainUntil?: number; previousKey?: string; existingOnly?: boolean }, validationId?: string) {
     const endpoint = new URL(url), asynchronous = endpoint.pathname.endsWith('/jobs/validate');
-    // The room/service command must not hold its serial operation queue for
-    // five minutes. Long jobs need a durable checkpoint/resume orchestrator;
-    // until that exists, an overlong check remains unavailable, never approved.
+    if (durable?.existingOnly && !asynchronous) throw new ModerationArchiveTicketError('missing');
+    // Each durable retry makes one short request and releases the room or
+    // archive queue while the provider processes the existing ticket.
     const signal = AbortSignal.timeout(30_000);
     const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-content-sha256': digest, 'x-moderation-mode': 'validate', ...(validationId ? { 'x-live-validation': validationId } : {}) };
     const jobUrl = (id: string) => { const target = new URL(endpoint.href); target.pathname = endpoint.pathname.slice(0, -'validate'.length) + id; return target.href; };
+    const requireArchiveWindow = () => {
+        if (durable?.retainUntil !== undefined && durable.retainUntil <= Date.now()) throw new ModerationArchiveTicketError('expired');
+    };
     const request = async (target: string, method: 'GET' | 'POST', awaitingAcknowledgement = false) => {
         signal.throwIfAborted();
+        requireArchiveWindow();
         let response: Response;
         try { response = await fetch(target, { method, redirect: 'manual', headers,
             ...(method === 'POST' ? { body } : {}), signal }); }
@@ -52,32 +59,52 @@ export async function moderationRequest(url: string, secret: string, body: strin
     };
     if (durable && asynchronous) {
         let checkpoint = await durable.journal.load(durable.key);
+        requireArchiveWindow();
+        // Existing workers stored tickets by content digest. Adopt any live
+        // ticket for these bytes before creating a new output checkpoint.
+        if (!checkpoint && !durable.existingOnly && durable.previousKey && durable.retainUntil !== undefined) {
+            const previous = await durable.journal.load(durable.previousKey);
+            if (previous?.digest === digest && previous.expiresAt > Date.now()) {
+                checkpoint = { ...previous, retainUntil: Math.max(previous.expiresAt, durable.retainUntil) };
+                await durable.journal.save(durable.key, checkpoint);
+            }
+        }
+        if (durable.existingOnly && !checkpoint?.id) throw new ModerationArchiveTicketError('missing');
+        if (checkpoint && durable.retainUntil !== undefined) {
+            if (checkpoint.digest !== digest) throw new ModerationArchiveTicketError('changed');
+            if (checkpoint.expiresAt <= Date.now()) throw new ModerationArchiveTicketError('expired');
+        }
         if (checkpoint && (checkpoint.digest !== digest || checkpoint.expiresAt <= Date.now()
             || (checkpoint.id !== undefined && !/^[a-f0-9-]{36}$/.test(checkpoint.id)))) throw new Error('Invalid stored moderation');
         let step, lookupOnly = Boolean(checkpoint && !checkpoint.id);
         if (checkpoint) {
-            const withinGrace = Date.now() < checkpoint.expiresAt - CHECKPOINT_TTL_MS + ACKNOWLEDGEMENT_GRACE_MS;
+            const withinGrace = Date.now() < checkpoint.expiresAt - MODERATION_CHECKPOINT_TTL_MS + ACKNOWLEDGEMENT_GRACE_MS;
             step = await request(jobUrl(checkpoint.id || 'lookup'), 'GET', lookupOnly && withinGrace);
         }
         else {
-            checkpoint = { digest, expiresAt: Date.now() + CHECKPOINT_TTL_MS };
+            const expiresAt = Date.now() + MODERATION_CHECKPOINT_TTL_MS;
+            checkpoint = { digest, expiresAt, ...(durable.retainUntil !== undefined ? { retainUntil: Math.max(expiresAt, durable.retainUntil) } : {}) };
             // Persist intent before network I/O. After eviction, lookup the same
             // digest instead of repeating an uncertain POST.
             await durable.journal.save(durable.key, checkpoint);
             try { step = await request(url, 'POST'); }
             catch (error) { if (!(error instanceof LostAcknowledgement)) throw error; lookupOnly = true; step = await request(jobUrl('lookup'), 'GET', true); }
         }
+        requireArchiveWindow();
         if (step.status === 200) {
             if (lookupOnly) throw new Error('Invalid moderation lookup');
-            await durable.journal.clear(durable.key); return step.value;
+            // The archive may still fail after review. Keep its known ticket
+            // so that a retry must ask for a fresh verdict for the same bytes.
+            if (durable.retainUntil === undefined || !checkpoint.id) await durable.journal.clear(durable.key);
+            return step.value;
         }
         const value = step.value as { id?: unknown; digest?: unknown; status?: unknown; evaluationOnly?: unknown } | null;
         if (!value || value.digest !== digest || value.evaluationOnly !== undefined || (value.status !== undefined && value.status !== 'pending')) throw new Error('Invalid pending moderation');
         if (!checkpoint.id) {
             if (typeof value.id !== 'string' || !/^[a-f0-9-]{36}$/.test(value.id)) throw new Error('Invalid moderation ticket');
             checkpoint.id = value.id; await durable.journal.save(durable.key, checkpoint);
-        }
-        throw new Error('Moderation pending');
+        } else if (value.id !== undefined && value.id !== checkpoint.id) throw new Error('Moderation ticket changed');
+        throw new ModerationRequestPending('Moderation pending');
     }
     let response;
     try { response = await request(url, 'POST'); }
