@@ -12,8 +12,11 @@
   Wiederaufnahme samt Regressionstests. Modell, Testumfang und die
   öffentliche KI-Sperre werden dabei beibehalten.
 - Im Release-Zweig bestanden Build und 312 App-Tests (ein optionaler Skip).
-  Nächster Schritt: Release-CI und Produktionsprüfung. Der neue synthetische
-  Ball-Prompt wartet weiterhin auf die Freigabe für einen begrenzten Test.
+  Der erste Release-Lauf bestand in Chromium und Safety-CPU. WebKit
+  übersprang im Test die exakt erwartete Sekunde. Der simulierte Auftrag
+  wartet jetzt auf den im Browser beobachteten Phasenwechsel. Der
+  Neuladetest besteht lokal in Chromium und WebKit. Nächster Schritt:
+  vollständige Release-CI, dann Deployment und Produktionsprüfung.
 
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
