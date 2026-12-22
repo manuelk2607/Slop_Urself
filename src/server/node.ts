@@ -117,10 +117,6 @@ const imageStorage: ImageStorage = { get: async <T>(key: string) => imageData.ge
 const budget = new PlayerQuotaBudget({ get: async <T>(key: string) => structuredClone(budgetData.get(key)) as T | undefined, put: async (key, value) => { budgetData.set(key, structuredClone(value)); } }, config, hf);
 let budgetWork: Promise<unknown> = Promise.resolve();
 let archiveWork: Promise<unknown> = Promise.resolve();
-if (AI_PROVIDER !== 'mock') setInterval(() => {
-    const cleanup = archiveWork.then(() => archiveModerationJournal.cleanup());
-    archiveWork = cleanup.catch(error => operationFailure('archive-content-status', error));
-}, 60_000).unref();
 let videoCleanupTimer: NodeJS.Timeout | undefined;
 let videoCleanupAt = Infinity;
 function scheduleVideoCleanup(time: number) {
@@ -933,6 +929,10 @@ server.on('error', error => {
 // second start must never run orphan cleanup against the live process's files.
 server.listen(PORT, () => {
     void Promise.all([ensureDatabaseSchema(), nodeInputs.cleanupOnStart()]).then(() => {
+        if (AI_PROVIDER !== 'mock') setInterval(() => {
+            const cleanup = archiveWork.then(() => archiveModerationJournal.cleanup());
+            archiveWork = cleanup.catch(error => operationFailure('archive-content-status', error));
+        }, 60_000).unref();
         startupReady = true; console.log(`Server läuft auf http://127.0.0.1:${PORT}`);
     }).catch(error => { operationFailure('startup', error); process.exitCode = 1; io.close(); server.close(); });
 });
