@@ -14,7 +14,7 @@
   "steps": 28,
   "inferenceSizes": [[640, 480], [480, 640], [512, 512]],
   "negativePrompt": "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark",
-  "guidanceScale": 5,
+  "guidanceScale": 6.5,
   "gpuSize": "large",
   "maxGpuSeconds": 120,
   "files": [

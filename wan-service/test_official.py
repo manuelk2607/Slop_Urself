@@ -204,6 +204,7 @@ class OfficialTests(unittest.TestCase):
     def test_official_profile_is_not_silently_four_steps_or_shorter_video(self):
         args=official.parameters('The ball bounces.',640,640,12)
         self.assertEqual((args['num_frames'],args['num_inference_steps']),(121,28))
+        self.assertEqual(args['guidance_scale'], 6.5)
         self.assertEqual(args['negative_prompt'], official.NEGATIVE_PROMPT)
         for source,target in [((640,640),(512,512)),((832,624),(640,480)),((624,832),(480,640))]:
             params=official.parameters('The ball bounces.',*source,12)
@@ -212,6 +213,10 @@ class OfficialTests(unittest.TestCase):
             with self.assertRaises(ValueError):official.parameters('The ball bounces.',640,640,12,steps,duration)
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(ValueError):official.load_pipeline(directory)
+            former_recipe = Path(directory) / 'former.json'
+            former_recipe.write_text(json.dumps({**official.manifest(), 'guidanceScale': 5}))
+            with self.assertRaisesRegex(ValueError, 'recipe drift'):
+                official.manifest(former_recipe)
         with patch.dict(os.environ,{'MODEL_ID':'unreviewed/model'}):
             with self.assertRaises(ValueError):official.load_pipeline('.')
 
@@ -231,6 +236,7 @@ class OfficialTests(unittest.TestCase):
             generator.manual_seed.assert_called_once_with(12)
             self.assertIs(pipe.call_args.kwargs['image'],resized)
             self.assertEqual(pipe.call_args.kwargs['prompt'],'The ball bounces.')
+            self.assertEqual(pipe.call_args.kwargs['guidance_scale'],6.5)
             self.assertEqual(pipe.call_args.kwargs['negative_prompt'],official.NEGATIVE_PROMPT)
             pipe.return_value.frames = [[source]*121]
             with self.assertRaises(ValueError):

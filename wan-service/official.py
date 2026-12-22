@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parent
 MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 MODEL_REVISION = "b8fff7315c768468a5333511427288870b2e9635"
 INFERENCE_STEPS = 28
+GUIDANCE_SCALE = 6.5
 INFERENCE_SIZES = {(832, 624): (640, 480), (624, 832): (480, 640), (640, 640): (512, 512)}
 NEGATIVE_PROMPT = "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark"
 
@@ -17,7 +18,7 @@ def manifest(path=ROOT / "official-model-lock.json"):
     if (lock.get("schema"), lock.get("id"), lock.get("revision"), lock.get("declaredLicense"),
             lock.get("pipeline"), lock.get("scheduler"), lock.get("flowShift"), lock.get("frames"),
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
-            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, INFERENCE_STEPS, 5, "large", 120):
+            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", 5, 121, 24, INFERENCE_STEPS, GUIDANCE_SCALE, "large", 120):
         raise ValueError("Official recipe drift")
     if (lock.get("inferencePipeline") != "WanImageToVideoPipeline"
             or (lock.get("vaeDtype"), lock.get("denoiserDtype")) != ("float32", "bfloat16")
@@ -90,7 +91,7 @@ def parameters(prompt, width, height, seed, steps=INFERENCE_STEPS, duration_seco
     # A smaller latent grid leaves time for more denoising with the same clip length.
     output_width, output_height = INFERENCE_SIZES[(width, height)]
     return {"prompt": prompt, "negative_prompt": NEGATIVE_PROMPT, "width": output_width, "height": output_height,
-            "num_frames": 121, "num_inference_steps": INFERENCE_STEPS, "guidance_scale": 5.0}
+            "num_frames": 121, "num_inference_steps": INFERENCE_STEPS, "guidance_scale": GUIDANCE_SCALE}
 
 
 def validate_image_pipeline(pipe):

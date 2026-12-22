@@ -19,7 +19,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { validationConfig, validationScope, validationMember, configuredValidationCampaign, ValidationLedger, type ValidationAdmission } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationJobs, configuredValidationCampaign, ValidationLedger, type ValidationAdmission } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -89,6 +89,14 @@ export class ServiceDurableObject {
                 roster = campaign.members.map(m => ({ id: m.accountId, accountId: m.accountId }));
             }
             const config = validationConfig(this.env, data.code || '', undefined, roster), scope = validationScope(config);
+            const approvedJobs = scope && validationJobs(scope.campaign);
+            const participants = data.participants;
+            const validationRoster = scope && participants?.length === scope.campaign.members.length
+                && new Set(participants.map(player => player.id)).size === participants.length
+                && scope.campaign.members.every(member => participants.some(player => player.accountId === member.accountId)) ? participants : undefined;
+            const quotaParticipants = approvedJobs
+                ? validationRoster?.filter(player => approvedJobs.some(job => job.accountId === player.accountId)) : participants;
+            const quotaPlayers = approvedJobs?.length ?? data.players;
             const budget = scope ? new PlayerQuotaBudget(this.state.storage, config, this.hf, (player, subject) => {
                 if (validationMember(scope, player.accountId).subject !== subject) throw new HfRequiredError();
             }) : this.budget;
@@ -103,11 +111,11 @@ export class ServiceDurableObject {
                 return json({ accountId: (await ledger.context(data.jobId)).accountId });
             }
             if (path === '/security/validation/ready') {
-                if (!scope || data.participants?.length !== 2 || new Set(data.participants.map(p => p.accountId)).size !== 2) throw new Error('Keine vollständige Prüfrunde.');
+                if (!scope || !approvedJobs || !validationRoster) throw new Error('Keine vollständige Prüfrunde.');
                 generationSafetyReady(config);
                 if (!archiveEnabled(config)) throw new Error('Prüfarchiv nicht eingerichtet.');
                 const archiveBytes = (await listArchive(config)).reduce((sum, object) => sum + object.size, 0);
-                if (archiveBytes + await this.archiveReservations.pendingBytes() + 2 * MAX_VIDEO_BYTES > archiveLimit(config)) throw new Error('Für die zwei Prüfvideos fehlt freier Archivplatz; vorhandene Videos werden nicht gelöscht.');
+                if (archiveBytes + await this.archiveReservations.pendingBytes() + approvedJobs.length * MAX_VIDEO_BYTES > archiveLimit(config)) throw new Error('Für die freigegebenen Prüfvideos fehlt freier Archivplatz.');
                 const host = 'https://manuel2607-slopurself-wan22-validated.hf.space';
                 await verifyPinnedProvider(approvedProvider(config), host, async url => {
                     const r = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
@@ -120,9 +128,10 @@ export class ServiceDurableObject {
                 const readiness = await boundedJson(response, 8192) as Record<string, unknown>;
                 if (readiness.scopedReady !== true || readiness.validationScope !== scope.campaign.id || readiness.modelVersion !== config.MODERATION_MODEL_VERSION
                     || readiness.qualifiedForGeneralUse !== false) throw new Error('Prüfgateway nicht bestätigt.');
-                for (const player of data.participants) {
+                for (const player of validationRoster) {
                     const member = validationMember(scope, player.accountId), credential = await this.hf.credential(player.hfConnectionId, player.accountId);
                     if (credential.subject !== member.subject) throw new HfRequiredError();
+                    if (!approvedJobs.some(job => job.accountId === player.accountId)) continue;
                     await requireFreeValidationBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
                     const identity = await probePersonalProxy(credential.token);
                     if (identity.personalIdentityVerified !== true || identity.testTransportVerified !== true) throw new Error('Persönlicher ZeroGPU-Prüftransport nicht bestätigt.');
@@ -136,7 +145,7 @@ export class ServiceDurableObject {
                 await ledger.admit({ ...data.admission, roomCode: data.code }); return json({ ok: true });
             }
             if (scope && ['/quota/reserve', '/quota/extend'].includes(path) && (path.endsWith('extend') || data.rounds !== 1 || data.players !== 2
-                || data.participants?.length !== 2 || new Set(data.participants.map(p => p.accountId)).size !== 2)) throw new Error('Nur eine vollständige Zwei-Spieler-Prüfrunde ist freigegeben.');
+                || !quotaParticipants)) throw new Error('Nur eine vollständige Zwei-Spieler-Prüfrunde ist freigegeben.');
             if (scope && path === '/quota/begin' && (await ledger!.context(data.jobId!)).accountId !== data.participant?.accountId) throw new Error('Prüfauftrag ohne passende persönliche Zulassung.');
             if (scope && path === '/quota/attempt' && data.seconds !== 120) throw new Error('Nicht genehmigtes GPU-Budget.');
             if (blocked && ['/quota/display', '/quota/capacity'].includes(path)) return json(blocked);
@@ -177,10 +186,17 @@ export class ServiceDurableObject {
                 await this.state.storage.put('rateBuckets', buckets);
                 return json({ retryAfter });
             }
-            if (path === '/quota/display') { const capacity = await budget.displayCapacity(data.players, quality, data.participants); return json(scope ? { ...capacity, aiRoundLimit: Math.min(1, capacity.aiRoundLimit) } : capacity); }
-            if (path === '/quota/capacity') { const capacity = await budget.capacity(data.players, quality, data.participants); return json(scope ? { ...capacity, aiRoundLimit: Math.min(1, capacity.aiRoundLimit) } : capacity); }
+            if (path === '/quota/display' || path === '/quota/capacity') {
+                const capacity = path === '/quota/display' ? await budget.displayCapacity(quotaPlayers, quality, quotaParticipants)
+                    : await budget.capacity(quotaPlayers, quality, quotaParticipants);
+                return json(scope ? { playerCount: scope.campaign.members.length, aiRoundLimit: Math.min(1, capacity.aiRoundLimit),
+                    quotaMode: capacity.quotaMode, error: capacity.error, sharedQuota: false } : capacity);
+            }
             if (path === '/quota/token') return json({ token: await budget.tokenForJob(data.code, data.jobId!) });
-            if (path === '/quota/reserve') await budget.reserve(data.code, data.rounds, data.players, quality, data.participants);
+            if (path === '/quota/reserve') {
+                const reviewers = validationRoster?.filter(player => !quotaParticipants?.includes(player)).map(player => player.id);
+                await budget.reserve(data.code, data.rounds, quotaPlayers, quality, quotaParticipants, reviewers);
+            }
             else if (path === '/quota/extend') await budget.extend(data.code, data.players!, quality, data.participants);
             else if (path === '/quota/begin') await budget.begin(data.code, data.generations, data.jobId, data.playerId, data.ownRemaining, data.participant);
             else if (path === '/quota/consume') await budget.consume(data.code, data.jobId);

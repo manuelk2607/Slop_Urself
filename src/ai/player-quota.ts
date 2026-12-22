@@ -55,7 +55,7 @@ export class PlayerQuotaBudget {
     async displayCapacity(players = 1, quality: GenerationQuality = 'auto', participants?: BudgetPlayer[]) {
         return this.config.AI_PROVIDER === 'mock' ? this.legacy.displayCapacity(players, quality) : this.capacity(players, quality, participants);
     }
-    async reserve(code: string, rounds: number, players = 1, quality: GenerationQuality = 'auto', participants?: BudgetPlayer[]) {
+    async reserve(code: string, rounds: number, players = 1, quality: GenerationQuality = 'auto', participants?: BudgetPlayer[], reviewers: string[] = []) {
         const previous = await this.storage.get<Plan>(`quota-plan:${code}`);
         if (previous) {
             if (Object.keys(previous.jobs).length && previous.expiresAt > Date.now()) throw new Error('In diesem Raum läuft noch ein KI-Auftrag.');
@@ -73,7 +73,7 @@ export class PlayerQuotaBudget {
                 await (await this.budget(owner)).reserve(this.key(code, owner), rounds, 1, quality);
                 reserved.push(owner);
             }
-            await this.storage.put(`quota-plan:${code}`, { owners, jobs: {}, members: owners.map(p => p.id), expiresAt: Date.now() + 2 * 60 * 60_000 } satisfies Plan);
+            await this.storage.put(`quota-plan:${code}`, { owners, jobs: {}, members: [...owners.map(p => p.id), ...reviewers], expiresAt: Date.now() + 2 * 60 * 60_000 } satisfies Plan);
         } catch (error) {
             for (const owner of reserved) await (await this.budget(owner, false)).release(this.key(code, owner));
             throw error;
@@ -179,6 +179,7 @@ export class PlayerQuotaBudget {
         const plan = await this.storage.get<Plan>(`quota-plan:${code}`);
         if (!plan) return this.legacy.drop(code, generations);
         const owners = plan.owners.filter(p => playerId ? p.id === playerId : plan.members.includes(p.id));
+        if (playerId && !owners.length && plan.members.includes(playerId)) return;
         if (!owners.length || (!playerId && generations % owners.length)) throw new Error('Persönliches KI-Budget muss einem Spieler zugeordnet sein.');
         for (const owner of owners) await (await this.budget(owner, false)).drop(this.key(code, owner), playerId ? generations : generations / owners.length);
     }

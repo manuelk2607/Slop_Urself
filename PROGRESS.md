@@ -1,5 +1,29 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Vergleich mit höherer Textgewichtung
+
+- Beobachteter Budgetfehler im bisherigen Einzeltest: Die Lobby berechnete
+  und reservierte auch für das Profil ohne KI-Auftrag GPU-Zeit. Die
+  Auswahl folgt jetzt den ausdrücklich freigegebenen Aufträgen. Beide
+  HF-Zuordnungen werden weiterhin geprüft. Der zweite Spieler kann auch
+  bei null GPU-Sekunden teilnehmen, bekommt keine Reservierung und kann
+  keinen Auftrag beginnen. Die Lobby verteilt keine privaten Restwerte.
+- 315 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und
+  workerd-Einzelfall bestanden. Die neue Regression prüft Startfreigabe,
+  Vorhersage, Reservierung, Überspringen und Gegenprüfung mit zwei
+  tatsächlich budgetpflichtigen Testprofilen.
+- Für den nächsten kausal isolierten Test erhöht der Producer die
+  Textgewichtung von 5,0 auf 6,5. Bild, Prompt, Seed, 28 Schritte,
+  Auflösung, Gewichte, Präzision und GPU-Grenze bleiben gleich. Die
+  Mediensicherheit bleibt unverändert. `/healthz` weist bei geladenem
+  Modell die Gewichtung, Schritte, Bildzahl und Bildrate aus.
+  [Diffusers-Referenz](https://huggingface.co/docs/diffusers/api/pipelines/wan#diffusers.WanImageToVideoPipeline.__call__)
+- Der bisherige Einzelfall ist abgeschlossen. Für den neuen Vergleich
+  wurde eine eigene Freigabe für höchstens 120 kostenlose Sekunden von
+  Manuel2607 angefragt. Kein Auftrag für Manuel260702. Eine bessere
+  Bewegung ist erst mit realer Ausgabe nachgewiesen. Produktionsworker
+  `76715827-ff72-464e-85d1-67782f346f61` bleibt beim allgemeinen KI-Stopp.
+
 ## 22. Dezember 2026 – Einmaliger Balltest mit präziserer Bewegung
 
 - Der Betreiber hat denselben synthetischen Ball mit dem Prompt

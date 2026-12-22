@@ -114,7 +114,9 @@ test('real HTTP/Services claims require durable admission and personal scope; pu
 });
 test('readiness is read-only and refuses preparation, moderator mismatch and foreign HF ownership before reserving any slot', async t => {
     const c = campaign(), storage = store(), calls: string[] = [];
-    const service = new ServiceDurableObject({ storage } as never, { ...env(c), AWS_ACCESS_KEY_ID: 'isolated', AWS_SECRET_ACCESS_KEY: 'isolated', AWS_ENDPOINT_URL_S3: 'https://storage.test' } as never);
+    const config = { ...env(c), AWS_ACCESS_KEY_ID: 'isolated', AWS_SECRET_ACCESS_KEY: 'isolated', AWS_ENDPOINT_URL_S3: 'https://storage.test' };
+    const service = new ServiceDurableObject({ storage } as never, config as never);
+    let reviewerSeconds = 300;
     let mode: 'preparation' | 'foreign' | 'moderator' | 'paid-plan' | 'unbound' | 'ready' = 'preparation';
     t.mock.method(HfConnections.prototype, 'credential', async (_connection: string, accountId: string) => ({ accountId, subject: mode === 'foreign' ? 'someone-else' : c.members.find(m => m.accountId === accountId)!.subject, token: 'isolated-' + accountId }));
     t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
@@ -126,7 +128,11 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
             assert.ok(member);
             return Response.json({ id: member.subject, type: 'user', isPro: mode === 'paid-plan' });
         }
-        if (url.endsWith('/zero-gpu/quota')) return Response.json({ base: 300, current: 300, resetsAt: null, runs: { remaining: 8 }, overquotaUsed: 0 });
+        if (url.endsWith('/zero-gpu/quota')) {
+            const authorization = new Headers(options?.headers).get('authorization');
+            return Response.json({ base: 300, current: authorization === `Bearer isolated-${c.members[1].accountId}` ? reviewerSeconds : 300,
+                resetsAt: null, runs: { remaining: 8 }, overquotaUsed: 0 });
+        }
         if (url.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: VALIDATION_PRODUCER_REVISION }] });
         if (url.includes('huggingface.co/api/spaces/')) return Response.json({ host: 'https://manuel2607-slopurself-wan22-validated.hf.space', sha: 'b'.repeat(40), runtime: { sha: VALIDATION_PRODUCER_REVISION } });
         if (url.endsWith('/config')) return Response.json(mode === 'preparation' ? {} : { slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
@@ -143,7 +149,46 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
         mode = state; assert.equal((await service.fetch(request())).status, state === 'ready' ? 200 : state === 'foreign' ? 403 : 503);
         assert.equal(storage.data.size, 0, 'Preflight cannot consume a GPU slot, quota reservation or producer claim');
     }
+    reviewerSeconds = 0;
+    assert.equal((await service.fetch(request())).status, 503);
+    const single = new ServiceDurableObject({ storage } as never, { ...config, ...env({ ...c, operatorApproval: SINGLE_BALL_APPROVAL }) } as never);
+    assert.equal((await single.fetch(request())).status, 200);
+    mode = 'foreign';
+    assert.equal((await single.fetch(request())).status, 403);
+    assert.equal(storage.data.size, 0);
     assert.ok(calls.every(url => !/queue|schedule|upload/.test(url)));
+});
+test('one approved video reserves only the creator budget and keeps the reviewer in the room', async t => {
+    const c = { ...campaign(), operatorApproval: SINGLE_BALL_APPROVAL } as const, storage = store();
+    const service = new ServiceDurableObject({ storage } as never, env(c) as never);
+    const [creator, reviewer] = c.members.map(({ accountId, subject }) => ({ id: subject, accountId, hfConnectionId: subject }));
+    const creatorToken = `Bearer isolated-${creator.accountId}`;
+    const calls: string[] = [];
+    t.mock.method(HfConnections.prototype, 'credential', async (_id: string, accountId: string) => ({
+        subject: c.members.find(member => member.accountId === accountId)!.subject, token: 'isolated-' + accountId,
+    }));
+    t.mock.method(globalThis, 'fetch', async (url: string, init?: RequestInit) => {
+        const authorization = new Headers(init?.headers).get('authorization');
+        assert.ok(url.endsWith('/zero-gpu/quota'));
+        calls.push(authorization || 'missing');
+        return Response.json({ base: 300, current: authorization === creatorToken ? 300 : 0, resetsAt: null, runs: { remaining: 8 } });
+    });
+    const call = (path: string, data = {}) => service.fetch(new Request('https://internal/quota/' + path, { method: 'POST',
+        body: JSON.stringify({ code: c.room, rounds: 1, players: 2, participants: [creator, reviewer], ...data }) }));
+    for (const path of ['capacity', 'display']) {
+        assert.deepEqual(await (await call(path)).json(), { aiRoundLimit: 1, playerCount: 2, quotaMode: 'live', sharedQuota: false });
+    }
+    assert.equal((await call('reserve', { participants: [creator, creator] })).status, 503);
+    assert.equal((await call('reserve')).status, 200);
+    const plan = storage.data.get('quota-plan:' + c.room) as { members: string[]; owners: { id: string }[] };
+    assert.deepEqual(plan.members, [creator.id, reviewer.id]);
+    assert.deepEqual(plan.owners.map(owner => owner.id), [creator.id]);
+    assert.deepEqual(new Set(calls), new Set([creatorToken]));
+    const reservations = structuredClone(storage.data.get(`hf-budget:${creator.id}:reservations`));
+    assert.ok(reservations);
+    assert.equal((await call('drop', { playerId: reviewer.id, generations: 1 })).status, 200);
+    assert.deepEqual(storage.data.get(`hf-budget:${creator.id}:reservations`), reservations);
+    assert.equal((await call('begin', { playerId: reviewer.id, participant: reviewer, jobId: crypto.randomUUID() })).status, 503);
 });
 test('personal proxy preflight reports finite failure phases without unrelated budget work or private errors', async t => {
     const c = campaign(), storage = store();

@@ -615,6 +615,7 @@ def build_app():
         return JSONResponse({'modelLoaded':model_loaded,'preparationOnly':preparation_only,
             'generationAvailable':generation_available(),'browserPreflightAvailable':browser_preflight,
             'gpuBudget': {'decoratorSeconds':budget[0],'quotaSeconds':budget[1],'size':GPU_SIZE} if budget else None,
+            'recipe': {key:lock[key] for key in ('guidanceScale','steps','frames','fps')} if model_loaded else None,
             'revision':lock['revision'] if model_loaded else None},
             headers={'cache-control':'no-store'})
     @app.get('/identity')
