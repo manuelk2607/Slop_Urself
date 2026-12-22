@@ -10,9 +10,16 @@
 - Build, Worker-Typprüfung und 312 App-Tests (ein optionaler Skip)
   bestanden. Die lokale Mehrspielerprüfung mit einem echten Meldeabruf
   bestand in Chromium und WebKit. Der Wrangler-Trockenlauf hält die
-  öffentliche Generierung gesperrt. Kein Produktiv-Deployment für dieses
-  Paket. Nächster Schritt: vollständigen GitHub-Lauf abwarten, danach
-  den bestehenden Cloudflare-Zugang für das unabhängige Release prüfen.
+  öffentliche Generierung gesperrt. Der geprüfte Commit `518b2da` liegt
+  auf `main`. [GitHub CI 51175005477](https://github.com/manuelk2607/Slop_Urself/actions/runs/51175005477)
+  bestand vollständig in Chromium, WebKit auf macOS und Safety-CPU.
+  Neon bestätigte ausschließlich per Schema-Leseabfrage alle sieben
+  Worlds-Tabellen und die erforderliche Audit-Spalte. Der produktive
+  Worlds-Abmeldeempfänger wies den unsignierten Prüfaufruf erwartungsgemäß
+  ab. Dieses Paket ändert weder Datenbankschema noch Zugangskontrollen.
+  Cloudflare meldet weiter `76715827-ff72-464e-85d1-67782f346f61`.
+  Nächster Schritt: nach bestätigter Cloudflare-Anmeldung den geprüften
+  Stand veröffentlichen, Worker-ID und öffentliche Prüfungen verifizieren.
 
 ## 22. Dezember 2026 – Wiederaufnahme für die stabile Version
 
