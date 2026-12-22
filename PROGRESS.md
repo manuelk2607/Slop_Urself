@@ -53,6 +53,27 @@
   geöffnet. Der Worker lässt den Start mit nur einem Profil nicht zu.
   Für den Start fehlt der Beitritt von Manuel. Es liegt bisher kein
   neuer Eingabebeleg vor.
+- 16:25–16:29 UTC: Beide Worlds-Profile spielten in der klassischen
+  Zweierlobby. Genau ein Auftrag `c47e3cb1-e2c4-42b6-aa11-eee4d56d0d9c`
+  wurde als Manuel_Test mit den fest freigegebenen Eingaben abgeschickt.
+  Die echte Eingabemoderation erlaubte ihn. Wan lieferte 5,041667 Sekunden,
+  H.264/yuv420p, 512 × 512 und 121 Frames. Alle Frames wurden automatisch
+  geprüft. Der Ball bewegte sich um 3,92 % der Bildhöhe und 0,70 % der
+  Bildbreite. Die Sichtprüfung in zehn Einzelbildern und die lokale
+  Messung über alle Frames zeigten null vollständige Sprünge. Der Prompt
+  ist in diesem Lauf erneut nicht erfüllt. Der Clip bleibt privat und
+  erhält keine Freigabe zur Spielwiedergabe. Die KI-Partie ist nicht
+  abgeschlossen. Persönlicher HF-Wert im Spiel: 148 → 61 Sekunden beim
+  Konto Manuel260702, also 87 Sekunden. Der Nachher-Wert des zweiten
+  Kontos steht für diesen Lauf noch aus. Es wurde kein Folgeauftrag gesendet.
+- Das Einzelfallfenster wurde beendet. Die stabile Worker-Version
+  `76715827-ff72-464e-85d1-67782f346f61` ist wieder aktiv und bestand danach
+  20 Produktionsprüfungen einschließlich der KI-Sperre. Hugging Face
+  bestätigte die Wiederherstellung der Vorbereitungsvariable. Die
+  Laufzeitbestätigung des neu gestarteten Space folgt. GitHub CI für
+  den tatsächlich ausgelieferten stabilen Commit `6c18322` bestand auch
+  auf `main` im Lauf
+  [51105241900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51105241900).
 
 ## 22. Dezember 2026 – Wan-Datei nach Ablauf des Downloadlinks wiederfinden
 
