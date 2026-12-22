@@ -3,6 +3,7 @@ import { XMLParser } from 'fast-xml-parser';
 import { moderateOutput, ModerationError, type ModerationConfig } from '../security/moderation';
 import { logAiEvent, type AiTelemetry } from '../ai/telemetry';
 import { validationScope } from '../security/live-validation';
+import { AI_JOB_MAX_AGE_MS } from '../shared/generation';
 
 export interface ArchiveConfig extends ModerationConfig {
     AWS_ACCESS_KEY_ID?: string; AWS_SECRET_ACCESS_KEY?: string; AWS_ENDPOINT_URL_S3?: string; AWS_REGION?: string;
@@ -103,7 +104,7 @@ export async function archiveVideo(url: string, config: ArchiveConfig, protected
         const bytes = await downloadVideo(url);
         // Nothing is uploaded, evicted or advertised until the complete output passes.
         stage = 'output_moderation';
-        await moderateOutput(bytes, config);
+        await moderateOutput(bytes, config, artifact && { generationId: artifact.generationId, retryUntil: artifact.submittedAt + AI_JOB_MAX_AGE_MS });
         const key = `videos/${artifact?.submittedAt ?? Date.now()}-${roomCode ? roomCode.toLowerCase() + '-' : ''}${artifact?.generationId || crypto.randomUUID()}.mp4`;
         stage = 'inventory';
         const objects = await listArchive(config);

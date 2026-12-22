@@ -1,4 +1,4 @@
-import { moderationRequest, ModerationRequestPending, ModerationRequestRejected } from './moderation-jobs';
+import { moderationRequest, ModerationArchiveTicketError, ModerationRequestPending, ModerationRequestRejected } from './moderation-jobs';
 import { validationScope, type ValidationConfig } from './live-validation';
 export { validatePrompt } from '../shared/video-prompt';
 
@@ -52,7 +52,8 @@ interface Verdict {
     decodeComplete?: unknown; frameCount?: unknown; framesChecked?: unknown; durationSeconds?: unknown;
     codec?: unknown; pixelFormat?: unknown;
 }
-async function evaluate(stage: 'input' | 'output', payload: Record<string, unknown>, config: ModerationConfig) {
+interface ArchiveReview { generationId: string; retryUntil: number }
+async function evaluate(stage: 'input' | 'output', payload: Record<string, unknown>, config: ModerationConfig, archive?: ArchiveReview) {
     if (config.AI_PROVIDER === 'mock') return;
     generationSafetyReady(config);
     const scope = validationScope(config);
@@ -63,15 +64,26 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
     // Coalesce only concurrent checks under the same credentials. A prior
     // approval cannot establish that qualification is still valid now.
     const credentialScope = await sha256(new TextEncoder().encode(config.MODERATION_SECRET!));
-    const key = `${config.MODERATION_URL}:${credentialScope}:${digest}`;
+    const endpointKey = `${config.MODERATION_URL}:${credentialScope}`;
+    const previousKey = `${endpointKey}:${digest}`;
+    const ticketKey = archive ? `${endpointKey}:archive:${archive.generationId}` : previousKey;
+    const key = archive ? `${ticketKey}:${digest}` : ticketKey;
     const pending = inFlight.get(key); if (pending) return pending;
     if (inFlight.size >= 16) throw unavailable();
     const work = (async () => {
         let verdict: Verdict;
         try {
+            const durable = config.moderationJournal ? {
+                journal: config.moderationJournal,
+                key: await sha256(new TextEncoder().encode(ticketKey)),
+                ...(archive ? { retainUntil: archive.retryUntil, previousKey: await sha256(new TextEncoder().encode(previousKey)) } : {})
+            } : undefined;
             verdict = await moderationRequest(config.MODERATION_URL!, config.MODERATION_SECRET!, body, digest, undefined,
-                config.moderationJournal ? { journal: config.moderationJournal, key: await sha256(new TextEncoder().encode(key)) } : undefined, scope?.campaign.id) as Verdict;
+                durable, scope?.campaign.id) as Verdict;
         } catch (error) {
+            if (error instanceof ModerationArchiveTicketError) throw new ModerationError('moderation_rejected', error.reason === 'expired'
+                ? 'Die Prüfung des fertigen Videos ist abgelaufen. Das Video wurde nicht freigegeben.'
+                : 'Das fertige Video hat sich während der Prüfung geändert. Es wurde nicht freigegeben.');
             if (error instanceof ModerationRequestPending) {
                 throw new ModerationError('moderation_pending', 'Die Inhaltsprüfung ist noch nicht abgeschlossen.');
             }
@@ -99,6 +111,6 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
 export async function moderateInput(image: string, prompt: string, config: ModerationConfig) {
     return evaluate('input', { image, prompt }, config);
 }
-export async function moderateOutput(bytes: Uint8Array, config: ModerationConfig) {
-    return evaluate('output', { video: base64(bytes), mime: 'video/mp4' }, config);
+export async function moderateOutput(bytes: Uint8Array, config: ModerationConfig, archive?: ArchiveReview) {
+    return evaluate('output', { video: base64(bytes), mime: 'video/mp4' }, config, archive);
 }

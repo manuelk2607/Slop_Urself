@@ -407,6 +407,8 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     producerClaimFailed: "The game server did not confirm the video request. The GPU did not start.",
     producerPreflightFailed: "Wan rejected the request before starting the GPU.",
     moderationRejected: "The moderation service stopped the content review.",
+    archiveModerationExpired: "The review of the finished video expired. The video was withheld.",
+    archiveModerationChanged: "The finished video changed during review and was withheld.",
     invalidSession: "Invalid browser session.",
     accountDeleted: "This account has been deleted.",
     passwordProtected: "This profile is protected. Enter its password.",

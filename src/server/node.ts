@@ -32,6 +32,7 @@ import { qualityConfig } from '../ai/providers';
 import { preparedImageSize } from '../ai/images';
 import { normalizeImage } from '../security/images';
 import { generationSafetyReady, moderateInput, validatePrompt, blockedGenerationCapacity } from '../security/moderation';
+import { StoredModerationJournal } from '../security/moderation-journal';
 import { archiveRecovery } from '../ai/recovery';
 import { requireControlledWan } from '../ai/official-producer';
 import { gameOptions } from '../game/options';
@@ -81,7 +82,9 @@ const config: AuthConfig & HfConfig & QuotaConfig & ArchiveConfig = profileAuthC
     worlds: worldsAccounts(worlds, queryWorlds)
 }, getProfiles());
 const hf = new HfConnections(nodeHfStorage(process.env.HF_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/hf')), config);
-const reports = new ContentReports(nodeHfStorage(process.env.MODERATION_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/moderation')));
+const moderationState = nodeHfStorage(process.env.MODERATION_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/moderation'));
+const reports = new ContentReports(moderationState);
+const archiveModerationJournal = new StoredModerationJournal(moderationState);
 const archiveReservations = new ArchiveReservations(nodeHfStorage(process.env.ARCHIVE_RESERVATIONS_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/archive-reservations')));
 const producerClaims = new ProducerClaims(nodeHfStorage(process.env.PRODUCER_CLAIMS_LOCAL_STORAGE_DIR || path.join(process.cwd(), '.local/producer-claims')), config.WAN_PRODUCER_SECRET);
 let producerClaimOperations: Promise<unknown> = Promise.resolve();
@@ -114,6 +117,10 @@ const imageStorage: ImageStorage = { get: async <T>(key: string) => imageData.ge
 const budget = new PlayerQuotaBudget({ get: async <T>(key: string) => structuredClone(budgetData.get(key)) as T | undefined, put: async (key, value) => { budgetData.set(key, structuredClone(value)); } }, config, hf);
 let budgetWork: Promise<unknown> = Promise.resolve();
 let archiveWork: Promise<unknown> = Promise.resolve();
+if (AI_PROVIDER !== 'mock') setInterval(() => {
+    const cleanup = archiveWork.then(() => archiveModerationJournal.cleanup());
+    archiveWork = cleanup.catch(error => operationFailure('archive-content-status', error));
+}, 60_000).unref();
 let videoCleanupTimer: NodeJS.Timeout | undefined;
 let videoCleanupAt = Infinity;
 function scheduleVideoCleanup(time: number) {
@@ -144,7 +151,7 @@ function archive(url: string, code?: string, artifact?: ArchiveArtifact) {
         const database = getDatabase();
         const active = [...rooms.values()].map(r => r.currentVideoUrl).filter(Boolean);
         archiveInventory.invalidate();
-        const stored = await archiveVideo(url, config, [...await database?.protectedVideoUrls() || [], ...active, ...await archiveReservations.activeUrls()], database ? urls => database.reconcileArchive(urls) : undefined, code, artifact, await archiveReservations.pendingBytes(artifact?.generationId));
+        const stored = await archiveVideo(url, { ...config, moderationJournal: archiveModerationJournal }, [...await database?.protectedVideoUrls() || [], ...active, ...await archiveReservations.activeUrls()], database ? urls => database.reconcileArchive(urls) : undefined, code, artifact, await archiveReservations.pendingBytes(artifact?.generationId));
         if (code && stored.startsWith('/api/videos/')) await archiveReservations.protect(code, stored);
         return stored;
     });

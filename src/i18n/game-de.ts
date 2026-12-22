@@ -405,6 +405,8 @@ export const gameDe = {
     producerClaimFailed: "Der Spielserver hat den Videoauftrag nicht bestätigt. Die GPU wurde nicht gestartet.",
     producerPreflightFailed: "Wan hat den Auftrag vor dem GPU-Start abgelehnt.",
     moderationRejected: "Der Prüfdienst hat die Inhaltsprüfung abgebrochen.",
+    archiveModerationExpired: "Die Prüfung des fertigen Videos ist abgelaufen. Das Video wurde nicht freigegeben.",
+    archiveModerationChanged: "Das fertige Video hat sich während der Prüfung geändert. Es wurde nicht freigegeben.",
     invalidSession: "Ungültige Browsersitzung.",
     accountDeleted: "Dieses Benutzerkonto wurde gelöscht.",
     passwordProtected: "Dieses Profil ist geschützt. Bitte gib dein Passwort ein.",

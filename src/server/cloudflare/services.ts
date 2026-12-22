@@ -244,7 +244,8 @@ export class ServiceDurableObject {
     async alarm() {
         const result = this.archiveOperations.then(async () => {
             const database = getDatabase(this.env.DATABASE_URL);
-            await this.moderationJournal.cleanup();
+            const nextModerationCleanup = await this.moderationJournal.cleanup();
+            if (nextModerationCleanup !== undefined) await this.scheduleCleanup(nextModerationCleanup);
             await purgeDeletedVideos(database, url => { this.archiveInventory.invalidate(); return deleteArchivedVideo(url, this.env); });
             const next = await database?.nextVideoDeletion();
             if (next !== undefined) await this.scheduleCleanup(Math.max(Date.now() + 100, next));

@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## 22. Dezember 2026 – Wiederaufnahme der Video-Inhaltsprüfung
+
+- Ein Archivauftrag behält sein Prüfticket und den Digest der geprüften
+  Videodaten bis zum Ende seiner Wiederaufnahmefrist. Nach einem
+  Speicherfehler wird das aktuelle Prüfurteil für dasselbe Ticket erneut
+  abgefragt. Laufende Tickets aus der bisherigen Worker-Version werden
+  übernommen. Ein abgelaufenes Ticket oder geänderte Bytes beenden die
+  Prüfung mit einer eindeutigen Meldung vor dem Archivzugriff.
+- Cloudflare und der Node-Entwicklungspfad verwenden dieselbe Logik.
+  Bereinigung entfernt die zeitlich begrenzten Referenzen. Gespeichert
+  werden Ticket-ID, Digest und Fristen. Die Veröffentlichung verlangt
+  weiterhin ein aktuelles vollständiges Moderationsurteil.
+- Lokal bestanden 311 App-Tests (ein optionaler Skip), Build, Worker-
+  Typprüfung und beide workerd-Integrationen. Regressionen prüfen den
+  temporären Speicherausfall, die zwischenzeitlich fehlende Moderations-
+  qualifikation, unveränderte und veränderte Dateien, Ablauf und das
+  Übernehmen des offenen Tickets ohne erneuten POST.
+- Der Wan-Kandidat enthält die produktive Kontingentanzeige aus `2ab8f9d`.
+  Der öffentliche Worker `f89d313f-27e1-4ecc-8c29-9cb8c629cf03` meldet
+  weiterhin die KI-Sperre. Der fest gepinnte Space meldet das geladene
+  Modell im Vorbereitungsmodus. Nächster Live-Schritt nach Freigabe des
+  präziseren Prompts ist der einzelne kostenlose Balltest.
+
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
 - „KI-Konto“ zeigt das persönliche Restkontingent auch während einer

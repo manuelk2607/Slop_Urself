@@ -5,6 +5,8 @@ import { moderateInput, moderateOutput, generationSafetyReady } from '../../src/
 import { moderationRequest, ModerationRequestRejected } from '../../src/security/moderation-jobs';
 import { testModerationConfig } from '../support/moderation-fixture';
 import { ServiceDurableObject } from '../../src/server/cloudflare/services';
+import { archiveVideo } from '../../src/storage/archive';
+import { AI_JOB_MAX_AGE_MS } from '../../src/shared/generation';
 
 function storage() {
     const data = new Map<string, unknown>();
@@ -109,6 +111,79 @@ test('journal rejects invalid/capacity entries and removes expired data without 
     await assert.rejects(journal.save('f'.repeat(64), { digest, expiresAt: Date.now() + 5000 }));
     state.data.set('moderation-checkpoints', { expired: { digest, expiresAt: Date.now() - 1 } });
     await journal.cleanup(); assert.deepEqual(state.data.get('moderation-checkpoints'), {});
+});
+
+test('archive retries recheck the same reviewed bytes and stop at ticket expiry without submitting again', async () => {
+    const state = storage(), original = globalThis.fetch;
+    const generationId = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const submittedAt = Date.now(), retryUntil = submittedAt + AI_JOB_MAX_AGE_MS;
+    const bytes = Uint8Array.from([0, 0, 0, 16, 102, 116, 121, 112, 109, 112, 52, 50, 0, 0, 0, 0]);
+    const moderatorRequests: string[] = [];
+    let ready = true, inventoryOnline = false, uploads = 0;
+    const config = { ...testModerationConfig, AI_PROVIDER: 'wan22', MODERATION_URL: 'https://moderation.test/jobs/validate',
+        AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_ENDPOINT_URL_S3: 'https://storage.test' };
+    globalThis.fetch = async (input, init) => {
+        const request = input instanceof Request ? input : new Request(input, init);
+        const url = new URL(request.url);
+        if (url.hostname === 'fixture.hf.space') return new Response(bytes);
+        if (url.hostname === 'moderation.test') {
+            const digest = request.headers.get('x-content-sha256');
+            moderatorRequests.push(`${request.method} ${url.pathname}`);
+            if (request.method === 'POST') return Response.json({ id, digest, status: 'pending' }, { status: 202 });
+            if (!ready) return Response.json({ error: 'qualification_required' }, { status: 503 });
+            return Response.json({ digest, decision: 'allow', policyVersion: config.MODERATION_POLICY_VERSION,
+                modelVersion: config.MODERATION_MODEL_VERSION, decodeComplete: true, frameCount: 121, framesChecked: 121,
+                durationSeconds: 5.041667, codec: 'h264', pixelFormat: 'yuv420p' });
+        }
+        assert.equal(url.hostname, 'storage.test');
+        if (request.method === 'PUT') { uploads++; return new Response(null, { status: 200 }); }
+        if (!inventoryOnline) return new Response(null, { status: 400 });
+        return new Response('<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>');
+    };
+    const retry = () => archiveVideo('https://fixture.hf.space/clip.mp4', { ...config, moderationJournal: new StoredModerationJournal(state) },
+        [], undefined, 'GAME', { generationId, submittedAt });
+    try {
+        await assert.rejects(retry(), { code: 'moderation_pending' });
+        await assert.rejects(retry(), /Videoarchiv nicht erreichbar/);
+        inventoryOnline = true; ready = false;
+        await assert.rejects(retry(), { code: 'moderation_unavailable' });
+        assert.equal(uploads, 0, 'A prior approval cannot substitute for a fresh verdict.');
+        ready = true;
+        assert.match(await retry(), new RegExp(`${generationId}\\.mp4$`));
+        assert.equal(uploads, 1);
+        bytes[15] = 1;
+        await assert.rejects(retry(), { code: 'moderation_rejected', message: /geändert/ });
+        bytes[15] = 0;
+        const [key, checkpoint] = Object.entries(state.data.get('moderation-checkpoints') as Record<string, { expiresAt: number; retainUntil: number }>)[0];
+        assert.equal(checkpoint.retainUntil, retryUntil);
+        checkpoint.expiresAt = Date.now() - 1;
+        const journal = new StoredModerationJournal(state);
+        assert.equal(await journal.cleanup(), retryUntil);
+        assert.equal((await journal.load(key))?.expiresAt, checkpoint.expiresAt);
+        await assert.rejects(retry(), { code: 'moderation_rejected', message: /abgelaufen/ });
+        assert.equal(uploads, 1);
+        assert.deepEqual(moderatorRequests, ['POST /jobs/validate', ...Array(3).fill(`GET /jobs/${id}`)]);
+        checkpoint.retainUntil = Date.now() - 1;
+        state.data.set('moderation-checkpoints', { [key]: checkpoint });
+        assert.equal(await journal.cleanup(), undefined);
+        assert.equal(await journal.load(key), undefined);
+    } finally { globalThis.fetch = original; }
+});
+
+test('archive recovery adopts a legacy live ticket across a worker update', async () => {
+    const state = storage(), journal = new StoredModerationJournal(state), original = globalThis.fetch;
+    const digest = 'd'.repeat(64), previousKey = '1'.repeat(64), key = '2'.repeat(64);
+    await journal.save(previousKey, { id, digest, expiresAt: Date.now() + 180_000 });
+    try {
+        globalThis.fetch = async (url, options) => {
+            assert.equal(options?.method, 'GET');
+            assert.equal(String(url), `https://moderation.test/jobs/${id}`);
+            return Response.json({ digest, decision: 'allow' });
+        };
+        assert.deepEqual(await moderationRequest('https://moderation.test/jobs/validate', 'fixture', '{}', digest, undefined,
+            { key, previousKey, journal, retainUntil: Date.now() + 420_000 }), { digest, decision: 'allow' });
+        assert.equal((await journal.load(key))?.id, id);
+    } finally { globalThis.fetch = original; }
 });
 
 test('real generation stays blocked when the release setting is absent, misspelled or scoped', () => {
