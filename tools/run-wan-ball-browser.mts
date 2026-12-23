@@ -1,0 +1,148 @@
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
+import { setTimeout as wait } from 'node:timers/promises';
+import { chromium, type Page } from 'playwright';
+import { WORLDS_PRODUCTION_ORIGIN as origin } from '../src/auth/worlds-production.js';
+import { GUIDANCE_BALL_APPROVAL, parseValidationCampaign, SINGLE_BALL } from '../src/security/live-validation.js';
+import { releaseId } from '../src/security/release.js';
+
+class CheckFailed extends Error {}
+const creator = { profile: 'Manuel', hf: 'Manuel2607' };
+const observer = { profile: 'Manuel_Test', hf: 'Manuel260702' };
+const report = (stage: string, extra = {}) => console.log(JSON.stringify({ stage, ...extra }));
+
+async function json<T>(page: Page, path: string): Promise<T | undefined> {
+    const response = await page.request.get(origin + path, { maxRedirects: 0, timeout: 20_000 });
+    try { if (response.ok()) return await response.json() as T; }
+    finally { await response.dispose(); }
+}
+
+async function account(page: Page) {
+    return (await json<{ account?: { id: string; name: string; identityVerified: boolean } }>(page, '/api/session'))?.account;
+}
+
+async function quota(page: Page) {
+    return json<{ connected: boolean; username?: string; remainingSeconds?: number; totalSeconds?: number }>(page, '/api/hf');
+}
+
+const visible = (page: Page, selector: string, timeout = 20_000) =>
+    page.locator(selector).waitFor({ state: 'visible', timeout });
+
+async function run() {
+    const [option, path] = process.argv.slice(2);
+    if (option !== '--campaign' || !path || process.argv.length !== 4)
+        throw new CheckFailed('Usage: run-wan-ball-browser.mts --campaign <private campaign.json>');
+    const file = resolve(path);
+    if (!file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json'))
+        throw new CheckFailed('Expected a controlled private campaign file.');
+    const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
+    if (!campaign || campaign.operatorApproval !== GUIDANCE_BALL_APPROVAL || campaign.room !== 'approved-pair')
+        throw new CheckFailed('Expected the current approved single-ball campaign.');
+    const directory = dirname(file);
+    const submitReceipt = resolve(directory, 'browser-submission.json');
+    const ball = await readFile(new URL('../tests/fixtures/live-validation/ball.png', import.meta.url));
+    if (createHash('sha256').update(ball).digest('hex') !== 'd0d3e47c7a904fabd899a94ae35e1dee7dec5d73205ae640fd2afff85f4c0842')
+        throw new CheckFailed('The reviewed ball fixture changed.');
+
+    // Let each player sign in independently in the official UI. A new
+    // context holds the browser session without exporting storage state.
+    const browser = await chromium.launch({ headless: false, ...(process.env.TEST_BROWSER_PATH ? { executablePath: process.env.TEST_BROWSER_PATH } : {}) });
+    const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
+    const stop = setTimeout(() => { input.close(); void browser.close(); }, campaign.expiresAt - Date.now()).unref();
+    try {
+        const [host, guest] = await Promise.all([creator, observer].map(async () =>
+            (await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 900 } })).newPage()));
+        const seats = [{ page: host, expected: creator }, { page: guest, expected: observer }];
+        await host.goto(origin);
+        console.log('First window: sign in with Manuel and connect Manuel2607.');
+        await guest.goto(origin);
+        console.log('Second window: sign in with Manuel_Test and connect Manuel260702.');
+        const signedIn = async (minimumCreatorBudget = 0) => Promise.all(seats.map(async ({ page, expected }, index) => {
+            const profile = await account(page);
+            if (!profile || profile.id !== campaign.members[index].accountId || profile.name !== expected.profile || !profile.identityVerified) return;
+            const hf = await quota(page);
+            const remaining = hf?.remainingSeconds;
+            if (hf?.connected !== true || hf.username !== expected.hf || hf.totalSeconds !== 300
+                || typeof remaining !== 'number' || !Number.isInteger(remaining) || remaining > hf.totalSeconds
+                || remaining < (index === 0 ? minimumCreatorBudget : 0)) return;
+            return remaining;
+        }));
+        while (Date.now() < campaign.expiresAt && (await signedIn(120)).some(value => value === undefined)) await wait(12_000);
+        if (Date.now() >= campaign.expiresAt) throw new CheckFailed('The window ended during official sign-in.');
+        report('profiles-and-quotas-ready');
+
+        const trigger = await input.question('Enter START followed by the verified bounded Worker ID.\n');
+        const version = /^START ([a-f0-9-]{36})$/.exec(trigger)?.[1];
+        if (!releaseId(version) || Date.now() >= campaign.expiresAt)
+            throw new CheckFailed('Missing verified release or expired campaign.');
+        const before = await signedIn(120);
+        if (before.some(value => value === undefined)) throw new CheckFailed('The distinct personal sign-ins or quotas changed.');
+        const config = await json<{ generationBlocked: boolean; hfRequired: boolean; worldsEnabled: boolean; mockAi: boolean }>(host, '/api/config');
+        if (config?.generationBlocked !== true || config.hfRequired !== true || config.worldsEnabled !== true || config.mockAi !== false)
+            throw new CheckFailed('Expected the public hold and personal account requirements.');
+        const checkWorker = async () => {
+            const status = await Promise.all(seats.map(async ({ page }) => {
+                const release = await json<{ release: string }>(page, '/api/release');
+                const job = await json<{ admission: string; billingVerified: boolean }>(page, '/api/hf/validation?status=job');
+                return release?.release === version && job?.admission === 'absent' && job.billingVerified === false;
+            }));
+            if (!status.every(Boolean)) throw new CheckFailed('The bounded release, personal accounts or unused slot could not be verified.');
+        };
+        await checkWorker();
+        await Promise.all(seats.map(({ page }) => page.goto(origin)));
+        await host.locator('#createRoomButton').click({ timeout: 20_000 });
+        await visible(host, '#screenRoomLobby');
+        const code = (await host.locator('#displayRoomCode').innerText()).trim();
+        if (!/^[A-Z0-9]{4}$/.test(code)) throw new CheckFailed('Expected a fresh room code.');
+        await visible(guest, '#screenLobby');
+        await guest.locator('#roomCodeInput').fill(code);
+        await guest.locator('#joinRoomButton').click();
+        await visible(guest, '#screenRoomLobby');
+        await host.locator('#startGameButton').click({ timeout: 45_000 });
+        await visible(guest, '#screenCreate');
+        await visible(host, '#creatorControls');
+        await host.locator('#imageInput').setInputFiles({ name: 'ball.png', mimeType: 'image/png', buffer: ball });
+        await visible(host, '#imagePreview');
+        await host.locator('#promptInput').fill(SINGLE_BALL.prompt);
+        await checkWorker();
+        if (Date.now() >= campaign.expiresAt) throw new CheckFailed('The window ended before submission.');
+        // A crash or uncertain click leaves an exclusive receipt. A second
+        // invocation cannot resend, and the server also admits only one job.
+        await writeFile(submitReceipt, JSON.stringify({ campaign: campaign.id, code, version, attemptedAt: Date.now() }) + '\n',
+            { mode: 0o600, flag: 'wx' });
+        try {
+            await host.locator('#uploadButton').click({ timeout: 10_000 });
+            report('submission-clicked', { room: code });
+            await Promise.all(seats.map(({ page }) => visible(page, '#screenVoting', 10 * 60_000)));
+            // The browser waits for the application's own moderation and
+            // review states. It never writes an operator approval.
+            await Promise.all(seats.map(({ page }) => page.waitForFunction(() => {
+                const video = document.querySelector<HTMLVideoElement>('#votingVideoPlayer');
+                return Boolean(video && video.videoWidth > 0 && video.duration >= 5 && video.currentTime > 0.1);
+            }, undefined, { timeout: 20_000 })));
+            await guest.locator('[data-points="4"]').click({ timeout: 20_000 });
+            await Promise.all(seats.map(({ page }) => visible(page, '#screenGameOver')));
+            const creatorScore = host.locator('#finalScoreList .score-item').filter({
+                has: host.getByText(creator.profile, { exact: true })
+            }).locator('.score-badge');
+            if (!/^4(?:\s|$)/.test(await creatorScore.innerText()))
+                throw new CheckFailed('The final score does not contain the observed vote.');
+            report('played-and-voted');
+        } finally {
+            const after = await signedIn().catch(() => undefined);
+            report('quota-comparison', { before, after: after ?? null });
+        }
+    } finally {
+        clearTimeout(stop);
+        input.close();
+        await browser.close();
+    }
+}
+
+try { await run(); }
+catch (error) {
+    console.error(error instanceof CheckFailed ? error.message : 'Browser validation stopped. Check the stage and admission before any further action.');
+    process.exitCode = 1;
+}

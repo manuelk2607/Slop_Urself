@@ -1,5 +1,39 @@
 # Slop Urself – Worlds-Integration
 
+## 23. Dezember 2026 – Browserablauf für den begrenzten Ball-Test
+
+- `tools/run-wan-ball-browser.mts` hält zwei getrennte Chromium-Kontexte
+  bis zum Ablauf der Kampagne offen. Beide Testprofile melden sich einmal
+  selbst über Worlds und Hugging Face an. Der Runner exportiert keine
+  Sitzungen oder Zugangsdaten. Er prüft die exakten Profilzuordnungen und
+  das Restkontingent, bevor er einen Start akzeptiert.
+- Einrichtung im Testzweig, nachdem eine frische Kampagnendatei erstellt
+  wurde. Der öffentliche Worker kann während der Anmeldung stabil bleiben.
+
+  ```sh
+  PLAYWRIGHT_BROWSERS_PATH="$PWD/.local/browsers" \
+    node --import tsx tools/run-wan-ball-browser.mts --campaign "$CAMPAIGN_FILE"
+  ```
+
+- Erst nach dem Signal `profiles-and-quotas-ready` die Moderation und die
+  befristete Veröffentlichung prüfen. Der Runner akzeptiert anschließend
+  `START <bestätigte Worker-ID>` im Terminal. Er prüft den öffentlichen
+  KI-Stopp und einen freien Prüfplatz in beiden Sitzungen. Er erstellt
+  den Raum und sendet exakt den vorgesehenen Ball einmal ab. Ein
+  exklusiver lokaler Beleg hält den Versuch auch bei unklarem Ausgang
+  fest. Ein zweiter Versuch erfordert eine neue Freigabe.
+- Nach der vorgeschriebenen Ausgabefreigabe prüft der Runner die
+  Wiedergabe in beiden Fenstern und die Wertung. Er vergleicht dabei
+  die persönlichen Kontingentwerte. Die Freigabe eines Clips bleibt
+  von der manuellen Sichtprüfung abhängig.
+- Typprüfung, Build, 318 App-Tests (ein optionaler Skip), die lokale
+  workerd-Integration des begrenzten Ballvergleichs und die Ablehnung
+  fehlender oder veralteter Kampagnen bestanden. Zwei frische sichtbare
+  Chromium-Fenster hielten ihre lokalen Testsitzungen getrennt.
+  Der Chromium-Mehrspielertest auf workerd absolvierte zwei Runden
+  mit sechs Mock-Videos, Wiedergabe, Abstimmung und Neuladen.
+  Keine echten Anmeldungen im Runner und keine GPU-Aufträge.
+
 ## 23. Dezember 2026 – Produktionsstand im Wan-Testzweig
 
 - Der Kandidat enthält jetzt den produktiven Stand `1b216a8`. Meldungen
