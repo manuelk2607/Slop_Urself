@@ -56,6 +56,30 @@
   Kein Testfenster aktiviert, kein GPU-Auftrag gestartet. Die
   Freigabe für Manuel2607 bleibt unverbraucht.
 
+## 23. Dezember 2026 – Befristetes Ball-Testfenster wieder geschlossen
+
+- Die beiden Testprofile befanden sich laut Betreiber in Raum `0CAA`.
+  Die Worlds-Sitzungen waren gültig, Manuel2607 zeigte 300 Sekunden.
+  Die exakte Eingabeprüfung und der authentifizierte Moderationszugang
+  waren bestätigt. Build und Wrangler-Trockenlauf bestanden.
+- Worker `99f6da18-e961-4ed5-a2b1-6d9862c3df57` und Wan
+  `5ead193aa761252e012c2ce3d0e76bb10dacacaf` waren für genau einen
+  Auftrag des festgelegten Testkontos freigeschaltet. Alle 20
+  öffentlichen Prüfungen bestanden, einschließlich der KI-Sperre.
+- Die angemeldeten Browser waren für die autonome Bedienung nicht
+  verfügbar. Eingangs- und Ausgabeprotokoll blieben leer. Kein
+  GPU-Auftrag gestartet, keine Aussage zur Qualität von Guidance 6,5.
+- Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830` ist wieder
+  live und bestand erneut alle 20 Prüfungen. Nach der Rückstellung
+  meldete Wan laufenden Vorbereitungsbetrieb mit deaktivierter
+  Generierung. Die lokalen
+  Prüfdienste wurden gestoppt.
+- Die zustimmungsgebundene einmalige GPU-Freigabe bleibt unverbraucht.
+  Für den neuen Prüfstart braucht es zwei bedienbare, über die
+  offiziellen Dialoge authentifizierte Browserkontexte. Für die
+  öffentliche KI-Freigabe bleiben die allgemeine Medienmoderation
+  sowie der vollständige KI-Mehrspielertest offen.
+
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
 - M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
