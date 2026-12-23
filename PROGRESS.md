@@ -47,6 +47,15 @@
   Nächster Schritt: beide Testprofile offiziell anmelden und anschließend
   ihre HF-Zuordnung und das persönliche Restkontingent prüfen.
 
+- 14:37 UTC: Die Produktionsabfrage bestätigte für beide Testprofile
+  gültige Worlds-Spielsitzungen. Für den Test fehlen bedienbare,
+  authentifizierte Spielfenster zur Prüfung der persönlichen
+  HF-Zuordnung und zur einmaligen Einsendung. Wan meldet weiterhin
+  das geladene Modell im Vorbereitungsmodus mit Guidance 6,5. Der
+  stabile Worker ist live und hält die öffentliche KI-Sperre.
+  Kein Testfenster aktiviert, kein GPU-Auftrag gestartet. Die
+  Freigabe für Manuel2607 bleibt unverbraucht.
+
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
 - M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
