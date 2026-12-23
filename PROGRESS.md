@@ -18,6 +18,11 @@
   eine allgemeine Moderatorantwort und ein abweichender Live-Worker
   sämtliche Schreibaufrufe. Der gültige Testfall erzeugt den gebundenen
   Beleg. Externe Dienste werden dabei simuliert.
+- [CI 51271506193](https://github.com/manuelk2607/Slop_Urself/actions/runs/51271506193):
+  WebKit brach beim Schließen des Sprachtests einen noch laufenden
+  Statusabruf des HF-Dialogs ab. Dieser Abruf ist jetzt Teil der
+  simulierten Anmeldung. Der Test wartet auf den bedienbaren Dialog
+  und besteht lokal in WebKit und Chromium.
 - Aktueller öffentlicher Worker und Rückkehrziel für einen neuen Einzelfall
   sind `f29b1334-6b99-48ba-95d0-a994d4962830`. Der Hub weist weiter
   Producer `5ead193aa761252e012c2ce3d0e76bb10dacacaf` aus. Der Space

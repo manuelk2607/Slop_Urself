@@ -61,6 +61,7 @@ try {
         account: { id: 'local-fixture', name: 'Beispielname' }, source: 'worlds',
     } }));
     await signedInPage.route('**/api/hf', route => route.fulfill({ json: { configured: true, connected: false } }));
+    await signedInPage.route('**/api/hf/device', route => route.fulfill({ json: { pending: false } }));
     await signedInPage.goto(signedInOrigin);
     await signedInPage.locator('#accountName').getByText('Beispielname', { exact: true }).waitFor();
     await signedInPage.getByRole('button', { name: 'Connect HF', exact: true }).waitFor();
@@ -71,6 +72,7 @@ try {
     assert.equal(await signedInPage.locator('#accountName').innerText(), 'Beispielname');
     await signedInPage.locator('#hfAccountButton').click();
     await signedInPage.getByRole('heading', { name: 'KI-Konto', exact: true }).waitFor();
+    await signedInPage.locator('#hfConnectButton:enabled').waitFor();
     console.log('PASS: DE/EN game copy, saved language, existing room, and signed-in language from Worlds.');
 } finally {
     await browser.close();
