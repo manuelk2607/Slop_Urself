@@ -35,9 +35,17 @@
   Testfenster blieben deaktiviert. Kein GPU-Auftrag oder lokaler Download.
   Die vorhandene synthetische Eingabeprüfung stimmt weiterhin für die
   exakten Bildpixel, den Prompt und den Moderationsfingerabdruck. Es gab
-  keinen neuen Moderationsaufruf. Die Freigabe des Einzelauftrags fehlt.
-  Vor der Einreichung aktuelle Bereitschaft und persönliches Kontingent
-  erneut lesen.
+  keinen neuen Moderationsaufruf.
+- 08:45 UTC: Der Betreiber genehmigte genau einen Ballvergleich mit
+  Manuel2607 und höchstens 120 kostenlosen ZeroGPU-Sekunden. Manuel260702
+  bleibt als Mitspieler ohne Generierungsauftrag vorgesehen. Der Space
+  meldete die geprüfte Revision im Vorbereitungsmodus. Cloudflare bestätigte
+  `f29b1334-6b99-48ba-95d0-a994d4962830` als aktiven Worker. Die
+  Neon-Leseprüfung bestätigte für Manuel und Manuel_Test jeweils keine
+  gültige Worlds-Spielsession. Es wurde kein Testfenster aktiviert und
+  kein GPU-Auftrag gestartet. Die erteilte Freigabe ist unverbraucht.
+  Nächster Schritt: beide Testprofile offiziell anmelden und anschließend
+  ihre HF-Zuordnung und das persönliche Restkontingent prüfen.
 
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
