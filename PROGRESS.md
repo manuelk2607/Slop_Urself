@@ -50,6 +50,16 @@
   öffentliche KI-Freigabe bleiben die allgemeine Medienmoderation
   sowie der vollständige KI-Mehrspielertest offen.
 
+- Der [Browserablauf im Testzweig](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  hält beide offiziellen Anmeldungen in getrennten Chromium-Kontexten.
+  Nach den Anmeldungen und der geprüften befristeten Veröffentlichung
+  übernimmt das Werkzeug Lobby, den einzigen zulässigen Upload,
+  Wiedergabe, Wertung und Kontingentvergleich. Die lokalen Prüfungen in
+  getrennten Chromium-Fenstern und die Mehrspielertests in Chromium
+  und WebKit auf workerd bestanden. Für diese
+  Vorbereitung wurden weder der produktive Worker noch der Wan-Space
+  geändert.
+
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
 - M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
