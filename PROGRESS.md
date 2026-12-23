@@ -27,10 +27,17 @@
   für `f7ada5c` bestand in Chromium, WebKit auf macOS und Safety-CPU.
 - Aktueller öffentlicher Worker und Rückkehrziel für einen neuen Einzelfall
   sind `f29b1334-6b99-48ba-95d0-a994d4962830`. Der Hub weist weiter
-  Producer `5ead193aa761252e012c2ce3d0e76bb10dacacaf` aus. Der Space
-  befindet sich im Ruhezustand. Kein GPU-Auftrag und kein Zeitfenster
-  aktiviert. Nächster Schritt nach Freigabe des Einzelauftrags: aktuellen
-  Worker, Modell und Moderationszustand vor der Einreichung prüfen.
+  Producer `5ead193aa761252e012c2ce3d0e76bb10dacacaf` aus.
+- 07:31 UTC: Die geprüfte Gratisinstanz wurde im Vorbereitungsmodus
+  aus dem Ruhezustand aufgeweckt. Sie meldete `RUNNING`, das geladene
+  Modell `b8fff7315c768468a5333511427288870b2e9635`, Guidance 6,5,
+  28 Schritte und 121 Frames bei 24 Bildern pro Sekunde. Generierung und
+  Testfenster blieben deaktiviert. Kein GPU-Auftrag oder lokaler Download.
+  Die vorhandene synthetische Eingabeprüfung stimmt weiterhin für die
+  exakten Bildpixel, den Prompt und den Moderationsfingerabdruck. Es gab
+  keinen neuen Moderationsaufruf. Die Freigabe des Einzelauftrags fehlt.
+  Vor der Einreichung aktuelle Bereitschaft und persönliches Kontingent
+  erneut lesen.
 
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
