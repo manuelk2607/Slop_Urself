@@ -12,6 +12,11 @@
   workerd-Integration bestanden. Der neue Alarmtest prüft Ablauf und
   Folgealarm nach Instanzwechsel. Der Node-Starttest bestätigt die
   Entfernung aus der Testdatei und die fortbestehende Sperre.
+- [Erster CI-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/51180850302):
+  Chromium und Safety-CPU bestanden. WebKit erreichte im Zehn-Spieler-Test
+  bereits die Auswertung, nachdem alle neun Stimmen gespeichert waren.
+  Der Test blockiert den Mock-Clip jetzt ab der ersten Navigation, damit
+  die Vorschau über alle neun Durchgänge manuell abgeschlossen wird.
 - Entwicklungszweig `codex/content-report-retention`. Keine produktiven
   Meldedaten bearbeitet. Die bereits separat geprüfte Meldefunktion auf
   `main` wartet seit Ablauf des Einmalcodes auf Cloudflare-Anmeldung.
