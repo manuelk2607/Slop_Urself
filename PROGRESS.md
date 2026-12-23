@@ -6,7 +6,9 @@
   bis zum Ablauf der Kampagne offen. Beide Testprofile melden sich einmal
   selbst über Worlds und Hugging Face an. Der Runner exportiert keine
   Sitzungen oder Zugangsdaten. Er prüft die exakten Profilzuordnungen und
-  das Restkontingent, bevor er einen Start akzeptiert.
+  das Restkontingent, bevor er einen Start akzeptiert. Die Zuordnung
+  von Ersteller und Mitspieler folgt den geprüften Profilen. Beide
+  Fenster können in beliebiger Reihenfolge verwendet werden.
 - Einrichtung im Testzweig, nachdem eine frische Kampagnendatei erstellt
   wurde. Der öffentliche Worker kann während der Anmeldung stabil bleiben.
 

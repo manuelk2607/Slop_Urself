@@ -52,25 +52,45 @@ async function run() {
     const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
     const stop = setTimeout(() => { input.close(); void browser.close(); }, campaign.expiresAt - Date.now()).unref();
     try {
-        const [host, guest] = await Promise.all([creator, observer].map(async () =>
+        const [first, second] = await Promise.all([creator, observer].map(async () =>
             (await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 900 } })).newPage()));
-        const seats = [{ page: host, expected: creator }, { page: guest, expected: observer }];
-        await host.goto(origin);
-        console.log('First window: sign in with Manuel and connect Manuel2607.');
-        await guest.goto(origin);
-        console.log('Second window: sign in with Manuel_Test and connect Manuel260702.');
-        const signedIn = async (minimumCreatorBudget = 0) => Promise.all(seats.map(async ({ page, expected }, index) => {
+        await Promise.all([first.goto(origin), second.goto(origin)]);
+        console.log('Sign in with Manuel and Manuel2607 in one window, Manuel_Test and Manuel260702 in the other.');
+        let host: Page | undefined, guest: Page | undefined;
+        const pollSeat = async (page: Page, minimumCreatorBudget = 120): Promise<{ status: string; remaining?: number }> => {
             const profile = await account(page);
-            if (!profile || profile.id !== campaign.members[index].accountId || profile.name !== expected.profile || !profile.identityVerified) return;
+            if (!profile?.identityVerified) return { status: 'game-sign-in-needed' };
+            const index = campaign.members.findIndex(member => member.accountId === profile.id);
+            const expected = [creator, observer][index];
+            if (!expected || profile.name !== expected.profile) return { status: 'unexpected-game-profile' };
             const hf = await quota(page);
-            const remaining = hf?.remainingSeconds;
-            if (hf?.connected !== true || hf.username !== expected.hf || hf.totalSeconds !== 300
-                || typeof remaining !== 'number' || !Number.isInteger(remaining) || remaining > hf.totalSeconds
-                || remaining < (index === 0 ? minimumCreatorBudget : 0)) return;
-            return remaining;
+            if (hf?.connected !== true || hf.username !== expected.hf) return { status: 'matching-hf-connection-needed' };
+            if (hf.totalSeconds !== 300 || typeof hf.remainingSeconds !== 'number'
+                || !Number.isInteger(hf.remainingSeconds) || hf.remainingSeconds > hf.totalSeconds
+                || hf.remainingSeconds < (index === 0 ? minimumCreatorBudget : 0)) return { status: 'verified-free-quota-needed' };
+            return { status: index === 0 ? 'creator-ready' : 'observer-ready', remaining: hf.remainingSeconds };
+        };
+        let lastSeats = '';
+        while (Date.now() < campaign.expiresAt) {
+            const checked = await Promise.all([first, second].map(page => pollSeat(page)));
+            const seats = checked.map(result => result.status);
+            const state = seats.join(',');
+            if (lastSeats !== state) {
+                lastSeats = state;
+                report('sign-in-check', { windows: seats });
+            }
+            if (seats.includes('creator-ready') && seats.includes('observer-ready')) {
+                [host, guest] = seats[0] === 'creator-ready' ? [first, second] : [second, first];
+                break;
+            }
+            await wait(12_000);
+        }
+        if (!host || !guest) throw new CheckFailed('The window ended during official sign-in.');
+        const seats = [{ page: host, role: 'creator-ready' }, { page: guest, role: 'observer-ready' }];
+        const signedIn = async (minimumCreatorBudget = 0) => Promise.all(seats.map(async ({ page, role }) => {
+            const check = await pollSeat(page, minimumCreatorBudget);
+            return check.status === role ? check.remaining : undefined;
         }));
-        while (Date.now() < campaign.expiresAt && (await signedIn(120)).some(value => value === undefined)) await wait(12_000);
-        if (Date.now() >= campaign.expiresAt) throw new CheckFailed('The window ended during official sign-in.');
         report('profiles-and-quotas-ready');
 
         const trigger = await input.question('Enter START followed by the verified bounded Worker ID.\n');
