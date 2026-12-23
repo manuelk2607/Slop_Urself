@@ -17,11 +17,12 @@
   bereits die Auswertung, nachdem alle neun Stimmen gespeichert waren.
   Der Test blockiert den Mock-Clip jetzt ab der ersten Navigation, damit
   die Vorschau über alle neun Durchgänge manuell abgeschlossen wird.
-- Entwicklungszweig `codex/content-report-retention`. Keine produktiven
-  Meldedaten bearbeitet. Die bereits separat geprüfte Meldefunktion auf
-  `main` wartet seit Ablauf des Einmalcodes auf Cloudflare-Anmeldung.
-  Nächster Schritt: CI für die Aufbewahrung prüfen und erst danach
-  zum freigegebenen Release-Stand hinzufügen.
+  Der korrigierte Test mit 81 Stimmen besteht lokal in Chromium und
+  WebKit auf Node und workerd. [Release-CI 51268107120](https://github.com/manuelk2607/Slop_Urself/actions/runs/51268107120)
+  bestand für `584a722` in Chromium, WebKit auf macOS und Safety-CPU.
+- Die geprüften Commits aus `codex/content-report-retention` sind für
+  `main` freigegeben. Keine Produktionsdaten zu Testzwecken bearbeitet.
+  Nächster Schritt: Version veröffentlichen und öffentlich verifizieren.
 
 ## 22. Dezember 2026 – Clip während der Wiedergabe melden
 
@@ -40,9 +41,12 @@
   Worlds-Tabellen und die erforderliche Audit-Spalte. Der produktive
   Worlds-Abmeldeempfänger wies den unsignierten Prüfaufruf erwartungsgemäß
   ab. Dieses Paket ändert weder Datenbankschema noch Zugangskontrollen.
-  Cloudflare meldet weiter `76715827-ff72-464e-85d1-67782f346f61`.
-  Nächster Schritt: nach bestätigter Cloudflare-Anmeldung den geprüften
-  Stand veröffentlichen, Worker-ID und öffentliche Prüfungen verifizieren.
+  Am 23. Dezember nach bestätigter Cloudflare-Anmeldung veröffentlicht.
+  Cloudflare-Version `503927b2-b2f8-47d6-b7ef-994eeb7b4715` besteht alle
+  20 Produktionsprüfungen. Die Startseite enthält den Meldebutton,
+  anonyme Meldeversuche erhalten HTTP 401. Die positive Meldung durch
+  einen angemeldeten Spieler wurde lokal geprüft. Die produktive
+  KI-Sperre besteht und der Worker weist Anfragen auf GPU-Freigabe ab.
 
 ## 22. Dezember 2026 – Wiederaufnahme für die stabile Version
 
