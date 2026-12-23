@@ -10,8 +10,16 @@
   geladen. Kein Zeitfenster und kein GPU-Auftrag wurden aktiviert.
 - Der Betreiber hat einen Ballvergleich auf Manuel2607 mit höchstens
   120 kostenlosen ZeroGPU-Sekunden freigegeben. Die Produktionsprüfung
-  fand für keines der beiden Testprofile eine gültige Worlds-Sitzung.
+  um 08:45 UTC fand für keines der beiden Testprofile eine gültige Worlds-Sitzung.
   Kein Testfenster eröffnet. Die Freigabe bleibt unverbraucht.
+- 14:37 UTC: Die Produktionsabfrage bestätigte für beide Testprofile
+  gültige Worlds-Spielsitzungen. Für den Test fehlen bedienbare,
+  authentifizierte Spielfenster zur Prüfung der persönlichen
+  HF-Zuordnung und zur einmaligen Einsendung. Wan meldet weiterhin
+  das geladene Modell im Vorbereitungsmodus mit Guidance 6,5. Der
+  stabile Worker ist live und hält die öffentliche KI-Sperre.
+  Kein Testfenster aktiviert, kein GPU-Auftrag gestartet. Die
+  Freigabe für Manuel2607 bleibt unverbraucht.
 - `68d2e78` auf `main` korrigiert nur die Browserprüfung. Der Test bildet
   den HF-Statusabruf ab und wartet auf den bedienbaren Dialog. Er bestand
   lokal in WebKit und Chromium. [CI 51273017168](https://github.com/manuelk2607/Slop_Urself/actions/runs/51273017168)
@@ -45,7 +53,7 @@
   `503927b2-b2f8-47d6-b7ef-994eeb7b4715`.
 - Nächster KI-Schritt: der freigegebene begrenzte Ballvergleich mit Guidance 6,5 auf
   [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
-  benötigt gültige Worlds-Sitzungen für beide Testprofile. Vor einem
+  benötigt Zugriff auf beide angemeldeten Spielfenster. Vor einem
   Freigabefenster den aktuellen Worker
   `f29b1334-6b99-48ba-95d0-a994d4962830` als Rückkehrziel bestätigen.
   Geeignete Moderation für allgemeine Spieleruploads und eine vollständige
