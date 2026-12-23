@@ -1,5 +1,22 @@
 # Slop Urself – Worlds-Integration
 
+## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
+
+- Der Testrunner bestätigte beide getrennten Worlds-/HF-Anmeldungen und
+  das ausreichende Gratiskontingent. Die befristete Worker-Version
+  `b45066b7-d71c-4f35-8aed-dfbec36469e3` bestand alle 20 öffentlichen
+  Prüfungen. Die persönliche Vorprüfung bestätigte vor dem Absenden
+  keinen freien Prüfplatz. Der Runner hatte die Einzelstatus noch
+  nicht protokolliert. Es gab keinen Upload oder GPU-Auftrag.
+- Der [Testzweig](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  protokolliert jetzt die getrennten Prüfstatus und hält die Browser
+  nach einer fehlgeschlagenen Leseprüfung offen. Der Diagnosepfad
+  bestand auf workerd mit simulierten Worlds- und HF-Diensten.
+- Worker `f29b1334-6b99-48ba-95d0-a994d4962830` wiederhergestellt.
+  Alle 20 öffentlichen Prüfungen bestanden erneut. Wan meldete
+  Vorbereitungsbetrieb mit deaktivierter Generierung. Die Freigabe
+  für den einmaligen Ball-Auftrag ist unverbraucht.
+
 ## 23. Dezember 2026 – Wan-Kandidat und Browserprüfung
 
 - Der [Wan-Kandidat](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
