@@ -8,6 +8,8 @@ import { statisticsView } from './statistics';
 import type { HistoryKind } from './history-selection';
 import { historyUndo } from './history-undo';
 import { videoPlayback } from './video';
+import { showVideoReport } from './content-reports';
+import { archivedVideoPath } from '../security/reports';
 import { generationNotice } from './generation-notice';
 import { promptDrafts } from './prompt-drafts';
 import { promptPreview } from './prompt-preview';
@@ -102,6 +104,13 @@ const generationClock = generationNotice(loadingText, document.getElementById('l
 // Voting-Elemente
 const authorNotice = document.getElementById('authorNotice') as HTMLParagraphElement;
 const votingVideoPlayer = document.getElementById('votingVideoPlayer') as HTMLVideoElement;
+const reportVotingVideoButton = document.getElementById('reportVotingVideoButton') as HTMLButtonElement;
+reportVotingVideoButton.addEventListener('click', () => {
+    const url = votingVideoPlayer.getAttribute('src');
+    if (!archivedVideoPath(url)) return;
+    votingVideoPlayer.pause();
+    showVideoReport(url);
+});
 const finishPreviewButton = document.getElementById('finishPreviewButton') as HTMLButtonElement;
 const votingPlayback = videoPlayback({ video: votingVideoPlayer,
     notice: document.getElementById('videoPlaybackNotice')!, retry: document.getElementById('retryVideoButton') as HTMLButtonElement });
@@ -434,6 +443,7 @@ function showVotingState(data: { videoUrl?: string; authorId?: string; authorNam
     showScreen(screenVoting);
     const newVideo = votingVideoPlayer.getAttribute('src') !== data.videoUrl;
     if (entering || newVideo) votingPlayback.load(data.videoUrl, true);
+    reportVotingVideoButton.hidden = !archivedVideoPath(data.videoUrl);
     const isMe = Boolean(data.authorId) && isCurrentSocket(data.authorId || '');
     finishPreviewButton.hidden = spectator || (!isMe && data.total !== 0) || Boolean(data.previewConfirmed);
     copy(finishPreviewButton, () => data.total === 0 && !data.previewDeadline ? t("viewResult") : t("finishPreview"));

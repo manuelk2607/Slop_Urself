@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ContentReports } from '../../src/security/reports';
+import { ContentReports, type ContentReport } from '../../src/security/reports';
 import { contentReportResponse } from '../../src/server/content-reports';
 import { accountsResponse } from '../../src/server/accounts';
 import { storedProfiles } from '../../src/auth/profiles';
@@ -22,6 +22,35 @@ test('reports deduplicate, bound per-account abuse and preserve bans across rein
     assert.equal((await reports.list())[0].blocked, true);
     assert.deepEqual(await reports.allowed([url, url.replace('aabbcc', 'other')]), [url.replace('aabbcc', 'other')]);
     await assert.rejects(reports.block('https://attacker.test/video.mp4', 'owner'));
+});
+test('the Worker schedules report retention and removes expired reporter data even without a new report', async () => {
+    const storage = store(), retention = 30 * 86400_000;
+    let alarm: number | null = null;
+    const state = { storage: { ...storage, getAlarm: async () => alarm, setAlarm: async (time: number) => { alarm = time; } } };
+    const env = { AI_PROVIDER: 'mock' };
+    const service = new ServiceDurableObject(state as never, env as never);
+    const report = (url: string, accountId: string) => new Request('https://internal/security/content/report', {
+        method: 'POST', body: JSON.stringify({ url, accountId, reason: 'other' })
+    });
+    const secondUrl = url.replace('aabbcc', 'second');
+    assert.equal((await service.fetch(report(url, 'expired-viewer'))).status, 200);
+    assert.equal((await service.fetch(report(secondUrl, 'current-viewer'))).status, 200);
+    const rows = (await storage.get<ContentReport[]>('content-reports'))!;
+    assert.equal(alarm, rows[0].createdAt + retention);
+    await new ContentReports(storage).block(url, 'moderator');
+    const now = Date.now();
+    rows[0].createdAt = now - retention - 1;
+    await storage.put('content-reports', rows);
+    alarm = null;
+    await new ServiceDurableObject(state as never, env as never).alarm();
+    assert.deepEqual(await storage.get('content-reports'), [rows[1]]);
+    assert.equal(alarm, rows[1].createdAt + retention);
+    assert.equal(await new ContentReports(storage).blocked(url), true);
+
+    const reports = new ContentReports(storage);
+    assert.equal(await reports.cleanup(rows[1].createdAt + retention), undefined);
+    assert.deepEqual(await storage.get('content-reports'), []);
+    assert.equal(await reports.blocked(url), true);
 });
 test('report API checks proven identity, origin, viewing rights and independently unlocked administrator', async () => {
     const profiles = storedProfiles(store());

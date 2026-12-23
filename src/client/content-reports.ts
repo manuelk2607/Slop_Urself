@@ -7,24 +7,33 @@ async function request(path: string, data?: object) {
     if (!response.ok) throw new Error(result.error || t('reportsUnavailable'));
     return result;
 }
-export function reportVideoButton(url: string) {
-    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn-muted'; copy(button, () => t("reportContent"));
-    button.onclick = () => {
-        const dialog = document.getElementById('contentReportDialog') as HTMLDialogElement;
-        const form = document.getElementById('contentReportForm') as HTMLFormElement;
-        const notice = document.getElementById('contentReportNotice')!;
-        const submit = form.querySelector('button[type=submit]') as HTMLButtonElement;
-        notice.textContent = ''; form.reset(); submit.disabled = false;
-        document.getElementById('contentReportCancel')!.onclick = () => dialog.close();
-        form.onsubmit = async event => {
-            event.preventDefault(); submit.disabled = true;
-            try {
-                await request('/api/moderation/reports', { url, reason: (document.getElementById('contentReportReason') as HTMLSelectElement).value });
-                copy(notice, () => t("reportSaved"));
-            } catch (error) { copy(notice, () => error instanceof Error ? systemText(error.message, 'requestFailed') : t("reportFailed")); submit.disabled = false; }
-        };
-        dialog.showModal(); document.getElementById('contentReportReason')!.focus();
+export function showVideoReport(url: string) {
+    const dialog = document.getElementById('contentReportDialog') as HTMLDialogElement;
+    const form = document.getElementById('contentReportForm') as HTMLFormElement;
+    const notice = document.getElementById('contentReportNotice')!;
+    const submit = form.querySelector('button[type=submit]') as HTMLButtonElement;
+    const reason = document.getElementById('contentReportReason') as HTMLSelectElement;
+    if (dialog.open) return;
+    copy(notice, () => ''); form.reset(); submit.disabled = false;
+    document.getElementById('contentReportCancel')!.onclick = () => dialog.close();
+    const submitReport = async (event: SubmitEvent) => {
+        event.preventDefault(); submit.disabled = true;
+        try {
+            await request('/api/moderation/reports', { url, reason: reason.value });
+            if (dialog.open && form.onsubmit === submitReport) copy(notice, () => t('reportSaved'));
+        } catch (error) {
+            if (dialog.open && form.onsubmit === submitReport) {
+                copy(notice, () => error instanceof Error ? systemText(error.message, 'requestFailed') : t('reportFailed'));
+                submit.disabled = false;
+            }
+        }
     };
+    form.onsubmit = submitReport;
+    dialog.showModal(); reason.focus();
+}
+export function reportVideoButton(url: string) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'btn-muted'; copy(button, () => t('reportContent'));
+    button.onclick = () => showVideoReport(url);
     return button;
 }
 export async function loadContentReports(container: HTMLElement) {

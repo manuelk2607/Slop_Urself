@@ -136,6 +136,7 @@ function scheduleVideoCleanup(time: number) {
 }
 if (isDatabaseEnabled()) scheduleVideoCleanup(Date.now() + 1000);
 function withBudget<T>(action: () => Promise<T>): Promise<T> { const result = budgetWork.then(action); budgetWork = result.catch(() => {}); return result; }
+function cleanupReports() { void reports.cleanup().catch(error => operationFailure('report-retention', error)); }
 const hfCleanupClock = setInterval(() => { void hf.cleanup().catch(() => {}); }, 60_000);
 hfCleanupClock.unref();
 if (worlds) setInterval(() => {
@@ -933,6 +934,9 @@ server.listen(PORT, () => {
             const cleanup = archiveWork.then(() => archiveModerationJournal.cleanup());
             archiveWork = cleanup.catch(error => operationFailure('archive-content-status', error));
         }, 60_000).unref();
-        startupReady = true; console.log(`Server läuft auf http://127.0.0.1:${PORT}`);
+        startupReady = true;
+        cleanupReports();
+        setInterval(cleanupReports, 60_000).unref();
+        console.log(`Server läuft auf http://127.0.0.1:${PORT}`);
     }).catch(error => { operationFailure('startup', error); process.exitCode = 1; io.close(); server.close(); });
 });

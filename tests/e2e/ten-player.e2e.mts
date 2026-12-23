@@ -10,6 +10,9 @@ try {
     const pages: Page[] = [], errors: string[] = [];
     for (let i = 0; i < 10; i++) {
         const page = await (await browser.newContext({ locale: 'de-DE', reducedMotion: 'reduce', viewport: i === 9 ? { width: 375, height: 812 } : { width: 1280, height: 900 } })).newPage();
+        // Block the mock clip before the first navigation so WebKit cannot reuse
+        // footage from an earlier turn and confirm the next preview automatically.
+        await page.route('**/assets/mock-video.mp4', route => route.abort());
         page.on('pageerror', error => errors.push(error.message)); pages.push(page);
         await page.goto(base); await page.locator('#usernameInput').fill(`TenPlayer${i}`);
     }
@@ -27,9 +30,6 @@ try {
     await host.locator('#nextRoundButton').click();
     for (let i = 1; i < 10; i++) {
         const creator = pages[i]; await visible(creator, 'creatorControls');
-        // Keep the creator's preview manual so playback cannot advance the ballot
-        // while the test waits for all nine vote confirmations.
-        await creator.route('**/assets/mock-video.mp4', route => route.abort());
         await creator.locator('#imageInput').setInputFiles({ name: 'public-fixture.png', mimeType: 'image/png', buffer: testImage(320, 240) });
         await creator.locator('#promptInput').fill(`The subject waves, turn ${i}.`); await creator.locator('#uploadButton').click();
         await Promise.all(pages.map(page => visible(page, 'screenVoting')));
@@ -49,7 +49,6 @@ try {
         assert.equal(await creator.locator('#screenVoting').isVisible(), true, 'All votes still preserve the creator preview.');
         await creator.locator('#finishPreviewButton').click();
         await Promise.all(pages.map(page => visible(page, i === 9 ? 'screenGameOver' : 'screenResult')));
-        await creator.unroute('**/assets/mock-video.mp4');
         if (i !== 9) await host.locator('#nextRoundButton').click();
     }
     for (const page of pages) assert.match(await page.locator('#winnerName').innerText(), /36 Punkten/);

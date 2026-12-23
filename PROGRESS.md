@@ -1,5 +1,104 @@
 # Slop Urself – Worlds-Integration
 
+## 23. Dezember 2026 – Produktionsstand im Wan-Testzweig
+
+- Der Kandidat enthält jetzt den produktiven Stand `1b216a8`. Meldungen
+  während der Wiedergabe und ihre Aufbewahrungsfrist sind damit auch im
+  Kandidaten enthalten. Das Verhalten der begrenzten Freigabe und das
+  Producer-Paket bleiben unverändert.
+- 318 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und
+  Wrangler-Trockenlauf mit `AI_GENERATION_RELEASE=blocked` bestanden.
+  Die lokale workerd-Integration bestätigte die gebundenen Eingaben,
+  persönlichen Testzugänge und dauerhaften Auftragsgrenzen ohne GPU.
+  Der isolierte Node-Test bestätigte den Ablauf der Inhaltsmeldungen.
+- Aktueller öffentlicher Worker und Rückkehrziel für einen neuen Einzelfall
+  sind `f29b1334-6b99-48ba-95d0-a994d4962830`. Der Hub weist weiter
+  Producer `5ead193aa761252e012c2ce3d0e76bb10dacacaf` aus. Der Space
+  befindet sich im Ruhezustand. Kein GPU-Auftrag und kein Zeitfenster
+  aktiviert. Nächster Schritt nach Freigabe des Einzelauftrags: aktuellen
+  Worker, Modell und Moderationszustand vor der Einreichung prüfen.
+
+## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
+
+- M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
+  auch ohne eine weitere Meldung. Cloudflare setzt den vorhandenen
+  Service-Alarm auf den nächsten Ablauf. Node bereinigt nach erfolgreichem
+  Start und danach im laufenden Betrieb. Frühere Meldungen werden bei
+  der Wiederaufnahme der Dienste berücksichtigt. Videosperren bleiben
+  unabhängig von der Meldeaufbewahrung wirksam.
+- 313 App-Tests (ein optionaler Skip), Build, Worker-Typprüfung und lokale
+  workerd-Integration bestanden. Der neue Alarmtest prüft Ablauf und
+  Folgealarm nach Instanzwechsel. Der Node-Starttest bestätigt die
+  Entfernung aus der Testdatei und die fortbestehende Sperre.
+- [Erster CI-Lauf](https://github.com/manuelk2607/Slop_Urself/actions/runs/51180850302):
+  Chromium und Safety-CPU bestanden. WebKit erreichte im Zehn-Spieler-Test
+  bereits die Auswertung, nachdem alle neun Stimmen gespeichert waren.
+  Der Test blockiert den Mock-Clip jetzt ab der ersten Navigation, damit
+  die Vorschau über alle neun Durchgänge manuell abgeschlossen wird.
+  Der korrigierte Test mit 81 Stimmen besteht lokal in Chromium und
+  WebKit auf Node und workerd. [Release-CI 51268107120](https://github.com/manuelk2607/Slop_Urself/actions/runs/51268107120)
+  bestand für `584a722` in Chromium, WebKit auf macOS und Safety-CPU.
+- Auf `main` übernommen und als Worker `f29b1334-6b99-48ba-95d0-a994d4962830`
+  aus `7528b9c` veröffentlicht. Alle 20 öffentlichen Prüfungen bestanden.
+  Die öffentliche KI-Generierung bleibt gesperrt. Kein GPU-Auftrag und
+  keine Datenbankänderung durch die Produktionsprüfungen. Rücknahmeversion
+  `503927b2-b2f8-47d6-b7ef-994eeb7b4715`.
+- Nächster KI-Schritt: der begrenzte Ballvergleich mit Guidance 6,5 auf
+  [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  benötigt die Freigabe für einen neuen GPU-Auftrag. Der Wan-Space ist
+  derzeit im Ruhezustand. Vor einem Freigabefenster den aktuellen Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` als Rückkehrziel bestätigen.
+  Geeignete Moderation für allgemeine Spieleruploads und eine vollständige
+  Zwei-Spieler-Partie mit echten KI-Videos stehen noch aus.
+
+## 22. Dezember 2026 – Clip während der Wiedergabe melden
+
+- M04: Spieler können ein gespeichertes Video schon während der Partie
+  melden. Die Meldung verwendet die bestehende Authentifizierung,
+  Prüfung der Leserechte und Begrenzung pro Konto. Der Dialog pausiert
+  die lokale Wiedergabe und bindet die Meldung an den gezeigten Clip.
+  Ein späterer Serverstatus überschreibt keinen neu geöffneten Dialog.
+- Build, Worker-Typprüfung und 312 App-Tests (ein optionaler Skip)
+  bestanden. Die lokale Mehrspielerprüfung mit einem echten Meldeabruf
+  bestand in Chromium und WebKit. Der Wrangler-Trockenlauf hält die
+  öffentliche Generierung gesperrt. Der geprüfte Commit `518b2da` liegt
+  auf `main`. [GitHub CI 51175005477](https://github.com/manuelk2607/Slop_Urself/actions/runs/51175005477)
+  bestand vollständig in Chromium, WebKit auf macOS und Safety-CPU.
+  Neon bestätigte ausschließlich per Schema-Leseabfrage alle sieben
+  Worlds-Tabellen und die erforderliche Audit-Spalte. Der produktive
+  Worlds-Abmeldeempfänger wies den unsignierten Prüfaufruf erwartungsgemäß
+  ab. Dieses Paket ändert weder Datenbankschema noch Zugangskontrollen.
+  Am 23. Dezember nach bestätigter Cloudflare-Anmeldung veröffentlicht.
+  Cloudflare-Version `503927b2-b2f8-47d6-b7ef-994eeb7b4715` besteht alle
+  20 Produktionsprüfungen. Die Startseite enthält den Meldebutton,
+  anonyme Meldeversuche erhalten HTTP 401. Die positive Meldung durch
+  einen angemeldeten Spieler wurde lokal geprüft. Die produktive
+  KI-Sperre besteht und der Worker weist Anfragen auf GPU-Freigabe ab.
+
+## 22. Dezember 2026 – Wiederaufnahme für die stabile Version
+
+- M12/M31. Nach einem Speicherfehler nutzt die Wiederaufnahme dasselbe
+  Moderationsticket. Das aktuelle Urteil muss sich weiterhin auf exakt
+  dieselben Videobytes beziehen. Ist der private Downloadlink abgelaufen,
+  kann eine bereits gespeicherte Datei mit diesem Ticket wiedergefunden
+  werden. Fehlt die Datei, endet der Vorgang mit einer konkreten Meldung.
+- Die Änderungen stammen aus dem in Chromium, WebKit und Safety-CPU
+  geprüften Kandidaten `227f24e`. Die stabile Fassung enthält nur die
+  Wiederaufnahme samt Regressionstests. Modell, Testumfang und die
+  öffentliche KI-Sperre werden dabei beibehalten.
+- Im Release-Zweig bestanden Build und 312 App-Tests (ein optionaler Skip).
+  Der erste Release-Lauf bestand in Chromium und Safety-CPU. WebKit
+  übersprang im Test die exakt erwartete Sekunde. Der simulierte Auftrag
+  wartet jetzt auf den im Browser beobachteten Phasenwechsel. Der
+  Neuladetest besteht lokal in Chromium und WebKit.
+- `6c18322` bestand Chromium, macOS WebKit und Safety-CPU im
+  [Release-Lauf 51101785213](https://github.com/manuelk2607/Slop_Urself/actions/runs/51101785213).
+  Fast-forward auf `main`; Cloudflare-Version `76715827-ff72-464e-85d1-67782f346f61`
+  wurde veröffentlicht und mit 20 öffentlichen Prüfungen bestätigt.
+  Worlds und persönliche HF-Anbindung bleiben aktiv. Die normale
+  Konfiguration hält die KI-Sperre. Der Produktionscheck startete
+  keine GPU-Aufträge und schrieb keine Datenbankeinträge.
+
 ## 22. Dezember 2026 – Vergleich mit höherer Textgewichtung
 
 - Beobachteter Budgetfehler im bisherigen Einzeltest: Die Lobby berechnete

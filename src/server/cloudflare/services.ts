@@ -15,6 +15,7 @@ import type { DurableObjectState, Env } from './types';
 import { restoreIds } from '../../shared/history';
 import { ModerationError, blockedGenerationCapacity, generationSafetyReady } from '../../security/moderation';
 import { ContentReports, type ReportReason } from '../../security/reports';
+import { operationFailure } from '../../security/diagnostics';
 import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
@@ -42,12 +43,14 @@ export class ServiceDurableObject {
     constructor(private state: DurableObjectState, private env: Env) {
         this.profiles = env.DATABASE_URL ? sqlProfiles(async (sql, values) => await getSql(env.DATABASE_URL)!.query(sql, values) as Profile[]) : storedProfiles(state.storage);
         this.hf = new HfConnections(state.storage, cloudflareAuth(env, this.profiles));
-        this.reports = new ContentReports(state.storage);
+        this.reports = new ContentReports(state.storage, time => this.scheduleCleanup(time));
         this.archiveReservations = new ArchiveReservations(state.storage);
         this.archiveInventory = new ArchiveStatusCache(env);
         this.moderationJournal = new StoredModerationJournal(state.storage);
         this.producerClaims = new ProducerClaims(state.storage, env.WAN_PRODUCER_SECRET);
         this.budget = new PlayerQuotaBudget(state.storage, env, this.hf);
+        // Backfill the expiry alarm for reports written before retention was scheduled.
+        state.waitUntil?.(this.cleanupReports());
     }
     async fetch(request: Request) {
         const path = new URL(request.url).pathname;
@@ -261,8 +264,19 @@ export class ServiceDurableObject {
         return result;
     }
 
+    private async cleanupReports() {
+        try {
+            const next = await this.reports.cleanup();
+            if (next !== undefined) await this.scheduleCleanup(next);
+        } catch (error) {
+            operationFailure('report-retention', error);
+            await this.scheduleCleanup(Date.now() + 30_000);
+        }
+    }
+
     async alarm() {
         const result = this.archiveOperations.then(async () => {
+            await this.cleanupReports();
             const database = getDatabase(this.env.DATABASE_URL);
             const nextModerationCleanup = await this.moderationJournal.cleanup();
             if (nextModerationCleanup !== undefined) await this.scheduleCleanup(nextModerationCleanup);
