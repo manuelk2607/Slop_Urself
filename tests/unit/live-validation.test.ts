@@ -130,7 +130,7 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
     const config = { ...env(c), AWS_ACCESS_KEY_ID: 'isolated', AWS_SECRET_ACCESS_KEY: 'isolated', AWS_ENDPOINT_URL_S3: 'https://storage.test' };
     const service = new ServiceDurableObject({ storage } as never, config as never);
     let reviewerSeconds = 300;
-    let mode: 'preparation' | 'foreign' | 'moderator' | 'paid-plan' | 'unbound' | 'ready' = 'preparation';
+    let mode: 'preparation' | 'foreign' | 'moderator' | 'wrong-scope' | 'generic' | 'redirect' | 'paid-plan' | 'unbound' | 'ready' = 'preparation';
     t.mock.method(HfConnections.prototype, 'credential', async (_connection: string, accountId: string) => ({ accountId, subject: mode === 'foreign' ? 'someone-else' : c.members.find(m => m.accountId === accountId)!.subject, token: 'isolated-' + accountId }));
     t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
         assert.equal(options?.method || 'GET', 'GET'); const url = input instanceof Request ? input.url : String(input); calls.push(url);
@@ -149,7 +149,15 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
         if (url.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: VALIDATION_PRODUCER_REVISION }] });
         if (url.includes('huggingface.co/api/spaces/')) return Response.json({ host: 'https://manuel2607-slopurself-wan22-validated.hf.space', sha: 'b'.repeat(40), runtime: { sha: VALIDATION_PRODUCER_REVISION } });
         if (url.endsWith('/config')) return Response.json(mode === 'preparation' ? {} : { slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
-        if (url.endsWith('/health')) return Response.json({ scopedReady: true, validationScope: c.id, modelVersion: mode === 'moderator' ? 'b'.repeat(64) : c.moderatorVersion, qualifiedForGeneralUse: false });
+        if (url.endsWith('/health')) {
+            assert.equal(options?.redirect, 'manual');
+            const headers = new Headers(options?.headers);
+            assert.equal(headers.get('authorization'), `Bearer ${secret}`);
+            assert.equal(headers.get('x-live-validation'), c.id);
+            if (mode === 'redirect') return Response.redirect('https://foreign.invalid/health');
+            return Response.json({ scopedReady: true, validationScope: mode === 'wrong-scope' ? crypto.randomUUID() : c.id,
+                modelVersion: mode === 'moderator' ? 'b'.repeat(64) : c.moderatorVersion, qualifiedForGeneralUse: mode === 'generic' });
+        }
         assert.ok(url.endsWith('/identity'));
         const headers = new Headers(options?.headers);
         assert.ok(c.members.some(m => headers.get('x-hf-authorization') === `Bearer isolated-${m.accountId}`));
@@ -158,7 +166,7 @@ test('readiness is read-only and refuses preparation, moderator mismatch and for
         return Response.json({ personalIdentityVerified: true, proxySubjectMatches: false, testTransportVerified: mode !== 'unbound', proxyClaimKeys: ['user'], billingVerified: false, gpuCalls: 0 });
     });
     const request = () => new Request('https://internal/security/validation/ready', { method: 'POST', body: JSON.stringify({ code: c.room, participants: c.members.map((m, i) => ({ id: 'player-' + i, accountId: m.accountId, hfConnectionId: 'connection-' + i })) }) });
-    for (const state of ['preparation', 'foreign', 'moderator', 'paid-plan', 'unbound', 'ready'] as const) {
+    for (const state of ['preparation', 'foreign', 'moderator', 'wrong-scope', 'generic', 'redirect', 'paid-plan', 'unbound', 'ready'] as const) {
         mode = state; assert.equal((await service.fetch(request())).status, state === 'ready' ? 200 : state === 'foreign' ? 403 : 503);
         assert.equal(storage.data.size, 0, 'Preflight cannot consume a GPU slot, quota reservation or producer claim');
     }

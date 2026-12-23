@@ -11,6 +11,13 @@
   Die lokale workerd-Integration bestätigte die gebundenen Eingaben,
   persönlichen Testzugänge und dauerhaften Auftragsgrenzen ohne GPU.
   Der isolierte Node-Test bestätigte den Ablauf der Inhaltsmeldungen.
+- Die Space-Aktivierung prüft jetzt vor einer Einstellungsänderung den
+  exakt gebundenen Moderationsdienst und das ausdrücklich angegebene
+  `--rollback-release`. Der Aktivierungsbeleg hält die Prüffassung,
+  den Zeitpunkt und den Worker fest. Im isolierten CLI-Test unterbinden
+  eine allgemeine Moderatorantwort und ein abweichender Live-Worker
+  sämtliche Schreibaufrufe. Der gültige Testfall erzeugt den gebundenen
+  Beleg. Externe Dienste werden dabei simuliert.
 - Aktueller öffentlicher Worker und Rückkehrziel für einen neuen Einzelfall
   sind `f29b1334-6b99-48ba-95d0-a994d4962830`. Der Hub weist weiter
   Producer `5ead193aa761252e012c2ce3d0e76bb10dacacaf` aus. Der Space

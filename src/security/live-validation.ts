@@ -1,6 +1,7 @@
 import { imagePixelDigest } from './images';
 import { buildVideoPrompt } from '../shared/video-prompt';
 import type { AiConfig } from '../ai/generation';
+import { boundedJson } from '../server/body';
 
 // Operator-approved synthetic cases only. This is not general moderation
 // qualification and cannot change the public release/configuration response.
@@ -53,6 +54,17 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
 }
 export function validationProducerRevision(campaign: ValidationCampaign) {
     return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
+}
+export async function verifyValidationModerator(campaign: ValidationCampaign, secret?: string) {
+    if (!secret || secret.length < 32) throw new Error('Zugang zum Prüfgateway fehlt.');
+    const response = await fetch(new URL('/health', campaign.moderatorUrl), {
+        redirect: 'manual', signal: AbortSignal.timeout(10_000),
+        headers: { authorization: `Bearer ${secret}`, 'x-live-validation': campaign.id },
+    });
+    if (!response.ok) { await response.body?.cancel(); throw new Error('Prüfgateway nicht bereit.'); }
+    const readiness = await boundedJson(response, 8192) as Record<string, unknown> | null;
+    if (readiness?.scopedReady !== true || readiness.validationScope !== campaign.id || readiness.modelVersion !== campaign.moderatorVersion
+        || readiness.qualifiedForGeneralUse !== false) throw new Error('Prüfgateway nicht bestätigt.');
 }
 export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, code: string, job?: { id: string; accountId: string },
     players?: readonly { accountId?: string }[]): T {

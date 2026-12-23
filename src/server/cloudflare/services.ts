@@ -20,7 +20,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { validationConfig, validationScope, validationMember, validationJobs, configuredValidationCampaign, ValidationLedger, type ValidationAdmission } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -125,12 +125,7 @@ export class ServiceDurableObject {
                     if (!r.ok) { await r.body?.cancel(); throw new Error('Producer noch nicht bereit.'); }
                     return boundedJson(r, 512 * 1024);
                 });
-                const health = new URL(scope.campaign.moderatorUrl); health.pathname = '/health';
-                const response = await fetch(health, { redirect: 'manual', headers: { authorization: `Bearer ${config.MODERATION_SECRET}`, 'x-live-validation': scope.campaign.id }, signal: AbortSignal.timeout(10_000) });
-                if (!response.ok) { await response.body?.cancel(); throw new Error('Prüfgateway nicht bereit.'); }
-                const readiness = await boundedJson(response, 8192) as Record<string, unknown>;
-                if (readiness.scopedReady !== true || readiness.validationScope !== scope.campaign.id || readiness.modelVersion !== config.MODERATION_MODEL_VERSION
-                    || readiness.qualifiedForGeneralUse !== false) throw new Error('Prüfgateway nicht bestätigt.');
+                await verifyValidationModerator(scope.campaign, config.MODERATION_SECRET);
                 for (const player of validationRoster) {
                     const member = validationMember(scope, player.accountId), credential = await this.hf.credential(player.hfConnectionId, player.accountId);
                     if (credential.subject !== member.subject) throw new HfRequiredError();
