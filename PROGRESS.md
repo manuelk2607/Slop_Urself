@@ -5,7 +5,9 @@
 - Der [Wan-Kandidat](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
   enthält die veröffentlichten Meldeschutzfunktionen und prüft Moderator
   und Rückkehrversion vor der Aktivierung. Chromium, WebKit auf macOS und
-  Safety-CPU bestanden für `f7ada5c`. Das Modell blieb im Ruhezustand.
+  Safety-CPU bestanden für `f7ada5c`. Am 23. Dezember um 07:31 UTC war
+  das gepinnte Modell auf dem kostenlosen Space im Vorbereitungsmodus
+  geladen. Kein Zeitfenster und kein GPU-Auftrag wurden aktiviert.
 - `68d2e78` auf `main` korrigiert nur die Browserprüfung. Der Test bildet
   den HF-Statusabruf ab und wartet auf den bedienbaren Dialog. Er bestand
   lokal in WebKit und Chromium. [CI 51273017168](https://github.com/manuelk2607/Slop_Urself/actions/runs/51273017168)
@@ -39,8 +41,8 @@
   `503927b2-b2f8-47d6-b7ef-994eeb7b4715`.
 - Nächster KI-Schritt: der begrenzte Ballvergleich mit Guidance 6,5 auf
   [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
-  benötigt die Freigabe für einen neuen GPU-Auftrag. Der Wan-Space ist
-  derzeit im Ruhezustand. Vor einem Freigabefenster den aktuellen Worker
+  benötigt die Freigabe für einen neuen GPU-Auftrag. Vor einem
+  Freigabefenster den aktuellen Worker
   `f29b1334-6b99-48ba-95d0-a994d4962830` als Rückkehrziel bestätigen.
   Geeignete Moderation für allgemeine Spieleruploads und eine vollständige
   Zwei-Spieler-Partie mit echten KI-Videos stehen noch aus.
