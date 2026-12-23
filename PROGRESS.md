@@ -1,5 +1,35 @@
 # Slop Urself – Worlds-Integration
 
+## 23. Dezember 2026 – Authentifizierter Browserablauf vor Upload gestoppt
+
+- Der Runner bestätigte beide Worlds-/HF-Paare und ausreichendes
+  Gratiskontingent. Die Fenster waren gegenüber dem ersten Runner
+  getauscht. Die profilbasierte Zuordnung erkannte Manuel als Ersteller.
+- Der begrenzte Worker `b45066b7-d71c-4f35-8aed-dfbec36469e3` lief mit
+  bestätigter Kampagne. Build, Wrangler-Trockenlauf und alle 20
+  öffentlichen Prüfungen bestanden. Wan und der authentifizierte
+  Moderationstunnel waren einsatzbereit.
+- Die persönliche Vorprüfung bestätigte den freien Prüfplatz nicht.
+  Der frühere Runner gab die Einzelstatus nicht aus. Die Ursache bleibt
+  offen. Es gab keinen Uploadbeleg und keine Ein- oder Ausgabe im
+  Moderationsprotokoll. Kein GPU-Auftrag, keine Aussage zum Modellvergleich.
+- Der Runner protokolliert jetzt pro Rolle nur die Release-Übereinstimmung,
+  den HTTP-Status und erlaubte Prüfphasen. Er lässt die kontrollierten
+  Sitzungen nach einer gescheiterten Leseprüfung offen und akzeptiert
+  einen erneuten Lesetest im selben Fenster. Nach dem Uploadversuch
+  bleibt die Sperre gegen erneutes Absenden bestehen.
+- workerd bestätigt mit verbundenem Worlds-/HF-Testprofil den
+  öffentlichen Diagnosepfad. Er liefert `absent` bei freiem Platz und
+  benötigt dafür keinen HF-Aufruf. Ohne HF-Verbindung lehnt workerd die
+  Prüfung in der Phase `credential` ab. Externe Dienste sind simuliert.
+- Die [GitHub-Testmatrix für die Rollen-Zuordnung](https://github.com/manuelk2607/Slop_Urself/actions/runs/51365209903)
+  bestand in Chromium, WebKit auf macOS und Safety-CPU.
+- Die stabile Version `f29b1334-6b99-48ba-95d0-a994d4962830` wurde
+  wiederhergestellt und bestand erneut alle 20 öffentlichen Prüfungen.
+  HF bestätigte die Rückstellung in den Vorbereitungsmodus.
+  Für die nächste Diagnose fehlen kontrollierte, angemeldete Fenster.
+  Die Freigabe für den einmaligen Ball-Auftrag bleibt unverbraucht.
+
 ## 23. Dezember 2026 – Browserablauf für den begrenzten Ball-Test
 
 - `tools/run-wan-ball-browser.mts` hält zwei getrennte Chromium-Kontexte

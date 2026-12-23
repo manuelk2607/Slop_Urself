@@ -11,12 +11,18 @@ import { releaseId } from '../src/security/release.js';
 class CheckFailed extends Error {}
 const creator = { profile: 'Manuel', hf: 'Manuel2607' };
 const observer = { profile: 'Manuel_Test', hf: 'Manuel260702' };
+const probePhases = ['scope', 'membership', 'credential', 'ownership', 'admission'];
 const report = (stage: string, extra = {}) => console.log(JSON.stringify({ stage, ...extra }));
 
-async function json<T>(page: Page, path: string): Promise<T | undefined> {
+async function browserGet<T>(page: Page, path: string) {
     const response = await page.request.get(origin + path, { maxRedirects: 0, timeout: 20_000 });
-    try { if (response.ok()) return await response.json() as T; }
+    try { return { http: response.status(), body: await response.json().catch(() => undefined) as T | undefined }; }
     finally { await response.dispose(); }
+}
+
+async function json<T>(page: Page, path: string): Promise<T | undefined> {
+    const result = await browserGet<T>(page, path);
+    if (result.http === 200) return result.body;
 }
 
 async function account(page: Page) {
@@ -93,24 +99,42 @@ async function run() {
         }));
         report('profiles-and-quotas-ready');
 
-        const trigger = await input.question('Enter START followed by the verified bounded Worker ID.\n');
-        const version = /^START ([a-f0-9-]{36})$/.exec(trigger)?.[1];
-        if (!releaseId(version) || Date.now() >= campaign.expiresAt)
-            throw new CheckFailed('Missing verified release or expired campaign.');
-        const before = await signedIn(120);
-        if (before.some(value => value === undefined)) throw new CheckFailed('The distinct personal sign-ins or quotas changed.');
-        const config = await json<{ generationBlocked: boolean; hfRequired: boolean; worldsEnabled: boolean; mockAi: boolean }>(host, '/api/config');
-        if (config?.generationBlocked !== true || config.hfRequired !== true || config.worldsEnabled !== true || config.mockAi !== false)
-            throw new CheckFailed('Expected the public hold and personal account requirements.');
-        const checkWorker = async () => {
-            const status = await Promise.all(seats.map(async ({ page }) => {
-                const release = await json<{ release: string }>(page, '/api/release');
-                const job = await json<{ admission: string; billingVerified: boolean }>(page, '/api/hf/validation?status=job');
-                return release?.release === version && job?.admission === 'absent' && job.billingVerified === false;
+        const checkWorker = async (version: string) => {
+            const status = await Promise.all(seats.map(async ({ page, role }) => {
+                try {
+                    const release = await json<{ release: string }>(page, '/api/release');
+                    if (release?.release !== version) return { role, releaseMatches: false, ready: false };
+                    const job = await browserGet<{ admission?: string; billingVerified?: boolean; phase?: string }>(
+                        page, '/api/hf/validation?status=job');
+                    const admission = job.body?.admission;
+                    const phase = job.body?.phase;
+                    const ready = job.http === 200 && admission === 'absent' && job.body?.billingVerified === false;
+                    return { role, releaseMatches: true, http: job.http, ready,
+                        admission: admission && ['absent', 'unclaimed', 'claimed'].includes(admission) ? admission : undefined,
+                        phase: phase && probePhases.includes(phase) ? phase : undefined };
+                } catch { return { role, ready: false, requestFailed: true }; }
             }));
-            if (!status.every(Boolean)) throw new CheckFailed('The bounded release, personal accounts or unused slot could not be verified.');
+            if (status.every(result => result.ready)) return true;
+            report('read-only-preflight-stopped', { checks: status });
+            return false;
         };
-        await checkWorker();
+        let version: string | undefined, before: (number | undefined)[] = [];
+        while (Date.now() < campaign.expiresAt) {
+            const trigger = await input.question('Enter START followed by the verified bounded Worker ID, or STOP to close.\n');
+            if (trigger === 'STOP') return;
+            const requested = releaseId(/^START ([a-f0-9-]{36})$/.exec(trigger)?.[1]);
+            if (!requested) continue;
+            before = await signedIn(120);
+            if (before.some(value => value === undefined)) {
+                report('preflight-sign-ins-or-quotas-changed');
+                continue;
+            }
+            const config = await json<{ generationBlocked: boolean; hfRequired: boolean; worldsEnabled: boolean; mockAi: boolean }>(host, '/api/config');
+            if (config?.generationBlocked !== true || config.hfRequired !== true || config.worldsEnabled !== true || config.mockAi !== false)
+                throw new CheckFailed('Expected the public hold and personal account requirements.');
+            if (await checkWorker(requested)) { version = requested; break; }
+        }
+        if (!version || Date.now() >= campaign.expiresAt) throw new CheckFailed('Missing verified release or expired campaign.');
         await Promise.all(seats.map(({ page }) => page.goto(origin)));
         await host.locator('#createRoomButton').click({ timeout: 20_000 });
         await visible(host, '#screenRoomLobby');
@@ -126,7 +150,7 @@ async function run() {
         await host.locator('#imageInput').setInputFiles({ name: 'ball.png', mimeType: 'image/png', buffer: ball });
         await visible(host, '#imagePreview');
         await host.locator('#promptInput').fill(SINGLE_BALL.prompt);
-        await checkWorker();
+        if (!(await checkWorker(version))) throw new CheckFailed('The bounded release, personal accounts or unused slot changed before upload.');
         if (Date.now() >= campaign.expiresAt) throw new CheckFailed('The window ended before submission.');
         // A crash or uncertain click leaves an exclusive receipt. A second
         // invocation cannot resend, and the server also admits only one job.
