@@ -1,5 +1,17 @@
 # Slop Urself – Worlds-Integration
 
+## 23. Dezember 2026 – Wan-Kandidat und Browserprüfung
+
+- Der [Wan-Kandidat](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  enthält die veröffentlichten Meldeschutzfunktionen und prüft Moderator
+  und Rückkehrversion vor der Aktivierung. Chromium, WebKit auf macOS und
+  Safety-CPU bestanden für `f7ada5c`. Das Modell blieb im Ruhezustand.
+- `68d2e78` auf `main` korrigiert nur die Browserprüfung. Der Test bildet
+  den HF-Statusabruf ab und wartet auf den bedienbaren Dialog. Er bestand
+  lokal in WebKit und Chromium. [CI 51273017168](https://github.com/manuelk2607/Slop_Urself/actions/runs/51273017168)
+  bestand vollständig. Der produktive Worker ist weiterhin
+  `f29b1334-6b99-48ba-95d0-a994d4962830` mit unverändertem KI-Stopp.
+
 ## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
 - M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
