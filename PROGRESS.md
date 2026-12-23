@@ -1,6 +1,6 @@
 # Slop Urself – Worlds-Integration
 
-## 22. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
+## 23. Dezember 2026 – Aufbewahrung von Inhaltsmeldungen
 
 - M04/M18: Die bereits geltende 30-Tage-Frist entfernt Meldedaten jetzt
   auch ohne eine weitere Meldung. Cloudflare setzt den vorhandenen
@@ -20,9 +20,18 @@
   Der korrigierte Test mit 81 Stimmen besteht lokal in Chromium und
   WebKit auf Node und workerd. [Release-CI 51268107120](https://github.com/manuelk2607/Slop_Urself/actions/runs/51268107120)
   bestand für `584a722` in Chromium, WebKit auf macOS und Safety-CPU.
-- Die geprüften Commits aus `codex/content-report-retention` sind für
-  `main` freigegeben. Keine Produktionsdaten zu Testzwecken bearbeitet.
-  Nächster Schritt: Version veröffentlichen und öffentlich verifizieren.
+- Auf `main` übernommen und als Worker `f29b1334-6b99-48ba-95d0-a994d4962830`
+  aus `7528b9c` veröffentlicht. Alle 20 öffentlichen Prüfungen bestanden.
+  Die öffentliche KI-Generierung bleibt gesperrt. Kein GPU-Auftrag und
+  keine Datenbankänderung durch die Produktionsprüfungen. Rücknahmeversion
+  `503927b2-b2f8-47d6-b7ef-994eeb7b4715`.
+- Nächster KI-Schritt: der begrenzte Ballvergleich mit Guidance 6,5 auf
+  [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  benötigt die Freigabe für einen neuen GPU-Auftrag. Der Wan-Space ist
+  derzeit im Ruhezustand. Vor einem Freigabefenster den aktuellen Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` als Rückkehrziel bestätigen.
+  Geeignete Moderation für allgemeine Spieleruploads und eine vollständige
+  Zwei-Spieler-Partie mit echten KI-Videos stehen noch aus.
 
 ## 22. Dezember 2026 – Clip während der Wiedergabe melden
 
@@ -70,8 +79,7 @@
   wurde veröffentlicht und mit 20 öffentlichen Prüfungen bestätigt.
   Worlds und persönliche HF-Anbindung bleiben aktiv. Die normale
   Konfiguration hält die KI-Sperre. Der Produktionscheck startete
-  keine GPU-Aufträge und schrieb keine Datenbankeinträge. Diese Version
-  ist auch das Rückkehrziel des separaten Einzelfalltests.
+  keine GPU-Aufträge und schrieb keine Datenbankeinträge.
 
 ## 22. Dezember 2026 – Persönliches HF-Kontingent während Partien
 
