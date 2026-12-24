@@ -25,11 +25,20 @@
   erste Probe sah während der Ausbreitung noch den stabilen Vorgänger.
   Nach der Ausbreitung bestanden alle 20 öffentlichen Prüfungen. Die
   öffentliche Generierung ist weiterhin gesperrt.
-- Nächster Schritt: In beiden bestehenden Safari-Sitzungen den persönlichen
-  Prüfstatus unter `/api/hf/validation?status=job` und das Ausgangskontingent
-  prüfen. Erst dann darf der Ersteller den bestätigten Ball einmal absenden.
-  Beobachtung vor dem Upload ergab null Moderationseinträge und null
-  GPU-Aufträge. Der Ablauf überwacht die Rückstellung bei Zeitablauf.
+- Manuel2607 meldete `admission: absent`. Im zusätzlich geöffneten privaten
+  Tab für den Mitspieler war die Spielanmeldung laut `/api/session` nicht
+  verfügbar. Die Serverprüfung bestätigte beide Profilzuordnungen und je
+  eine gültige Sitzung. Safari isoliert private Tabs. Daher im ursprünglich
+  angemeldeten privaten Spieltab bleiben und die Prüfung über seine
+  Adresszeile aufrufen. Nach der Prüfung über „Zurück“ wieder ins Spiel.
+- `aec9c40` auf `codex/wan-validation-feedback` gibt bei fehlender Anmeldung
+  `phase: auth` und bei nicht verfügbarer Freigabe `phase: scope` zurück.
+  Build, Worker-Typprüfung und workerd-Integration bestanden. Der Patch
+  wurde gepusht. Das laufende Fenster verwendet weiterhin `f628306`.
+- Nächster Schritt: Zugangsstatus des Mitspielers im ursprünglichen Tab und
+  Ausgangskontingente beider Konten bestätigen. Erst dann den bestätigten
+  Ball einmal absenden. Beobachtung bis dahin ergab null Moderationseinträge
+  und null GPU-Aufträge. Eine Rückstellung bei Ablauf läuft bereits.
   Temporärer Arbeitsstand unter `/private/tmp/slop-wan-resume-f628306`.
 
 ## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
