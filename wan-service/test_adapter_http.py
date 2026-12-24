@@ -298,7 +298,8 @@ class AdapterTests(unittest.TestCase):
                 health=client.get('/healthz').json()
                 self.assertTrue(health['modelLoaded']);self.assertTrue(health['preparationOnly'])
                 self.assertFalse(health['generationAvailable']);self.assertNotIn('slop_model',client.get('/config').json())
-                self.assertEqual(health['recipe'],{'guidanceScale':6.5,'steps':28,'frames':121,'fps':24})
+                self.assertEqual(health['recipe'],{'inferenceScheduler':'DPMSolverMultistepScheduler',
+                    'guidanceScale':6.5,'steps':28,'frames':121,'fps':24})
                 self.assertEqual(health['gpuBudget'],{'decoratorSeconds':120,'quotaSeconds':120,'size':'large'})
 
     def test_expired_public_window_hides_readiness_and_rejects_before_identity_or_gpu(self):
