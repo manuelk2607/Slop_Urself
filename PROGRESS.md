@@ -1,5 +1,34 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – DPM++-Livevergleich freigegeben und vorbereitet
+
+- Der Betreiber genehmigte genau einen Lauf mit dem unveränderten
+  synthetischen Ballmotiv und dem präzisen Zwei-Sprünge-Prompt über
+  Manuel2607. Obergrenze 120 kostenlose ZeroGPU-Sekunden. Kein automatischer
+  Wiederholungsversuch. Manuel260702 bleibt Beobachter.
+- [CI 51569478186](https://github.com/manuelk2607/Slop_Urself/actions/runs/51569478186)
+  für den Producer aus `13f8720` ist grün (Chromium, WebKit und Safety-CPU).
+  Die neun bytegenau geprüften Dateien laufen in der kostenlosen HF-Revision
+  `33ab07b4fc6f975a94a84c65ad0570966347bd16`. Die tatsächlich ausgeführte
+  Revision meldet das geladene Modell, `DPMSolverMultistepScheduler`, 28
+  Schritte, Guidance 6,5 und 121 Frames bei 24 Bildern pro Sekunde. Der Space
+  ist im Vorbereitungsmodus, echte Videoaufträge sind deaktiviert.
+- Die wirkliche Eingabemoderation erlaubte das exakte Motiv erneut. Der
+  allgemeine Moderationsendpunkt verweigerte die Freigabe mit HTTP 503.
+  `e96de09` bindet diese separate Einmalfreigabe an die konkrete HF-Revision
+  und prüft beim Aktivieren den Solver. Build, Worker-Typprüfung, 14 gezielte
+  Unit-Tests, der isolierte DPM++-workerd-Ablauf und Wrangler-Trockenlauf
+  bestanden. [CI 51611989580](https://github.com/manuelk2607/Slop_Urself/actions/runs/51611989580)
+  prüft den ergänzenden Worker-Commit.
+- Der Cloudflare-Gerätecode lief nach fünf Minuten ohne abgeschlossene
+  Anmeldung ab. Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830`
+  bestand alle 20 öffentlichen Prüfungen. Kein neuer Worker veröffentlicht
+  und kein GPU-Auftrag gestartet. Als Nächstes Cloudflare-Geräteanmeldung
+  abschließen, den Worker-Testlauf bestätigen, das zeitlich begrenzte Fenster
+  freischalten und den genehmigten Lauf mit beiden angemeldeten Profilen
+  durchführen. Danach Ausgabe prüfen, Verbrauch vergleichen und das Fenster
+  schließen. Die Zustimmung zum GPU-Auftrag liegt bereits vor.
+
 ## 24. Dezember 2026 – Alternative Abtastung und getrennte Prüfgateway-Schlüssel
 
 - Wan verwendet für TI2V im Original 121 Frames bei 24 Bildern pro
