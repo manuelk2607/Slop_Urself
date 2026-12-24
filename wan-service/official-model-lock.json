@@ -8,6 +8,7 @@
   "vaeDtype": "float32",
   "denoiserDtype": "bfloat16",
   "scheduler": "UniPCMultistepScheduler",
+  "inferenceScheduler": "DPMSolverMultistepScheduler",
   "flowShift": 5,
   "frames": 121,
   "fps": 24,

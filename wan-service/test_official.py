@@ -177,11 +177,23 @@ class OfficialTests(unittest.TestCase):
         lock=official.manifest()
         self.assertEqual(sum(f['bytes'] for f in lock['files']),34201418400)
         self.assertEqual(lock['declaredLicense'],'apache-2.0')
-        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(vaeDtype='bfloat16'),lambda d:d.update(denoiserDtype='float32'),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
+        self.assertEqual(lock['inferenceScheduler'], 'DPMSolverMultistepScheduler')
+        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(inferenceScheduler='UniPCMultistepScheduler'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(vaeDtype='bfloat16'),lambda d:d.update(denoiserDtype='float32'),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
             bad=copy.deepcopy(lock);change(bad)
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'lock.json';path.write_text(json.dumps(bad))
                 with self.assertRaises(ValueError):official.manifest(path)
+
+    def test_alternate_sampler_uses_pinned_flow_prediction_and_no_dynamic_shift(self):
+        import sys
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        scheduler = Mock()
+        with patch.dict(sys.modules, {'diffusers': SimpleNamespace(DPMSolverMultistepScheduler=scheduler)}):
+            self.assertIs(official.create_inference_scheduler(), scheduler.return_value)
+        scheduler.assert_called_once_with(num_train_timesteps=1000, prediction_type='flow_prediction',
+            algorithm_type='dpmsolver++', solver_order=2, solver_type='midpoint', use_flow_sigmas=True,
+            flow_shift=5.0, final_sigmas_type='zero', use_dynamic_shifting=False)
 
     def test_ti2v_inference_requires_image_support_before_allocation(self):
         from types import SimpleNamespace
@@ -249,8 +261,12 @@ class OfficialTests(unittest.TestCase):
 
         dtype = SimpleNamespace(float32=object(), bfloat16=object())
         vae = SimpleNamespace(dtype=dtype.float32, enable_tiling=Mock())
-        pipe = SimpleNamespace(vae=vae, transformer=SimpleNamespace(dtype=dtype.bfloat16), to=Mock())
+        class DPMSolverMultistepScheduler:
+            pass
+        scheduler = DPMSolverMultistepScheduler()
+        pipe = SimpleNamespace(vae=vae, scheduler=scheduler, transformer=SimpleNamespace(dtype=dtype.bfloat16), to=Mock())
         diffusers = SimpleNamespace(
+            DPMSolverMultistepScheduler=Mock(return_value=scheduler),
             AutoencoderKLWan=SimpleNamespace(from_pretrained=Mock(return_value=vae)),
             WanImageToVideoPipeline=SimpleNamespace(from_pretrained=Mock(return_value=pipe)),
         )
@@ -263,9 +279,13 @@ class OfficialTests(unittest.TestCase):
                 diffusers.AutoencoderKLWan.from_pretrained.assert_called_once_with(
                     directory,subfolder='vae',torch_dtype=dtype.float32,**local)
                 diffusers.WanImageToVideoPipeline.from_pretrained.assert_called_once_with(
-                    directory,vae=vae,torch_dtype=dtype.bfloat16,**local)
+                    directory,vae=vae,scheduler=scheduler,torch_dtype=dtype.bfloat16,**local)
                 pipe.to.assert_called_once_with('cuda')
                 vae.enable_tiling.assert_called_once()
+                pipe.scheduler = object()
+                with self.assertRaisesRegex(ValueError,'Inference scheduler drift'):
+                    official.load_pipeline(path)
+                pipe.scheduler = scheduler
                 vae.dtype = dtype.bfloat16
                 with self.assertRaisesRegex(ValueError,'Inference precision drift'):
                     official.load_pipeline(path)
@@ -277,7 +297,8 @@ class OfficialTests(unittest.TestCase):
                 'scheduler':['diffusers','UniPCMultistepScheduler'],'text_encoder':['transformers','UMT5EncoderModel'],
                 'tokenizer':['transformers','T5TokenizerFast'],'transformer':['diffusers','WanTransformer3DModel'],
                 'transformer_2':[None,None],'vae':['diffusers','AutoencoderKLWan']}
-            contents={'model_index.json':json.dumps(index),'scheduler/scheduler_config.json':json.dumps({'_class_name':'UniPCMultistepScheduler','flow_shift':5}),
+            contents={'model_index.json':json.dumps(index),'scheduler/scheduler_config.json':json.dumps({'_class_name':'UniPCMultistepScheduler','flow_shift':5,
+                'num_train_timesteps':1000,'prediction_type':'flow_prediction','use_flow_sigmas':True}),
                 'transformer/shard.safetensors':'cpu fixture, not actual weights'}
             lock={'files':[]}
             for name,text in contents.items():

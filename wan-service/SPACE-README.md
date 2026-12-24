@@ -14,8 +14,10 @@ hf_oauth_expiration_minutes: 15
 Controlled official Wan2.2 TI2V5B producer. Default startup is CPU-only and
 unready. It does not download weights or allocate a GPU automatically.
 
-The deployment package fixes the code, weights, scheduler, text guidance at
-6.5, 28 denoising steps, 121 frames at 24 fps and the allowed dimensions.
+This motion-quality candidate fixes the code, weights, DPM++ midpoint
+scheduler, guidance 6.5, 28 steps, 121 frames at 24 fps and the allowed sizes.
+The scheduler is the only inference change from the UniPC comparison.
+Motion quality and ZeroGPU runtime require a separately approved live test.
 The image encoder and video decoder share a float32 VAE. The denoiser uses bfloat16.
 The large ZeroGPU admission check requests up to 120 seconds of free quota.
 Actual duration and billed usage can differ.
