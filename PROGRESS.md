@@ -1,5 +1,21 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – Wan-Bereitschaft nach dem Neustart bestätigen
+
+- `d00d48a` unterscheidet beim Aktivieren die bestätigte Änderung der
+  Space-Variablen von der tatsächlichen Laufzeitbereitschaft. Das Werkzeug
+  wartet lesend auf das gepinnte Modell und den DPM++-Solver auf kostenloser
+  Hardware. Es bestätigt anschließend die unveränderten Kampagnenvariablen
+  und den stabilen Worker. Ein Timeout lässt einen Beleg ohne bestätigte
+  Bereitschaft zurück. Das Werkzeug wiederholt keinen Schreibaufruf.
+- 17 gezielte Unit-Tests, strikte Typprüfung und eine lesende Live-Prüfung
+  bestanden. Die neue Prüfung erkannte den tatsächlichen DPM++-Space im
+  Vorbereitungsmodus und meldete korrekt keine aktive Generierung. Safari
+  bleibt über die Browsersteuerung unerreichbar (`cgWindowNotFound`). Kein
+  neues Testfenster und kein GPU-Auftrag. Die einmalige Freigabe bleibt
+  gültig. Vor einer erneuten Aktivierung beide angemeldeten Safari-Fenster
+  prüfen. Produktion läuft weiter mit gesperrter Videoerstellung.
+
 ## 24. Dezember 2026 – DPM++-Livevergleich freigegeben und vorbereitet
 
 - Der Betreiber genehmigte genau einen Lauf mit dem unveränderten
