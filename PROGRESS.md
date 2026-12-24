@@ -35,11 +35,24 @@
   `phase: auth` und bei nicht verfügbarer Freigabe `phase: scope` zurück.
   Build, Worker-Typprüfung und workerd-Integration bestanden. Der Patch
   wurde gepusht. Das laufende Fenster verwendet weiterhin `f628306`.
-- Nächster Schritt: Zugangsstatus des Mitspielers im ursprünglichen Tab und
-  Ausgangskontingente beider Konten bestätigen. Erst dann den bestätigten
-  Ball einmal absenden. Beobachtung bis dahin ergab null Moderationseinträge
-  und null GPU-Aufträge. Eine Rückstellung bei Ablauf läuft bereits.
-  Temporärer Arbeitsstand unter `/private/tmp/slop-wan-resume-f628306`.
+- Beide persönlichen Prüfstatus im jeweils angemeldeten Safari-Tab ergaben
+  `admission: absent`. Manuel260702 meldete vor dem Auftrag 300 Sekunden.
+  Der Spielstart meldete anschließend „Prüfgateway nicht bereit“. Das
+  Gateway antwortete vom Mac aus über den öffentlichen Tunnel mit HTTP 200
+  und der exakten Kampagnenfassung. Der Fehlerstatus vom Worker enthielt
+  keine nähere Diagnose.
+- Worker `376042e2-fff8-4414-ac8a-4c4c8c15cf6e` aus `f628306` bindet das
+  mit dem aktiven Gateway geprüfte `MODERATION_SECRET` explizit nur an
+  diese befristete Fassung. Build, Wrangler-Trockenlauf und alle 20
+  öffentlichen Prüfungen bestanden. Cloudflare bestätigte 100 Prozent.
+  Die Rückkehrversion bleibt `f29b1334-6b99-48ba-95d0-a994d4962830`.
+- Nach dem erneuten Spielstart meldete der Betreiber die Verarbeitung.
+  Das Moderationsprotokoll bestätigte die angenommene, erlaubte Eingabe.
+  Die Ausgabe und tatsächliche GPU-Kontingentänderung sind offen. Keine
+  weitere Einsendung. Nächster Schritt: Ausgabe im bestehenden Protokoll
+  abwarten, freigabepflichtige Ausgabe prüfen und Kontingentwerte vergleichen.
+  Eine Rückstellung bei Ablauf läuft bereits. Temporärer Arbeitsstand unter
+  `/private/tmp/slop-wan-resume-f628306`.
 
 ## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
 
