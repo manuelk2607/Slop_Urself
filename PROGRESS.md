@@ -20,14 +20,14 @@
   Unit-Tests, der isolierte DPM++-workerd-Ablauf und Wrangler-Trockenlauf
   bestanden. [CI 51611989580](https://github.com/manuelk2607/Slop_Urself/actions/runs/51611989580)
   prüft den ergänzenden Worker-Commit.
-- Der Cloudflare-Gerätecode lief nach fünf Minuten ohne abgeschlossene
-  Anmeldung ab. Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830`
-  bestand alle 20 öffentlichen Prüfungen. Kein neuer Worker veröffentlicht
-  und kein GPU-Auftrag gestartet. Als Nächstes Cloudflare-Geräteanmeldung
-  abschließen, den Worker-Testlauf bestätigen, das zeitlich begrenzte Fenster
-  freischalten und den genehmigten Lauf mit beiden angemeldeten Profilen
-  durchführen. Danach Ausgabe prüfen, Verbrauch vergleichen und das Fenster
-  schließen. Die Zustimmung zum GPU-Auftrag liegt bereits vor.
+- Die erneuerte Cloudflare-Anmeldung funktioniert. Der stabile Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` läuft zu 100 Prozent und bestand alle
+  20 öffentlichen Prüfungen. Safari zeigt beide Testprofile in derselben
+  klassischen Lobby und 215 beziehungsweise 300 verbleibende GPU-Sekunden
+  für Manuel2607 und Manuel260702. Kein neuer Worker veröffentlicht und
+  kein GPU-Auftrag gestartet. Sobald die Worker-Browsertests grün sind, das
+  begrenzte Fenster freischalten und den genehmigten Lauf durchführen.
+  Danach Ausgabe prüfen, den Verbrauch vergleichen und das Fenster schließen.
 
 ## 24. Dezember 2026 – Alternative Abtastung und getrennte Prüfgateway-Schlüssel
 
