@@ -25,7 +25,7 @@ export default {async fetch(request,env){
 }};`;
 const bundle = await build({ stdin: { contents, resolveDir: process.cwd(), sourcefile: 'proxy-runtime.ts' }, bundle: true, write: false, format: 'esm', platform: 'browser' });
 const values = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign),
-    MODERATION_SECRET: 'fixture-secret-at-least-thirty-two-characters', WAN_PRODUCER_SECRET: 'fixture-secret-at-least-thirty-two-characters',
+    LIVE_VALIDATION_MODERATION_SECRET: 'fixture-secret-at-least-thirty-two-characters', WAN_PRODUCER_SECRET: 'fixture-secret-at-least-thirty-two-characters',
     AWS_ACCESS_KEY_ID: 'fixture', AWS_SECRET_ACCESS_KEY: 'fixture', AWS_ENDPOINT_URL_S3: 'https://storage.test' };
 let mode: 'normal' | 'redirect' | 'unbound' = 'normal';
 const requests: string[] = [];

@@ -56,7 +56,7 @@ export default {async fetch(request,env){
 }};`;
 const bundle = await build({ stdin: { contents, resolveDir: process.cwd(), sourcefile: 'live-validation-runtime.ts' }, bundle: true, write: false, format: 'esm', platform: 'browser' });
 const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign),
-    MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
+    LIVE_VALIDATION_MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
 const producerRevision = validationProducerRevision(campaign);

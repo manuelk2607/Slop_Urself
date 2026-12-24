@@ -162,6 +162,14 @@ qualification. Existing production remains on its verified blocked release.
 
 ### Nativer ZeroGPU-Start
 
+Befristete Worker-Versionen müssen `LIVE_VALIDATION_MODERATION_SECRET`
+als eigenes Cloudflare-Secret mit dem vom Gateway geprüften Wert binden.
+Die lokale Gateway-Prüfung allein bestätigt die Cloudflare-Bindung nicht.
+Der befristete Worker nutzt für das Prüfgateway ausschließlich diesen
+Schlüssel. Die reguläre Moderation verwendet weiter `MODERATION_SECRET`.
+Beim Versions-Upload nur das ausdrücklich vorgesehene einzelne Secret
+übergeben. Die bestehende Freigabe und Rückkehrversion weiter prüfen.
+
 Der kontrollierte Space nutzt die gepinnte SDK-Version `spaces==0.52.1`.
 Das ZeroGPU-Middleware initialisiert den Scheduler beim Start der geschützten
 ASGI-App. Falls das Middleware bei geladenem Modell im HF-Space fehlt, bricht

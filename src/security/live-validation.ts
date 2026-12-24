@@ -25,7 +25,12 @@ export interface ValidationCampaign {
     moderatorUrl: string; moderatorVersion: string;
 }
 export interface ValidationScope { campaign: ValidationCampaign; jobId?: string; accountId?: string }
-export interface ValidationConfig { AI_GENERATION_RELEASE?: string; LIVE_VALIDATION_CAMPAIGN?: string; liveValidation?: ValidationScope }
+export interface ValidationConfig {
+    AI_GENERATION_RELEASE?: string;
+    LIVE_VALIDATION_CAMPAIGN?: string;
+    LIVE_VALIDATION_MODERATION_SECRET?: string;
+    liveValidation?: ValidationScope;
+}
 const scopes = new WeakSet<object>();
 const uuid = (v: unknown): v is string => typeof v === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(v);
 export function parseValidationCampaign(value: string | undefined, now = Date.now()): ValidationCampaign | undefined {
@@ -61,7 +66,10 @@ export async function verifyValidationModerator(campaign: ValidationCampaign, se
         redirect: 'manual', signal: AbortSignal.timeout(10_000),
         headers: { authorization: `Bearer ${secret}`, 'x-live-validation': campaign.id },
     });
-    if (!response.ok) { await response.body?.cancel(); throw new Error('Prüfgateway nicht bereit.'); }
+    if (!response.ok) {
+        await response.body?.cancel();
+        throw new Error(`Prüfgateway nicht bereit (HTTP ${response.status}).`);
+    }
     const readiness = await boundedJson(response, 8192) as Record<string, unknown> | null;
     if (readiness?.scopedReady !== true || readiness.validationScope !== campaign.id || readiness.modelVersion !== campaign.moderatorVersion
         || readiness.qualifiedForGeneralUse !== false) throw new Error('Prüfgateway nicht bestätigt.');
@@ -83,7 +91,9 @@ export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, 
         AI_GPU_SECONDS_PER_ROUND: '120', AI_ROUND_LIMIT: '1', LTX_DURATION: '5', AI_IMAGE_PROFILE: 'bounded',
         WAN_SPACE_ID: 'Manuel2607/SlopUrself-Wan22-Validated', WAN_SPACE_REVISION: validationProducerRevision(campaign),
         WAN_MODEL_ID: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', WAN_MODEL_REVISION: 'b8fff7315c768468a5333511427288870b2e9635',
-        MODERATION_URL: campaign.moderatorUrl, MODERATION_MODEL_VERSION: campaign.moderatorVersion, MODERATION_POLICY_VERSION: 'slop-content-2026-10-25-v1' };
+        // Only the dedicated credential may be sent to a campaign gateway.
+        MODERATION_URL: campaign.moderatorUrl, MODERATION_SECRET: env.LIVE_VALIDATION_MODERATION_SECRET,
+        MODERATION_MODEL_VERSION: campaign.moderatorVersion, MODERATION_POLICY_VERSION: 'slop-content-2026-10-25-v1' };
 }
 export function validationMember(scope: ValidationScope, accountId: string | undefined) {
     const index = scope.campaign.members.findIndex(m => m.accountId === accountId);

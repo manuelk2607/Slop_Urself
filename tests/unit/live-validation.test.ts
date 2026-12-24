@@ -17,15 +17,21 @@ const campaign = (): ValidationCampaign => ({ id: crypto.randomUUID(), room: 'TE
     operatorApproval: 'fixed-pair-approved-2026-11-02', moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64),
     members: [{ accountId: crypto.randomUUID(), subject: 'fixture-a' }, { accountId: crypto.randomUUID(), subject: 'fixture-b' }] });
 const env = (c: ValidationCampaign): ModerationConfig & { WAN_PRODUCER_SECRET: string } => ({ AI_PROVIDER: 'wan22',
-    AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(c), MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret });
+    AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(c),
+    MODERATION_SECRET: 'distinct-production-credential-for-isolation-test', LIVE_VALIDATION_MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret });
 const store = () => { const data = new Map<string, unknown>(); return { data, get: async <T>(k: string) => structuredClone(data.get(k)) as T | undefined, put: async (k: string, v: unknown) => { data.set(k, structuredClone(v)); } }; };
 test('only the exact server-configured room receives an expiring branded scope; the public release stays blocked', () => {
     const c = campaign(), base = env(c), scoped = validationConfig(base, 'TEST');
     assert.equal(scoped.AI_GENERATION_RELEASE, 'bounded-validation'); assert.ok(validationScope(scoped));
     assert.doesNotThrow(() => generationSafetyReady(scoped));
+    assert.equal(scoped.MODERATION_SECRET, secret);
+    const noTestSecret = validationConfig({ ...base, LIVE_VALIDATION_MODERATION_SECRET: undefined }, 'TEST');
+    assert.equal(noTestSecret.MODERATION_SECRET, undefined);
+    assert.throws(() => generationSafetyReady(noTestSecret));
     assert.throws(() => generationSafetyReady(base));
     const production = { ...base, AI_GENERATION_RELEASE: 'blocked' };
     assert.equal(validationConfig(production, c.room), production, 'Ordinary deployments ignore even a valid retained campaign secret');
+    assert.notEqual(production.MODERATION_SECRET, secret);
     assert.throws(() => generationSafetyReady(production));
     assert.throws(() => generationSafetyReady({ ...base, liveValidation: { campaign: c } }));
     assert.equal(validationConfig(base, 'NOPE'), base);
