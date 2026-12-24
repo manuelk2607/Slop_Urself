@@ -25,15 +25,28 @@
   nach dem Vollseitenbild per Tastatur und prüft weiter das Ergebnis aller
   drei Spieler. Der gezielte WebKit-Test gegen workerd bestand vollständig.
   [CI 51615126641](https://github.com/manuelk2607/Slop_Urself/actions/runs/51615126641)
-  prüft dieselbe Worker-Fassung mit dem korrigierten Browsertest.
+  bestand vollständig in Chromium, WebKit und Safety-CPU.
 - Die erneuerte Cloudflare-Anmeldung funktioniert. Der stabile Worker
   `f29b1334-6b99-48ba-95d0-a994d4962830` läuft zu 100 Prozent und bestand alle
   20 öffentlichen Prüfungen. Safari zeigt beide Testprofile in derselben
   klassischen Lobby und 215 beziehungsweise 300 verbleibende GPU-Sekunden
-  für Manuel2607 und Manuel260702. Kein neuer Worker veröffentlicht und
-  kein GPU-Auftrag gestartet. Sobald die Worker-Browsertests grün sind, das
-  begrenzte Fenster freischalten und den genehmigten Lauf durchführen.
-  Danach Ausgabe prüfen, den Verbrauch vergleichen und das Fenster schließen.
+  für Manuel2607 und Manuel260702.
+- Nach grüner CI wurde der begrenzte Worker
+  `a5fbd70d-5e7a-4f27-86ee-30413a20fe25` veröffentlicht. Er bestand alle 20
+  öffentlichen Prüfungen einschließlich der KI-Sperre. Beim Zugriff auf
+  die angemeldeten Safari-Fenster meldete die Browsersteuerung mehrfach
+  `cgWindowNotFound`. Eine frische Sitzung hat keinen persönlichen
+  Zugang zu diesen Konten. Der Test stoppte vor dem Upload. Das Gateway
+  verzeichnete null Eingaben und null Ausgaben und die Freigabe wurde
+  nicht verbraucht.
+- Rückkehr zu Worker `f29b1334-6b99-48ba-95d0-a994d4962830` bestätigt und
+  20 öffentliche Prüfungen erneut bestanden. HF bestätigte den
+  Vorbereitungsmodus für die DPM++-Revision. Gateway und Tunnel sind
+  beendet. Nächster Schritt: beide angemeldeten Safari-Fenster über die
+  Browsersteuerung bestätigen, neues befristetes Fenster mit unverändertem
+  genehmigtem Umfang einrichten und den Einzelauftrag ausführen. Die
+  DPM++-Bewegungsqualität bleibt ungeprüft. Die allgemeine Medienmoderation
+  bleibt unqualifiziert und die öffentliche KI-Generierung gesperrt.
 
 ## 24. Dezember 2026 – Alternative Abtastung und getrennte Prüfgateway-Schlüssel
 
