@@ -1,6 +1,6 @@
 # Slop Urself – Worlds-Integration
 
-## 24. Dezember 2026 – Begrenzten Wan-Test mit bestehenden Safari-Sitzungen fortgesetzt
+## 24. Dezember 2026 – Echter Wan-Auftrag, persönliche Abbuchung und Safari-Partie geprüft
 
 - [CI 51368668046](https://github.com/manuelk2607/Slop_Urself/actions/runs/51368668046)
   für `f628306` ist in Chromium, WebKit auf macOS und Safety-CPU grün.
@@ -46,13 +46,35 @@
   diese befristete Fassung. Build, Wrangler-Trockenlauf und alle 20
   öffentlichen Prüfungen bestanden. Cloudflare bestätigte 100 Prozent.
   Die Rückkehrversion bleibt `f29b1334-6b99-48ba-95d0-a994d4962830`.
-- Nach dem erneuten Spielstart meldete der Betreiber die Verarbeitung.
-  Das Moderationsprotokoll bestätigte die angenommene, erlaubte Eingabe.
-  Die Ausgabe und tatsächliche GPU-Kontingentänderung sind offen. Keine
-  weitere Einsendung. Nächster Schritt: Ausgabe im bestehenden Protokoll
-  abwarten, freigabepflichtige Ausgabe prüfen und Kontingentwerte vergleichen.
-  Eine Rückstellung bei Ablauf läuft bereits. Temporärer Arbeitsstand unter
-  `/private/tmp/slop-wan-resume-f628306`.
+- Genau ein echter Wan-Auftrag mit Guidance 6,5 lief durch. Ein- und
+  Ausgabeprüfung bestanden für das ausdrücklich genehmigte synthetische
+  Motiv. Das H.264-Video dauerte 5,041667 Sekunden. Die Moderation prüfte
+  alle 121 Frames. Der Betreiber sah das Video und genehmigte dessen
+  Freigabe ausschließlich für diese Testpartie.
+- Beide Safari-Tabs spielten den Clip ab. Der Mitspieler vergab fünf Sterne.
+  Die Produktionsdatenbank bestätigte `GAME_OVER`, Manuel als Gewinner,
+  fünf Punkte, eine gespeicherte Stimme und genau das erzeugte Archivvideo.
+  Der anonyme Abruf dieses Videos lieferte HTTP 401. Geprüft wurde eine
+  Zwei-Spieler-Partie mit einem freigegebenen Ersteller und einem Bewerter.
+- Persönliches ZeroGPU-Kontingent laut Betreiber unmittelbar vor und nach
+  diesem Auftrag: Manuel2607 `300 → 215`, Manuel260702 `300 → 300`.
+  Damit sind für diesen Lauf 85 Sekunden ausschließlich beim Ersteller
+  belegt. Keine zweite Generierung.
+- Die Bewegung entsprach dem Prompt weiterhin nicht. Die 121 Frames
+  zeigen leichtes Zittern. Die optische Messung fand keinen vollständigen
+  Sprung und nur 3,07 Prozent vertikale Abweichung im Bild. Guidance 6,5
+  beseitigte den Qualitätsmangel beim freigegebenen Motiv nicht.
+- Stable Worker `f29b1334-6b99-48ba-95d0-a994d4962830` wiederhergestellt,
+  20 Produktionsprüfungen erneut bestanden. Der neu gestartete Space
+  bestätigte `RUNNING`, die gepinnte Revision, `preparationOnly: true` und
+  `generationAvailable: false`. Die temporären Prüfdienste wurden
+  beendet. GitHub CI [51564913399](https://github.com/manuelk2607/Slop_Urself/actions/runs/51564913399)
+  für den separaten Fehlerdiagnose-Patch `aec9c40` ist vollständig grün.
+- Die öffentliche KI-Generierung bleibt gesperrt. Offen bleiben eine
+  reproduzierbare Bewegungsqualität über repräsentative Motive und die
+  Moderationsqualifikation für allgemeine Spielermedien. Nächster Schritt:
+  eine geeignete Modellkonfiguration für Bildtreue und zeitliche Bewegung
+  vergleichen. Der genehmigte Einmal-Auftrag ist verbraucht.
 
 ## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
 
