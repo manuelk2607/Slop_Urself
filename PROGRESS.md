@@ -1,5 +1,40 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – Alternative Abtastung und getrennte Prüfgateway-Schlüssel
+
+- Wan verwendet für TI2V im Original 121 Frames bei 24 Bildern pro
+  Sekunde, Shift 5, Guidance 5 und 50 Schritte in der Modellkonfiguration.
+  Der abgeschlossene Test lief mit 28 Schritten, Guidance 6,5 und 512×512.
+  Der ältere 50-Schritte-Lauf brach bei Schritt 36 ab. Die unterschiedlichen
+  Einstellungen erklären den Bewegungsfehler noch nicht. Quellen:
+  [Wan-Konfiguration](https://github.com/Wan-Video/Wan2.2/blob/main/wan/configs/wan_ti2v_5B.py),
+  [nativer Bild-zu-Video-Runner](https://github.com/Wan-Video/Wan2.2/blob/main/wan/textimage2video.py).
+- Der [DPM++-Kandidat](https://github.com/manuelk2607/Slop_Urself/tree/codex/wan-dpm-motion-candidate)
+  aus `13f8720` setzt den alternativen Solver des nativen Wan-Runners als
+  festes DPM++-Midpoint-Profil um. Modellgewichte, Seed, Prompt, Bildgröße,
+  Guidance, Schrittzahl, Ausgabeformat und 120-Sekunden-Reservierung bleiben
+  gegenüber der letzten Vergleichsfassung unverändert. Der Paket-Lock und
+  `/healthz` weisen den tatsächlich geladenen Solver aus. Es gibt keinen
+  automatischen Wechsel. Das Paket enthält neun freigegebene Quelldateien.
+- Lokaler CPU-Test mit Torch 2.11.0 und Diffusers 0.42.1 führte zwei
+  identische vollständige 28-Schritte-Pläne mit synthetischen Tensoren aus.
+  Alle Werte waren endlich. Maximaler Fehler gegenüber konstantem Fluss
+  kleiner als 0,000001. 33 Producer-Tests bestanden lokal, 13 optionale
+  Adaptertests laufen in CI mit ihren Abhängigkeiten. Keine Modellgewichte
+  lokal geladen und keine GPU-Aufträge. Der CPU-Test misst keine Bewegung.
+- `0df27b2` trennt das Worker-Secret `LIVE_VALIDATION_MODERATION_SECRET`
+  vom regulären `MODERATION_SECRET`. Der begrenzte Worker nutzt nur den
+  eigenen Schlüssel und nennt bei einem abgewiesenen Gateway-Check den
+  HTTP-Status. Build, Worker-Typprüfung, 26 Unit-Tests und drei workerd-
+  Läufe bestanden ohne externe Inferenz. Die beiden Änderungen sind
+  gepusht. Der stabile Worker und der HF-Vorbereitungsmodus bleiben aktiv.
+- Nächste Freigabestufe: den geprüften DPM++-Producer erst bei separater
+  Zustimmung vorbereiten und höchstens einen Vergleich ohne bezahlte
+  Nutzung zulassen. Das identische Ballmotiv muss zwei vollständige
+  Sprünge bei ruhiger Kamera zeigen. Der vorherige Einmal-Auftrag ist
+  verbraucht. Die separate Moderationsqualifikation für allgemeine
+  Spielermedien bleibt erforderlich.
+
 ## 24. Dezember 2026 – Echter Wan-Auftrag, persönliche Abbuchung und Safari-Partie geprüft
 
 - [CI 51368668046](https://github.com/manuelk2607/Slop_Urself/actions/runs/51368668046)
