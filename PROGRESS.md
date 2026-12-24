@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## 25. Dezember 2026 – Dauerhafte Safari-Testprofile
+
+- Safari zeigte beide authentifizierten Profile in derselben klassischen
+  Lobby. Der Spieltab von Manuel im regulären Profil „Nebenprojekte“ ist
+  jetzt fixiert. Für das zuvor private Profil Manuel_Test wurde das reguläre,
+  getrennte Safari-Profil „Slop Urself Test“ erstellt. Safari meldete danach
+  eine Zeitüberschreitung der Browsersteuerung. Das neue Fenster und dessen
+  Anmeldung stehen noch aus. Das bestehende private Spielfenster wurde
+  nicht geschlossen. Sitzungsfristen wurden nicht geändert.
+- Die CI für den stabilen Zweig
+  [51619388904](https://github.com/manuelk2607/Slop_Urself/actions/runs/51619388904)
+  bestand vollständig. Beim DPM++-Kandidaten bestanden Chromium und
+  Safety-CPU, der WebKit-Auftrag wurde abgebrochen. Der gezielte
+  WebKit-Wiederanlauf für denselben Commit ist
+  [51621580458, Versuch 2](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458/attempts/2).
+- Produktion meldet weiter Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` mit aktiver KI-Sperre.
+  Kein neuer GPU-Auftrag. Sobald Safari erreichbar und die CI grün ist,
+  die angemeldeten Fenster und das HF-Restkontingent prüfen und den
+  einmalig genehmigten Balltest innerhalb des bestehenden Limits ausführen.
+
 ## 24. Dezember 2026 – Wiedergabetest prüft beide Stimmquittungen
 
 - Beim [GitHub-Lauf 51618278573](https://github.com/manuelk2607/Slop_Urself/actions/runs/51618278573)
