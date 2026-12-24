@@ -1,5 +1,15 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – WebKit-Testkorrektur im stabilen Zweig
+
+- Die in Chromium und WebKit geprüfte Testkorrektur `b3f3af0` ist jetzt auch
+  im stabilen Zweig. Der dort gezielt ausgeführte WebKit-Test gegen workerd
+  bestätigte die Wiederverbindung, Bonuswertung und Ergebnisansicht aller
+  drei Spieler. Build und Worker-Typprüfung bestanden. Nur der Test und
+  dieser Eintrag wurden geändert. Ein Worker-Deployment ist dafür nicht
+  erforderlich. Die Safari-Steuerung erreicht die angemeldete Testlobby
+  weiterhin nicht. Kein GPU-Auftrag gestartet.
+
 ## 24. Dezember 2026 – Wan-Bereitschaft nach dem Neustart bestätigen
 
 - `d00d48a` unterscheidet beim Aktivieren die bestätigte Änderung der
