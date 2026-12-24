@@ -71,7 +71,10 @@ try {
     assert.equal(await host.locator('#guessReviewList li').count(), 2);
     await host.getByRole('checkbox', { name: 'Treffer von VariantGuest', exact: true }).check();
     await host.screenshot({ path: artifactPath('slopurself-variants-review-desktop.png'), fullPage: true });
-    await host.locator('#confirmGuesses').click(); await Promise.all(pages.map(page => visible(page, 'screenResult')));
+    // The full-page screenshot can leave WebKit's pointer coordinates stale
+    // below the video. Activate the focused button and verify the server result.
+    await host.locator('#confirmGuesses').press('Enter');
+    await Promise.all(pages.map(page => visible(page, 'screenResult')));
     assert.match(await host.locator('#resultPointsSummary').innerText(), /7 Punkte/);
     assert.match(await guest.locator('#roundReveal').innerText(), /Make the subject spin around/);
     assert.match(await guest.locator('#roundReveal').innerText(), /\+2 Ratepunkte/);
