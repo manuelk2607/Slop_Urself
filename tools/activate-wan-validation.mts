@@ -1,10 +1,12 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import dotenv from 'dotenv';
-import { digest, parseValidationCampaign, DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, validationProducerRevision, validationJobs, verifyValidationModerator } from '../src/security/live-validation.js';
+import { digest, parseValidationCampaign, DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, validationProducerRevision, validationJobs, verifyValidationModerator } from '../src/security/live-validation.js';
 import { gitMainRevision } from '../src/ai/provider-trust.js';
 import { WORLDS_PRODUCTION_ORIGIN } from '../src/auth/worlds-production.js';
 import { releaseId } from '../src/security/release.js';
+import { boundedJson } from '../src/server/body.js';
+import { wanHealthReady, wanRuntimeReady, waitForWanActivation, type WanHealth, type WanRuntime } from './wan-validation-readiness.js';
 const pair = process.argv.includes('--activate-approved-two-video-window');
 const ball = process.argv.includes('--activate-approved-one-ball-window');
 const guidance = process.argv.includes('--activate-approved-ball-guidance-window');
@@ -36,22 +38,27 @@ async function api(path: string, init: RequestInit = {}) {
     const r = await fetch(`https://huggingface.co/api/spaces/${repo}${path}`, { ...init, redirect: 'error', headers: { authorization: `Bearer ${env.HF_DEPLOY_TOKEN}`, ...init.headers }, signal: AbortSignal.timeout(30_000) });
     if (!r.ok) { await r.body?.cancel(); throw Error(`Activation HTTP ${r.status}; inspect status, no automatic retry`); } return r;
 }
-const meta = await (await api('')).json() as { private?: boolean; sha?: string; runtime?: { sha?: string; stage?: string; hardware?: { current?: string; requested?: string } } };
 const main = gitMainRevision(await (await api('/refs')).json());
-if (meta.private !== false || main !== validationProducerRevision(campaign) || meta.runtime?.sha !== main || meta.runtime.stage !== 'RUNNING'
-    || meta.runtime.hardware?.current !== 'zero-a10g' || meta.runtime.hardware.requested !== 'zero-a10g') throw Error('Exact reviewed free public runtime required');
-const health = await fetch('https://manuel2607-slopurself-wan22-validated.hf.space/healthz', { redirect: 'error', signal: AbortSignal.timeout(15_000) });
-if (!health.ok) throw Error('Producer readiness unavailable');
-const h = await health.json() as { modelLoaded?: boolean; preparationOnly?: boolean; generationAvailable?: boolean;
-    recipe?: { inferenceScheduler?: string; guidanceScale?: number; steps?: number; frames?: number; fps?: number };
-    gpuBudget?: { size?: string; decoratorSeconds?: number; quotaSeconds?: number } };
-if (!h.modelLoaded || !h.preparationOnly || h.generationAvailable) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
-if ((dpm || guidance) && (h.recipe?.guidanceScale !== 6.5 || h.recipe.steps !== 28 || h.recipe.frames !== 121 || h.recipe.fps !== 24))
-    throw Error('The active runtime does not use the fixed higher-guidance recipe');
-if (dpm && h.recipe?.inferenceScheduler !== DPM_BALL_SCHEDULER)
-    throw Error('The active runtime does not use the fixed DPM++ scheduler');
-if (h.gpuBudget?.size !== 'large' || h.gpuBudget.quotaSeconds !== 120
-    || ![80, 120].includes(h.gpuBudget.decoratorSeconds ?? 0)) throw Error('The active runtime has no verified reservation within the approved 120 ZeroGPU seconds');
+if (main !== validationProducerRevision(campaign)) throw Error('Exact reviewed free public runtime required');
+async function probe(preparation: boolean) {
+    const meta = await (await api('')).json() as { private?: boolean; sha?: string; runtime?: WanRuntime };
+    if (meta.private !== false || meta.sha !== main) throw Error('Exact reviewed free public runtime required');
+    if (!wanRuntimeReady(meta.runtime, main)) return false;
+    let health: Response;
+    try {
+        health = await fetch('https://manuel2607-slopurself-wan22-validated.hf.space/healthz', { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+    } catch (error) {
+        if (!preparation && (error instanceof TypeError || error instanceof DOMException && error.name === 'TimeoutError')) return false;
+        throw error;
+    }
+    if (!health.ok) {
+        await health.body?.cancel();
+        if (!preparation && [502, 503, 504].includes(health.status)) return false;
+        throw Error('Producer readiness unavailable');
+    }
+    return wanHealthReady(await boundedJson(health, 8192) as WanHealth | null, requiredApproval, preparation);
+}
+if (!await probe(true)) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
 if ((await readGame('/api/release') as { release?: string }).release !== rollbackRelease)
     throw Error('The production Worker changed before activation');
 const requestedAt = Date.now();
@@ -61,9 +68,15 @@ if (campaign.expiresAt < requestedAt + 20 * 60_000) throw Error('The reviewed te
 const receipt = resolve(dirname(file), 'activation.json');
 const activation = { campaign: campaign.id, campaignSha256: await digest(source), revision: main, rollbackRelease, requestedAt,
     expiresAt: campaign.expiresAt, maximumVideos, gpuRequests: 0 };
-await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: false }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-for (const [key, value] of Object.entries({ WAN_VALIDATION_CAMPAIGN_ID: campaign.id, WAN_VALIDATION_EXPIRES_AT: String(Math.floor(campaign.expiresAt / 1000)), WAN_PREPARATION_ONLY: 'no' })) {
+await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: false, runtimeReady: false }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+const flags = { WAN_VALIDATION_CAMPAIGN_ID: campaign.id, WAN_VALIDATION_EXPIRES_AT: String(Math.floor(campaign.expiresAt / 1000)), WAN_PREPARATION_ONLY: 'no' };
+for (const [key, value] of Object.entries(flags)) {
     await (await api('/variables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }) })).body?.cancel();
 }
-await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: true }, null, 2) + '\n', { mode: 0o600 });
-console.info(JSON.stringify({ acknowledged: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));
+await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: true, runtimeReady: false }, null, 2) + '\n', { mode: 0o600 });
+await waitForWanActivation(() => probe(false), Math.min(Date.now() + 180_000, campaign.expiresAt));
+const applied = await (await api('/variables')).json() as Record<string, { value?: string }>;
+if (Object.entries(flags).some(([key, value]) => applied[key]?.value !== value)) throw Error('The approved Wan activation flags changed');
+if ((await readGame('/api/release') as { release?: string }).release !== rollbackRelease) throw Error('The production Worker changed during activation');
+await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: true, runtimeReady: true }, null, 2) + '\n', { mode: 0o600 });
+console.info(JSON.stringify({ acknowledged: true, runtimeReady: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));
