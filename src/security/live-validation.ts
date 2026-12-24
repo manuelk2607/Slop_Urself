@@ -11,16 +11,19 @@ export const VALIDATION_PAIR = [
 ] as const;
 export const SINGLE_BALL_APPROVAL = 'fixed-ball-hops-approved-2026-12-22';
 export const GUIDANCE_BALL_APPROVAL = 'fixed-ball-hops-guidance6p5-approved-2026-12-22';
+export const DPM_BALL_APPROVAL = 'fixed-ball-hops-dpm-approved-2026-12-24';
+export const DPM_BALL_SCHEDULER = 'DPMSolverMultistepScheduler';
 export const SINGLE_BALL = {
     ...VALIDATION_PAIR[0],
     prompt: 'The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.'
 } as const;
 export const VALIDATION_PRODUCER_REVISION = '90e90dbf7a9e3282472b71619496375b5b067684';
 const GUIDANCE_PRODUCER_REVISION = '5ead193aa761252e012c2ce3d0e76bb10dacacaf';
+const DPM_PRODUCER_REVISION = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
-    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL;
+    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL | typeof DPM_BALL_APPROVAL;
     members: [ValidationMember, ValidationMember];
     moderatorUrl: string; moderatorVersion: string;
 }
@@ -39,7 +42,7 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
         if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room)))
-            || (c.operatorApproval !== 'fixed-pair-approved-2026-11-02' && c.operatorApproval !== SINGLE_BALL_APPROVAL && c.operatorApproval !== GUIDANCE_BALL_APPROVAL)
+            || !(['fixed-pair-approved-2026-11-02', SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL] as const).includes(c.operatorApproval)
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
@@ -58,6 +61,7 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
 export function validationProducerRevision(campaign: ValidationCampaign) {
+    if (campaign.operatorApproval === DPM_BALL_APPROVAL) return DPM_PRODUCER_REVISION;
     return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
 }
 export async function verifyValidationModerator(campaign: ValidationCampaign, secret?: string) {

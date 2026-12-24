@@ -5,7 +5,7 @@ import { createInterface } from 'node:readline/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { chromium, type Page } from 'playwright';
 import { WORLDS_PRODUCTION_ORIGIN as origin } from '../src/auth/worlds-production.js';
-import { GUIDANCE_BALL_APPROVAL, parseValidationCampaign, SINGLE_BALL } from '../src/security/live-validation.js';
+import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, parseValidationCampaign, SINGLE_BALL } from '../src/security/live-validation.js';
 import { releaseId } from '../src/security/release.js';
 
 class CheckFailed extends Error {}
@@ -44,7 +44,7 @@ async function run() {
     if (!file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json'))
         throw new CheckFailed('Expected a controlled private campaign file.');
     const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
-    if (!campaign || campaign.operatorApproval !== GUIDANCE_BALL_APPROVAL || campaign.room !== 'approved-pair')
+    if (!campaign || ![GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL].some(approval => approval === campaign.operatorApproval) || campaign.room !== 'approved-pair')
         throw new CheckFailed('Expected the current approved single-ball campaign.');
     const directory = dirname(file);
     const submitReceipt = resolve(directory, 'browser-submission.json');

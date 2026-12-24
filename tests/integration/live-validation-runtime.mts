@@ -5,13 +5,14 @@ import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
 import { OFFICIAL_WAN_STEPS } from '../../src/ai/providers';
 import { buildVideoPrompt } from '../../src/shared/video-prompt';
-import { GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, validationProducerRevision, type ValidationCampaign } from '../../src/security/live-validation';
+import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, validationProducerRevision, type ValidationCampaign } from '../../src/security/live-validation';
 
 const guidanceBall = process.argv.includes('--guidance-ball');
-const singleBall = guidanceBall || process.argv.includes('--single-ball');
+const dpmBall = process.argv.includes('--dpm-ball');
+const singleBall = guidanceBall || dpmBall || process.argv.includes('--single-ball');
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
 const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
-    operatorApproval: guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
+    operatorApproval: dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
     members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
@@ -60,7 +61,7 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
 const producerRevision = validationProducerRevision(campaign);
-const retiredProducerRevision = guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
+const retiredProducerRevision = dpmBall ? '5ead193aa761252e012c2ce3d0e76bb10dacacaf' : guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
 const allocations: string[] = [], joins: string[] = [];
 let uploaded = false;
 const queued = new Map<string, string>();

@@ -1,14 +1,15 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import dotenv from 'dotenv';
-import { digest, parseValidationCampaign, GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, validationProducerRevision, validationJobs, verifyValidationModerator } from '../src/security/live-validation.js';
+import { digest, parseValidationCampaign, DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, GUIDANCE_BALL_APPROVAL, SINGLE_BALL_APPROVAL, validationProducerRevision, validationJobs, verifyValidationModerator } from '../src/security/live-validation.js';
 import { gitMainRevision } from '../src/ai/provider-trust.js';
 import { WORLDS_PRODUCTION_ORIGIN } from '../src/auth/worlds-production.js';
 import { releaseId } from '../src/security/release.js';
 const pair = process.argv.includes('--activate-approved-two-video-window');
 const ball = process.argv.includes('--activate-approved-one-ball-window');
 const guidance = process.argv.includes('--activate-approved-ball-guidance-window');
-if ([pair, ball, guidance].filter(Boolean).length !== 1) throw Error('Explicit bounded free validation approval required');
+const dpm = process.argv.includes('--activate-approved-ball-dpm-window');
+if ([pair, ball, guidance, dpm].filter(Boolean).length !== 1) throw Error('Explicit bounded free validation approval required');
 const flag = process.argv.indexOf('--campaign'), file = resolve(process.argv[flag + 1] || '');
 if (flag < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected the reviewed local campaign file');
 const rollbackFlag = process.argv.indexOf('--rollback-release');
@@ -16,7 +17,8 @@ const rollbackRelease = releaseId(rollbackFlag < 0 ? undefined : process.argv[ro
 if (!rollbackRelease || rollbackRelease.length !== 36) throw Error('Pass the reviewed Cloudflare Worker ID as --rollback-release');
 const source = await readFile(file, 'utf8');
 const campaign = parseValidationCampaign(source);
-if (!campaign || campaign.operatorApproval !== (guidance ? GUIDANCE_BALL_APPROVAL : ball ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02'))
+const requiredApproval = dpm ? DPM_BALL_APPROVAL : guidance ? GUIDANCE_BALL_APPROVAL : ball ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
+if (!campaign || campaign.operatorApproval !== requiredApproval)
     throw Error('Invalid, expired or mismatched approval');
 const maximumVideos = validationJobs(campaign).length;
 const env = dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local')); if (!env.HF_DEPLOY_TOKEN) throw Error('Local scoped deployment credential required');
@@ -41,11 +43,13 @@ if (meta.private !== false || main !== validationProducerRevision(campaign) || m
 const health = await fetch('https://manuel2607-slopurself-wan22-validated.hf.space/healthz', { redirect: 'error', signal: AbortSignal.timeout(15_000) });
 if (!health.ok) throw Error('Producer readiness unavailable');
 const h = await health.json() as { modelLoaded?: boolean; preparationOnly?: boolean; generationAvailable?: boolean;
-    recipe?: { guidanceScale?: number; steps?: number; frames?: number; fps?: number };
+    recipe?: { inferenceScheduler?: string; guidanceScale?: number; steps?: number; frames?: number; fps?: number };
     gpuBudget?: { size?: string; decoratorSeconds?: number; quotaSeconds?: number } };
 if (!h.modelLoaded || !h.preparationOnly || h.generationAvailable) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
-if (guidance && (h.recipe?.guidanceScale !== 6.5 || h.recipe.steps !== 28 || h.recipe.frames !== 121 || h.recipe.fps !== 24))
+if ((dpm || guidance) && (h.recipe?.guidanceScale !== 6.5 || h.recipe.steps !== 28 || h.recipe.frames !== 121 || h.recipe.fps !== 24))
     throw Error('The active runtime does not use the fixed higher-guidance recipe');
+if (dpm && h.recipe?.inferenceScheduler !== DPM_BALL_SCHEDULER)
+    throw Error('The active runtime does not use the fixed DPM++ scheduler');
 if (h.gpuBudget?.size !== 'large' || h.gpuBudget.quotaSeconds !== 120
     || ![80, 120].includes(h.gpuBudget.decoratorSeconds ?? 0)) throw Error('The active runtime has no verified reservation within the approved 120 ZeroGPU seconds');
 if ((await readGame('/api/release') as { release?: string }).release !== rollbackRelease)

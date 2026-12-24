@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { GUIDANCE_BALL_APPROVAL, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, validationJobs, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
+import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, validationJobs, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 import { HfConnections } from '../../src/auth/huggingface';
 import { ArchiveReservations } from '../../src/storage/reservations';
@@ -105,6 +105,14 @@ test('higher guidance requires its own one-job approval and exact producer revis
     assert.ok('WAN_SPACE_REVISION' in prior);
     assert.equal(prior.WAN_SPACE_REVISION, VALIDATION_PRODUCER_REVISION);
     assert.deepEqual(validationJobs(reversed), [{ ...reversed.members[0], ...SINGLE_BALL }]);
+});
+test('the DPM++ comparison pins the reviewed Space and only authorizes the same creator fixture', () => {
+    const c: ValidationCampaign = { ...campaign(), room: 'approved-pair', operatorApproval: DPM_BALL_APPROVAL };
+    const config = validationConfig(env(c), 'AB12', undefined, c.members);
+    assert.ok('WAN_SPACE_REVISION' in config);
+    assert.equal(config.WAN_SPACE_REVISION, '33ab07b4fc6f975a94a84c65ad0570966347bd16');
+    assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...SINGLE_BALL }]);
+    assert.equal(validationScope(validationConfig(env(c), 'AB12', undefined, [c.members[0]])), undefined);
 });
 test('real HTTP/Services claims require durable admission and personal scope; public config remains blocked', async () => {
     const c = campaign(), base = env(c), storage = store(), id = crypto.randomUUID(), bytes = new Uint8Array([1, 2]);
