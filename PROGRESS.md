@@ -19,7 +19,13 @@
   und prüft beim Aktivieren den Solver. Build, Worker-Typprüfung, 14 gezielte
   Unit-Tests, der isolierte DPM++-workerd-Ablauf und Wrangler-Trockenlauf
   bestanden. [CI 51611989580](https://github.com/manuelk2607/Slop_Urself/actions/runs/51611989580)
-  prüft den ergänzenden Worker-Commit.
+  bestand in Chromium und Safety-CPU, scheiterte in WebKit beim Übergang
+  der Ratebewertung zur Ergebnisansicht. Die Screenshots zeigten weiterhin
+  die markierte Rateantwort. `b3f3af0` aktiviert den Bestätigungsknopf im Test
+  nach dem Vollseitenbild per Tastatur und prüft weiter das Ergebnis aller
+  drei Spieler. Der gezielte WebKit-Test gegen workerd bestand vollständig.
+  [CI 51615126641](https://github.com/manuelk2607/Slop_Urself/actions/runs/51615126641)
+  prüft dieselbe Worker-Fassung mit dem korrigierten Browsertest.
 - Die erneuerte Cloudflare-Anmeldung funktioniert. Der stabile Worker
   `f29b1334-6b99-48ba-95d0-a994d4962830` läuft zu 100 Prozent und bestand alle
   20 öffentlichen Prüfungen. Safari zeigt beide Testprofile in derselben
