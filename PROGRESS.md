@@ -1,5 +1,19 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – Wiedergabetest prüft beide Stimmquittungen
+
+- Beim [GitHub-Lauf 51618278573](https://github.com/manuelk2607/Slop_Urself/actions/runs/51618278573)
+  blieb WebKit im Node-Wiedergabetest vor der zweiten Stimmquittung stehen.
+  Chromium und Safety-CPU bestanden. Der alte Test lief lokal gegen Node
+  und workerd durch. `c67b092` aktiviert die beiden Stimmen über die
+  Tastatur und prüft beide Serverquittungen und den Zähler beim Ersteller.
+  Auch vor einem Austritt wird die Annahme der Stimme bestätigt. Der
+  korrigierte Test bestand lokal mit WebKit gegen Node und workerd.
+  [CI 51621580458](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458)
+  prüft den Kandidaten erneut. Kein Produktionscode geändert. Die Live-Seite
+  liefert weiter `f29b1334-6b99-48ba-95d0-a994d4962830` mit KI-Sperre. Safari
+  meldet weiter kein erreichbares Fenster. Kein GPU-Auftrag gestartet.
+
 ## 24. Dezember 2026 – WebKit-Testkorrektur im stabilen Zweig
 
 - Die in Chromium und WebKit geprüfte Testkorrektur `b3f3af0` ist jetzt auch
