@@ -91,18 +91,26 @@ async function handleRequest(request: Request, env: Env, pilot: boolean): Promis
         }
 
         if (url.pathname === '/api/hf/validation') {
-            if (request.method !== 'GET') return json({}, { status: 405 });
+            if (request.method !== 'GET') return json({ code: 'method_not_allowed' }, { status: 405 });
             let account;
             try { account = await requestAccount(request, auth); }
-            catch (error) { return json({}, { status: authFailureStatus(error) }); }
+            catch (error) {
+                const status = authFailureStatus(error);
+                return json({ phase: 'auth', code: status === 401 ? 'sign_in_required' : 'session_unavailable' }, { status });
+            }
             try {
                 const campaign = configuredValidationCampaign(env);
-                if (!account || !campaign?.members.some(m => m.accountId === account.id)) return json({}, { status: 403 });
+                // The same reply covers an inactive window and a profile outside it.
+                if (!account || !campaign?.members.some(m => m.accountId === account.id))
+                    return json({ phase: 'scope', code: 'validation_unavailable' }, { status: 403 });
                 let transport;
-                try { transport = proxyTransport(url.searchParams.get('transport')); } catch { return json({}, { status: 400 }); }
+                try { transport = proxyTransport(url.searchParams.get('transport')); }
+                catch { return json({ code: 'invalid_validation_options' }, { status: 400 }); }
                 const probe = await service(env, '/security/validation/identity', { code: campaign.room, accountId: account.id, connection: account.hfConnectionId, transport, jobStatusOnly: url.searchParams.get('status') === 'job' });
-                return json(probe, { status: probe.probeFailed === true ? 503 : 200, headers: { 'cache-control': 'private, no-store' } });
-            } catch (error) { return json({ error: 'Persönliche Proxy-Prüfung nicht verfügbar. Kein GPU-Auftrag gestartet.', code: personalProxyFailure(error) }, { status: 503 }); }
+                return json(probe, { status: probe.probeFailed === true ? 503 : 200 });
+            } catch (error) {
+                return json({ error: 'Persönliche Proxy-Prüfung nicht verfügbar. Kein GPU-Auftrag gestartet.', code: personalProxyFailure(error) }, { status: 503 });
+            }
         }
         if (url.pathname === '/.well-known/oauth-cimd' || url.pathname === '/api/hf' || url.pathname.startsWith('/api/hf/')) return huggingFaceResponse(request, auth, (path, data) => service(env, path, data));
         if (WORLDS_PATHS.includes(url.pathname)) {
