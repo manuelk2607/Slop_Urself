@@ -1,5 +1,37 @@
 # Slop Urself – Worlds-Integration
 
+## 24. Dezember 2026 – Begrenzten Wan-Test mit bestehenden Safari-Sitzungen fortgesetzt
+
+- [CI 51368668046](https://github.com/manuelk2607/Slop_Urself/actions/runs/51368668046)
+  für `f628306` ist in Chromium, WebKit auf macOS und Safety-CPU grün.
+  Der Kandidat wurde aus dem geprüften Commit separat ausgecheckt. Build
+  und Worker-Typprüfung bestanden. Lokale Dateilöschungen im früheren
+  temporären Checkout wurden bei der Wiederaufnahme nicht übernommen.
+- Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830` bestand alle 20
+  öffentlichen Prüfungen einschließlich der KI-Sperre. Beide Testprofile
+  hatten bei der Serverprüfung eine gültige Worlds-Sitzung. Der Zugriff auf
+  vorhandene Safari-Tabs wurde von der automatischen Berechtigungsprüfung
+  abgelehnt. Die bestehenden normalen und privaten Sitzungen können für
+  den vom Betreiber bedienten Test weiterverwendet werden.
+- Für den unverbrauchten Einmaltest wurden das temporäre Moderationsgateway,
+  die exakte synthetische Eingabe und der anonyme HTTP-401-Schutz bestätigt.
+  HF nahm die Aktivierung für maximal ein Video und 120 kostenlose
+  ZeroGPU-Sekunden an. Die Gratisinstanz bestätigte die gepinnte Revision
+  und das 6,5-Guidance-Rezept. 19 gezielte Sicherheits- und Abstimmungstests
+  bestanden lokal.
+- Der begrenzte Worker `aafcbb22-5eca-414e-9d6d-b7a53cab5948` aus `f628306`
+  wurde nach Wrangler-Trockenlauf veröffentlicht. Cloudflare bestätigte
+  diese Version zu 100 Prozent und die exakten Kampagnenbindungen. Die
+  erste Probe sah während der Ausbreitung noch den stabilen Vorgänger.
+  Nach der Ausbreitung bestanden alle 20 öffentlichen Prüfungen. Die
+  öffentliche Generierung ist weiterhin gesperrt.
+- Nächster Schritt: In beiden bestehenden Safari-Sitzungen den persönlichen
+  Prüfstatus unter `/api/hf/validation?status=job` und das Ausgangskontingent
+  prüfen. Erst dann darf der Ersteller den bestätigten Ball einmal absenden.
+  Beobachtung vor dem Upload ergab null Moderationseinträge und null
+  GPU-Aufträge. Der Ablauf überwacht die Rückstellung bei Zeitablauf.
+  Temporärer Arbeitsstand unter `/private/tmp/slop-wan-resume-f628306`.
+
 ## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
 
 - Der Testrunner bestätigte beide getrennten Worlds-/HF-Anmeldungen und
