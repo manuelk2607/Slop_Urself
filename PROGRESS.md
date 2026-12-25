@@ -19,9 +19,35 @@
   kostenlose GPU-Sekunden beim vorgesehenen Ersteller und 300 beim Beobachter.
   [DPM++-CI 51621580458, Versuch 2](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458/attempts/2)
   bestand in Chromium, WebKit und Safety-CPU.
-- Die Verlängerung ist noch nicht produktiv. Nächster Schritt ist der
-  vollständige Release-Test für die Sitzungsänderung. Der separat genehmigte
-  DPM++-Einzelversuch verwendet den bereits geprüften Kandidaten.
+- `343d867` ist auf `main` und läuft zu 100 Prozent als Cloudflare-Worker
+  `068d0d40-eabf-4bc4-8aaa-6ab34cf20780`. Die
+  [Release-CI 51691241032](https://github.com/manuelk2607/Slop_Urself/actions/runs/51691241032)
+  bestand in Chromium, WebKit und Safety-CPU. Neon MCP bestätigte die sieben
+  vorhandenen Worlds-Tabellen und die erforderliche Audit-Spalte. Alle 20
+  öffentlichen Prüfungen bestanden. Produktion lehnt unsignierte zentrale
+  Abmeldungen ab und hält neue KI-Aufträge gesperrt.
+- Eine frische Worlds-Anmeldung ist nötig, damit eine bestehende Sitzung
+  von der längeren Frist profitiert. Die neue Frist wurde im Test gemessen.
+  Eine frische produktive Anmeldung und ihr Ablauf stehen noch zur Prüfung aus.
+
+## 25. Dezember 2026 – Ausgelaufener DPM++-Einzelversuch
+
+- Der begrenzte Worker `920f55c4-16ca-4a81-b398-2316ca2c9800` und die
+  gepinnte HF-Revision `33ab07b4fc6f975a94a84c65ad0570966347bd16` waren
+  für den einmalig genehmigten Ballversuch bereit. Genau ein Upload ist
+  bestätigt. Das Prüfgateway nahm Bild und Prompt an, verzeichnet aber
+  keine Ausgabe. Die Kampagne ist abgelaufen. GPU-Zuteilung, Kontingentabbuchung
+  und Bewegungsqualität bleiben für diesen Lauf ungeklärt. Der später
+  abgelesene Kontingentwert stammt aus einem anderen Tagesfenster.
+- Die datensparsam auf den Raum und das Testzeitfenster gefilterte
+  Cloudflare-Abfrage ergab HTTP 403. HF bestätigte den Wechsel zurück in den
+  Vorbereitungsmodus. Cloudflare stellte den stabilen Worker wieder her,
+  bevor der oben genannte Sitzungsrelease veröffentlicht wurde.
+- Nächster Schritt ist der Abgleich der KI-Ereignisse für den Test im
+  Cloudflare-Dashboard. Erst daraus ableiten, ob und wo der Auftrag stoppte.
+  Der abgesendete Einzelversuch wird nicht wiederholt. Eine breite Freigabe
+  setzt weiterhin qualifizierte Moderation für Spielermedien und eine
+  vollständige echte KI-Partie voraus.
 
 ## 25. Dezember 2026 – Dauerhafte Safari-Testprofile
 
