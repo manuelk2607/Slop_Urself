@@ -38,11 +38,16 @@ export async function moderationRequest(url: string, secret: string, body: strin
         try { response = await fetch(target, { method, redirect: 'manual', headers,
             ...(method === 'POST' ? { body } : {}), signal }); }
         catch (error) { if (method === 'POST') throw new LostAcknowledgement(); throw error; }
-        if (![200, 202].includes(response.status) || !response.headers.get('content-type')?.includes('application/json')) {
+        const json = response.headers.get('content-type')?.includes('application/json');
+        if (![200, 202].includes(response.status) || !json) {
+            // A proxy can replace the acknowledgement after the service has stored the job.
+            if (asynchronous && method === 'POST' && response.status >= 500 && (response.status !== 503 || !json)) {
+                await response.body?.cancel();
+                throw new LostAcknowledgement();
+            }
             // A failed ticket is final. A proxy outage with the same HTTP status
             // is recoverable and must not trigger another submission.
-            if (durable && asynchronous && method === 'GET' && response.status === 503
-                && response.headers.get('content-type')?.includes('application/json')) {
+            if (durable && asynchronous && method === 'GET' && response.status === 503 && json) {
                 const failure = await boundedJson(response, 16_384) as { status?: unknown; digest?: unknown } | null;
                 if (failure?.status === 'failed' && failure.digest === digest) throw new ModerationRequestRejected(method, response.status);
                 throw new Error('Moderation unavailable');

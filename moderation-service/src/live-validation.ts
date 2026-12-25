@@ -196,18 +196,23 @@ export async function validationModerator(options: Options) {
         }
         const digest = String(request.headers['x-content-sha256'] || '');
         if (!/^[a-f0-9]{64}$/.test(digest)) { request.resume(); send(503, {}); return; }
-        const deliver = async (job: StoredJob | undefined) => {
-            if (!job) { send(404, {}); return; }
-            const ready = job.result && await outputReady(job.result as Record<string, unknown>);
+        const deliver = async (job: StoredJob | undefined, lookup = false) => {
             if (!active()) { send(503, {}); return; }
-            if (job.status === 'complete' && ready) send(200, ready);
-            else if (job.status === 'failed' || ready === null) send(503, { digest: job.digest, status: 'failed' });
-            else send(202, { id: job.id, digest: job.digest, status: 'pending' });
+            if (!job) { send(404, {}); return; }
+            if (job.status === 'failed') { send(503, { digest: job.digest, status: 'failed' }); return; }
+            // Lookup restores the ticket even when review has already finished.
+            if (!lookup && job.status === 'complete' && job.result) {
+                const ready = await outputReady(job.result as Record<string, unknown>);
+                if (!active()) { send(503, {}); return; }
+                if (ready === null) { send(503, { digest: job.digest, status: 'failed' }); return; }
+                if (ready) { send(200, ready); return; }
+            }
+            send(202, { id: job.id, digest: job.digest, status: 'pending' });
         };
         try {
             if (request.method === 'GET') {
                 const match = /^\/jobs\/([a-f0-9-]{36})$/.exec(request.url || '');
-                if (request.url === '/jobs/lookup') await deliver(jobs.lookup(digest, false));
+                if (request.url === '/jobs/lookup') await deliver(jobs.lookup(digest, false), true);
                 else if (match) await deliver(jobs.get(match[1], digest));
                 else send(404, {});
                 return;

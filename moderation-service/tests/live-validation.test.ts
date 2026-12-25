@@ -70,6 +70,9 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
         } finally { db.close(); }
     };
     await until(async () => (await get('/jobs/' + ticket.id, first.headers)).status === 200);
+    const recoveredInput = await get('/jobs/lookup', first.headers);
+    assert.equal(recoveredInput.status, 202);
+    assert.deepEqual(await recoveredInput.json(), { id: ticket.id, digest: first.digest, status: 'pending' });
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     assert.deepEqual(receipts(), []);
@@ -128,10 +131,13 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{ jobId, sha256: hash(video), operatorApproved: true, reviewedAt: Date.now() }]));
     const [approved, concurrentApproval] = await Promise.all([
-        get('/jobs/' + outTicket.id, output.headers), get('/jobs/lookup', output.headers)
+        get('/jobs/' + outTicket.id, output.headers), get('/jobs/' + outTicket.id, output.headers)
     ]);
     assert.equal(approved.status, 200);
     assert.equal(concurrentApproval.status, 200);
+    const recoveredOutput = await get('/jobs/lookup', output.headers);
+    assert.equal(recoveredOutput.status, 202);
+    assert.deepEqual(await recoveredOutput.json(), { id: outTicket.id, digest: output.digest, status: 'pending' });
     const result = await approved.json() as Record<string, unknown>;
     assert.equal(result.decision, 'allow'); assert.equal(result.validationScope, id); assert.equal(result.framesChecked, 121);
     assert.equal(result.evaluationOnly, undefined); assert.equal(result.ball_motion, undefined); assert.equal(outputs, 1);
