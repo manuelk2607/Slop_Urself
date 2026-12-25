@@ -17,7 +17,7 @@ export class PostgresAuthStore implements AuthStore {
     const rows=await this.query('DELETE FROM public.worlds_auth_transactions WHERE id=$1 RETURNING payload',[key]);
     return rows[0]?.payload as Transaction|undefined??null;
   }
-  async putSession(key:string,value:Session){
+  async putSession(key:string,value:Session):Promise<number|void>{
     const values=[key,value.issuer,value.sub,value.sid??null,JSON.stringify(value),value.expires];
     if(!this.sessionEventsEnabled){
       await this.query('INSERT INTO public.worlds_auth_sessions(id,issuer,subject,sid,payload,expires) VALUES($1,$2,$3,$4,$5::jsonb,$6)',values);

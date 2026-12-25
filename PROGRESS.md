@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## 25. Dezember 2026 – Längere Spielsitzung für verknüpfte Worlds-Konten
+
+- Die bisherige Spielsitzung endete spätestens nach 30 Minuten, bei kurzer
+  Gültigkeit des Worlds-ID-Tokens entsprechend früher. Nach einer frischen
+  Worlds-Anmeldung erhält ein bereits zugeordnetes Profil eine serverseitige
+  Spielsitzung bis zu acht Stunden, sofern der signierte Abmeldeempfänger
+  eingerichtet ist. Cookie und gespeicherter Ablauf stimmen überein.
+  Neue und unverknüpfte Profile sowie der Nachweis für eine Kontoverknüpfung
+  verwenden die kurze Frist. Die separate HF-Freigabe behält ihre eigene
+  Gültigkeit. Es werden keine Anmeldetokens gespeichert.
+- Alle 11 gezielten Worlds-Tests, der Build und die workerd-Integration
+  bestanden. Geprüft sind getrennte Konten, kurze Fristen ohne
+  Abmeldeempfänger, ein frischer Anmeldenachweis und signierte Abmeldung
+  während einer verlängerten Sitzung. Keine Schemaänderung.
+- Beide normalen Safari-Profile sind angemeldet und ihre Spieltabs fixiert.
+  Beide Spieler waren in derselben klassischen Lobby. HF zeigte 215
+  kostenlose GPU-Sekunden beim vorgesehenen Ersteller und 300 beim Beobachter.
+  [DPM++-CI 51621580458, Versuch 2](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458/attempts/2)
+  bestand in Chromium, WebKit und Safety-CPU.
+- Die Verlängerung ist noch nicht produktiv. Nächster Schritt ist der
+  vollständige Release-Test für die Sitzungsänderung. Der separat genehmigte
+  DPM++-Einzelversuch verwendet den bereits geprüften Kandidaten.
+
 ## 25. Dezember 2026 – Dauerhafte Safari-Testprofile
 
 - Safari zeigte beide authentifizierten Profile in derselben klassischen
