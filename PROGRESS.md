@@ -1,5 +1,23 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Verlorene Bestätigung der Inhaltsprüfung
+
+- Regressionen belegen zwei Fehler im Übergang zur dauerhaften Prüfung.
+  Ein Proxyfehler nach dem Speichern des Auftrags wurde als endgültige
+  Ablehnung behandelt. Das begrenzte Prüfgateway lieferte beim Nachschlagen
+  einer fertigen Prüfung unmittelbar das Urteil und ließ die für die
+  Wiederaufnahme benötigte Prüfreferenz aus.
+- Der Client sucht bei mehrdeutigen Proxyantworten ausschließlich nach dem
+  vorhandenen Auftrag. Das Gateway gibt dabei auch für fertig geprüfte
+  Inhalte die Prüfreferenz zurück. Das Urteil wird anschließend separat
+  abgerufen. Explizite Ablehnungen bleiben endgültig. Die Wiederaufnahme
+  sendet keine Medien erneut und startet keinen zweiten GPU-Auftrag.
+- Beide Regressionen schlugen vor dem Fix fehl. Danach bestanden 21
+  Moderations-/Archivtests, 39 Worker-Tests, der App-Build und die
+  workerd-Integration mit simulierten Anbietern. Der letzte reale Ballauftrag
+  lässt sich diesen Fehlern weiterhin nicht zuordnen. Der Dashboard-Zugang
+  öffnete sich, der Browserzugriff brach vor der Logansicht ab.
+
 ## 25. Dezember 2026 – Längere Spielsitzung für verknüpfte Worlds-Konten
 
 - Die bisherige Spielsitzung endete spätestens nach 30 Minuten, bei kurzer

@@ -54,6 +54,36 @@ test('persisted uncertain intent recovers by digest after a lost reply, never an
     } finally { globalThis.fetch = original; }
 });
 
+test('a proxy error after accepting an upload recovers the existing ticket without a second POST', async () => {
+    const original = globalThis.fetch, digest = 'd'.repeat(64), key = 'e'.repeat(64);
+    try {
+        for (const proxyStatus of [502, 503, 504]) {
+            const state = storage(), calls: string[] = [];
+            const verdict = { decision: 'allow', digest };
+            globalThis.fetch = async (url, options) => {
+                const path = new URL(String(url)).pathname;
+                calls.push(`${options?.method} ${path}`);
+                if (options?.method === 'POST') {
+                    return proxyStatus === 502 ? Response.json({ error: 'bad_gateway' }, { status: 502 })
+                        : new Response('Proxy error', { status: proxyStatus });
+                }
+                if (path === '/jobs/lookup') {
+                    if (calls.length === 2) return new Response('Still unavailable', { status: 503 });
+                    return Response.json({ id, digest, status: 'pending' }, { status: 202 });
+                }
+                assert.equal(path, `/jobs/${id}`);
+                return Response.json(verdict);
+            };
+            const check = () => moderationRequest('https://moderation.test/jobs/validate', 'fixture', '{}', digest,
+                undefined, { key, journal: new StoredModerationJournal(state) });
+            await assert.rejects(check(), /Moderation unavailable/);
+            await assert.rejects(check(), /Moderation pending/);
+            assert.deepEqual(await check(), verdict);
+            assert.deepEqual(calls, ['POST /jobs/validate', 'GET /jobs/lookup', 'GET /jobs/lookup', `GET /jobs/${id}`]);
+        }
+    } finally { globalThis.fetch = original; }
+});
+
 test('an explicit moderation rejection ends the input review immediately', async () => {
     const state = storage(), original = globalThis.fetch, requests: string[] = [];
     try {

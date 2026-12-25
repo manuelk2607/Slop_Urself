@@ -42,6 +42,9 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const get = (path: string, headers: HeadersInit) => fetch(root + path, { headers });
     const until = async (condition: () => Promise<boolean>) => { for (let i = 0; i < 60; i++) { if (await condition()) return; await new Promise(r => setTimeout(r, 50)); } throw Error('Fixture job did not finish'); };
     await until(async () => (await get('/jobs/' + ticket.id, first.headers)).status === 200);
+    const recoveredInput = await get('/jobs/lookup', first.headers);
+    assert.equal(recoveredInput.status, 202);
+    assert.deepEqual(await recoveredInput.json(), { id: ticket.id, digest: first.digest, status: 'pending' });
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     const video = Buffer.from('synthetic HTTP protocol fixture, not a real safety qualification');
@@ -77,6 +80,9 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(result.decision, 'allow'); assert.equal(result.validationScope, id); assert.equal(result.framesChecked, 121);
     assert.equal(result.evaluationOnly, undefined); assert.equal(outputs, 1);
     await assert.rejects(readFile(join(directory, jobId + '.mp4')), { code: 'ENOENT' });
+    const recoveredOutput = await get('/jobs/lookup', output.headers);
+    assert.equal(recoveredOutput.status, 202);
+    assert.deepEqual(await recoveredOutput.json(), { id: outTicket.id, digest: output.digest, status: 'pending' });
     assert.equal((await get('/jobs/' + outTicket.id, output.headers)).status, 200);
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });
