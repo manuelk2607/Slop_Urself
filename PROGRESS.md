@@ -13,10 +13,17 @@
   abgerufen. Explizite Ablehnungen bleiben endgültig. Die Wiederaufnahme
   sendet keine Medien erneut und startet keinen zweiten GPU-Auftrag.
 - Beide Regressionen schlugen vor dem Fix fehl. Danach bestanden 21
-  Moderations-/Archivtests, 39 Worker-Tests, der App-Build und die
-  workerd-Integration mit simulierten Anbietern. Der letzte reale Ballauftrag
-  lässt sich diesen Fehlern weiterhin nicht zuordnen. Der Dashboard-Zugang
-  öffnete sich, der Browserzugriff brach vor der Logansicht ab.
+  Moderations-/Archivtests, 39 Worker-Tests, alle 45 Tests des Prüfdienstes,
+  beide Builds, der Wrangler-Trockenlauf und workerd mit simulierten
+  Anbietern. Ein zusätzlicher Test bestätigte den Wiederabruf bei HTTP 530
+  mit einem POST und anschließendem GET auf die bestehende Prüfreferenz.
+- `1206195` ist im stabilen Entwicklungszweig. `615c2de` enthält die
+  entsprechende Korrektur im Wan-Testzweig, dort mit 48 bestandenen
+  Prüfdiensttests. Die beiden GitHub-Testläufe
+  [51861854900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861854900)
+  und [51861976960](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861976960)
+  überprüfen dieselben Stände. Das Spiel läuft bis zur Veröffentlichung
+  auf `068d0d40-eabf-4bc4-8aaa-6ab34cf20780`.
 
 ## 25. Dezember 2026 – Längere Spielsitzung für verknüpfte Worlds-Konten
 
@@ -50,22 +57,24 @@
 
 ## 25. Dezember 2026 – Ausgelaufener DPM++-Einzelversuch
 
-- Der begrenzte Worker `920f55c4-16ca-4a81-b398-2316ca2c9800` und die
-  gepinnte HF-Revision `33ab07b4fc6f975a94a84c65ad0570966347bd16` waren
-  für den einmalig genehmigten Ballversuch bereit. Genau ein Upload ist
-  bestätigt. Das Prüfgateway nahm Bild und Prompt an, verzeichnet aber
-  keine Ausgabe. Die Kampagne ist abgelaufen. GPU-Zuteilung, Kontingentabbuchung
-  und Bewegungsqualität bleiben für diesen Lauf ungeklärt. Der später
-  abgelesene Kontingentwert stammt aus einem anderen Tagesfenster.
-- Die datensparsam auf den Raum und das Testzeitfenster gefilterte
-  Cloudflare-Abfrage ergab HTTP 403. HF bestätigte den Wechsel zurück in den
-  Vorbereitungsmodus. Cloudflare stellte den stabilen Worker wieder her,
-  bevor der oben genannte Sitzungsrelease veröffentlicht wurde.
-- Nächster Schritt ist der Abgleich der KI-Ereignisse für den Test im
-  Cloudflare-Dashboard. Erst daraus ableiten, ob und wo der Auftrag stoppte.
-  Der abgesendete Einzelversuch wird nicht wiederholt. Eine breite Freigabe
-  setzt weiterhin qualifizierte Moderation für Spielermedien und eine
-  vollständige echte KI-Partie voraus.
+- Im einmalig genehmigten Versuch gab es einen Upload und eine Wan-
+  Einreichung mit dem begrenzten Worker `920f55c4-16ca-4a81-b398-2316ca2c9800`
+  und der gepinnten HF-Revision `33ab07b4fc6f975a94a84c65ad0570966347bd16`.
+  Die gefilterten Cloudflare-Ereignisse zeigen `submitted` und
+  `result_requested` um 01:11:53 MEZ sowie `completed` um 01:13:19.
+  Unmittelbar danach scheiterte die Archivierung bei `output_moderation`.
+  Der POST zum Prüfgateway erhielt HTTP 530. Das Gateway hat keinen Eingang
+  für die Ausgabedatei verzeichnet. Der Clip blieb ungeprüft und unveröffentlicht.
+- HTTP 530 weist auf einen Fehler beim Erreichen des Cloudflare-Ursprungs
+  hin. Der genaue 1xxx-Untercode wurde nicht erfasst. Kontingentabbuchung
+  und Bewegungsqualität dieses einzelnen Clips sind unbestätigt. Der spätere
+  Kontingentwert stammt aus einem anderen Tagesfenster. Die Kampagne ist
+  beendet und HF meldet `preparationOnly=true` und `generationAvailable=false`.
+- Für den nächsten GPU-Auftrag muss der Ausgabepfad vorab mit einem
+  synthetischen Clip über ein erreichbares Prüfgateway erprobt werden.
+  Der abgesendete Einzelversuch wird nicht wiederholt. Für die allgemeine
+  Freigabe fehlen qualifizierte Medienmoderation und eine vollständige
+  echte KI-Partie.
 
 ## 25. Dezember 2026 – Dauerhafte Safari-Testprofile
 
