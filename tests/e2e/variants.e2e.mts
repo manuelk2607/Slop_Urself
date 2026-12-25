@@ -32,7 +32,7 @@ const createVideo = async (page: Page, prompt: string) => {
 const rate = async (page: Page, task: number, fun: number, guess = '') => {
     await page.locator('#guessInput').fill(guess);
     await page.locator('#taskRating').fill(String(task)); await page.locator('#funRating').fill(String(fun));
-    await page.locator('#submitTaskVote').click();
+    await page.locator('#submitTaskVote').press('Enter');
 };
 try {
     for (const [index, page] of pages.entries()) { await page.goto(base); await page.locator('#usernameInput').fill(['VariantHost', 'VariantGuest', 'VariantThird'][index]); }

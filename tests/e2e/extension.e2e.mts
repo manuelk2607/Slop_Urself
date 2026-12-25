@@ -48,12 +48,19 @@ try {
         await page.locator('#imageInput').setInputFiles({ name: 'test.png', mimeType: 'image/png', buffer: png });
         await page.locator('#imagePreview').waitFor({ state: 'visible' });
         await page.locator('#promptInput').fill('The subject waves.');
-        await page.locator('#uploadButton').click();
-        await Promise.all(pages.map(p => p.locator('#screenVoting').waitFor({ state: 'visible' })));
+        await page.locator('#uploadButton').press('Enter');
+        try { await Promise.all(pages.map(p => p.locator('#screenVoting').waitFor({ state: 'visible' }))); }
+        catch (error) {
+            if (errors.length) throw new Error(`Video fixture could not start: ${errors.join('; ')}`, { cause: error });
+            throw error;
+        }
         // This suite checks extensions, not autoplay. Explicitly acknowledge
         // the creator preview through the UI: its legitimate 45s deadline can
         // otherwise outlast the test's 30s final-screen wait in WebKit.
-        if (await page.locator('#finishPreviewButton').isVisible()) await page.locator('#finishPreviewButton').click();
+        if (await page.locator('#finishPreviewButton').isVisible()) {
+            await page.locator('#finishPreviewButton').press('Enter');
+            await page.locator('#finishPreviewButton').waitFor({ state: 'hidden' });
+        }
     };
     await host.locator('#createRoomButton').click();
     await host.locator('#screenRoomLobby').waitFor({ state: 'visible' });
