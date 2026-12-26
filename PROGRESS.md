@@ -14,10 +14,19 @@
   öffentlichen Konto-IDs bestätigt. Der scoped Moderator ist über
   HTTPS erreichbar (200 authentifiziert, 401 anonym). Scoped
   Wrangler-Trockenlauf bestanden. Die vorhandene Cloudflare-Anmeldung
-  und die drei erforderlichen Secret-Namen sind bestätigt. Keine
-  Änderung am Worker oder an den HF-Aktivierungsvariablen.
-- [CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984):
-  Chromium und Safety-CPU bestanden. WebKit lief beim letzten Abruf noch.
+  und die drei erforderlichen Secret-Namen sind bestätigt. Die
+  HF-Aktivierungsvariablen und die aktive Worker-Version blieben erhalten.
+- [CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984)
+  für `83ddfca`: Chromium, Intel-macOS-WebKit unter Node 26 und Safety-CPU
+  bestanden. Die geprüfte CI-Korrektur ist auch auf `main`.
+- Worker-Version `9006b79e-1944-4246-b5a7-8a74129d7cb0` aus genau diesem
+  Commit hochgeladen, ohne sie zu aktivieren. Cloudflare bestätigt die
+  begrenzte Konfiguration und die drei erforderlichen Secret-Bindings.
+  Produktion leitet weiterhin 100 Prozent an
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`. Der HF-Space ist weiterhin im
+  Vorbereitungsmodus. Die lokale `worker-staging.json` enthält den Beleg
+  für den Upload und die Prüfsumme der Kampagne.
+- Das Dateneingabeformular für Manuel_Test ist im Codex-Tab geöffnet.
   Safari hatte kein für die Browsersteuerung sichtbares Spielfenster.
   Vor der Aktivierung beide getrennt angemeldeten Worlds-/HF-Sitzungen
   mit ihrem jeweiligen Gratisbudget bestätigen. Läuft das vorbereitete
