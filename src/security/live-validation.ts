@@ -137,7 +137,10 @@ export class ValidationLedger {
         if (this.campaign.expiresAt <= Date.now() || !uuid(value.jobId) || value.subject !== member.subject || value.seed !== member.seed
             || value.pixelSha256 !== member.pixelSha256 || !/^[a-f0-9]{64}$/.test(value.imageSha256) || value.promptSha256 !== await digest(buildVideoPrompt(member.prompt))) throw new Error('Ungültiger Prüfauftrag.');
         if (this.campaign.room === 'approved-pair' && !/^[A-Z0-9]{4}$/.test(value.roomCode || '')) throw new Error('Prüfraum fehlt.');
-        const entries = await this.entries(), previous = entries.find(e => e.accountId === value.accountId || e.subject === value.subject || e.jobId === value.jobId);
+        const entries = await this.entries();
+        if (this.campaign.room === 'approved-pair' && entries.length > 0 && entries[0].roomCode !== value.roomCode)
+            throw new Error('Beide Aufträge müssen im selben Prüfraum gestartet werden.');
+        const previous = entries.find(e => e.accountId === value.accountId || e.subject === value.subject || e.jobId === value.jobId);
         if (previous) {
             if (Object.keys(value).some(k => previous[k as keyof ValidationAdmission] !== value[k as keyof typeof value])) throw new Error('Dieser Prüfplatz ist bereits vergeben.');
             return;

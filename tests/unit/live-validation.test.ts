@@ -72,6 +72,23 @@ test('the permanent two-slot fence survives recreation, permit expiry and a new 
     assert.equal((await ledger.context(value.jobId)).claimed, true);
     assert.doesNotMatch(JSON.stringify([...storage.data]), /Bearer|base64|yellow|hf_/);
 });
+test('the two personal jobs must be admitted in the same automatically selected room', async () => {
+    const c: ValidationCampaign = { ...campaign(), room: 'approved-pair' };
+    const storage = store(), ledger = new ValidationLedger(storage, c);
+    const [first, second] = await Promise.all(validationJobs(c).map(async job => ({
+        accountId: job.accountId, subject: job.subject, jobId: crypto.randomUUID(), roomCode: 'AB12',
+        pixelSha256: job.pixelSha256, promptSha256: await digest(buildVideoPrompt(job.prompt)),
+        seed: job.seed, imageSha256: 'b'.repeat(64),
+    })));
+    await ledger.admit(first);
+    const restarted = new ValidationLedger(storage, c);
+    await assert.rejects(restarted.admit({ ...second, roomCode: 'CD34' }), /selben Prüfraum/);
+    assert.equal((await restarted.entries()).length, 1);
+    await restarted.admit(second);
+    assert.equal((await restarted.entries()).length, 2);
+    assert.equal((await restarted.context(second.jobId, 'AB12')).accountId, second.accountId);
+    await assert.rejects(restarted.context(second.jobId, 'CD34'));
+});
 test('the revised ball approval permits only its precise prompt and one job by the first account', async () => {
     const c = { ...campaign(), room: 'approved-pair', operatorApproval: SINGLE_BALL_APPROVAL } as const;
     const [creator, viewer] = c.members;
