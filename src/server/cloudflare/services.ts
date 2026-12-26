@@ -105,8 +105,15 @@ export class ServiceDurableObject {
             }) : this.budget;
             const blocked = blockedGenerationCapacity(config, data.players || 1);
             if (path === '/security/producer/claim') {
-                if (ledger) await ledger.claim(await verifyProducerPermit(data.permit, this.env.WAN_PRODUCER_SECRET));
-                else { generationSafetyReady(this.env); await this.producerClaims.claim(data.permit); }
+                if (campaign && ledger) {
+                    const permit = await verifyProducerPermit(data.permit, this.env.WAN_PRODUCER_SECRET);
+                    await ledger.claim(permit, async () => {
+                        // A lobby check can be stale by the time Wan leaves its queue.
+                        // Leave time in the producer's ten-second callback deadline.
+                        await verifyValidationModerator(campaign, this.env.LIVE_VALIDATION_MODERATION_SECRET, 5_000);
+                        if (permit.expiresAt * 1000 <= Date.now()) throw new Error('Prüfberechtigung abgelaufen.');
+                    });
+                } else { generationSafetyReady(this.env); await this.producerClaims.claim(data.permit); }
                 return json({ claimed: true });
             }
             if (path === '/security/validation/context') {

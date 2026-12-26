@@ -115,7 +115,7 @@ test('the DPM++ comparison pins the reviewed Space and only authorizes the same 
     assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...SINGLE_BALL }]);
     assert.equal(validationScope(validationConfig(env(c), 'AB12', undefined, [c.members[0]])), undefined);
 });
-test('real HTTP/Services claims require durable admission and personal scope; public config remains blocked', async () => {
+test('real HTTP/Services claims require durable admission, personal scope and a reachable moderator', async t => {
     const c = campaign(), base = env(c), storage = store(), id = crypto.randomUUID(), bytes = new Uint8Array([1, 2]);
     const prompt = buildVideoPrompt(VALIDATION_PAIR[0].prompt);
     const token = await officialPermit(secret, c.members[0].subject, bytes, prompt, 1, Date.now(), id);
@@ -123,13 +123,39 @@ test('real HTTP/Services claims require durable admission and personal scope; pu
     const request = () => new Request('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: token }) });
     const service = new ServiceDurableObject({ storage } as never, base as never);
     const claim = async (permit: string) => { const r = await service.fetch(new Request('https://internal/security/producer/claim', { method: 'POST', body: JSON.stringify({ permit }) })); if (!r.ok) throw Error('rejected'); };
+    const startedAt = Date.now();
+    let now = startedAt;
+    t.mock.method(Date, 'now', () => now);
+    let gatewayState: 'unreachable' | 'wrong-version' | 'expired-after-health' | 'ready' = 'unreachable', healthCalls = 0;
+    t.mock.method(globalThis, 'fetch', async (input: string | URL | Request, options?: RequestInit) => {
+        healthCalls++;
+        assert.equal(String(input), new URL('/health', c.moderatorUrl).href);
+        assert.equal(options?.redirect, 'manual');
+        assert.equal(new Headers(options?.headers).get('authorization'), `Bearer ${secret}`);
+        assert.equal(new Headers(options?.headers).get('x-live-validation'), c.id);
+        if (gatewayState === 'unreachable') return new Response('Tunnel offline', { status: 530 });
+        if (gatewayState === 'expired-after-health') now = permit.expiresAt * 1000;
+        return Response.json({ scopedReady: true, validationScope: c.id, qualifiedForGeneralUse: false,
+            modelVersion: gatewayState === 'wrong-version' ? 'b'.repeat(64) : c.moderatorVersion });
+    });
+    const ledger = new ValidationLedger(storage, c);
     assert.equal((await producerClaimResponse(request(), base, claim, true)).status, 503);
-    await new ValidationLedger(storage, c).admit({ jobId: id, ...c.members[0], pixelSha256: VALIDATION_PAIR[0].pixelSha256,
+    assert.equal(healthCalls, 0, 'Unknown jobs cannot trigger external checks');
+    await ledger.admit({ jobId: id, ...c.members[0], pixelSha256: VALIDATION_PAIR[0].pixelSha256,
         imageSha256: await digest(bytes), promptSha256: await digest(prompt), seed: 1 });
     assert.equal((await producerClaimResponse(request(), base, claim)).status, 503, 'Node/default callers must not gain campaign claims');
     assert.equal((await producerClaimResponse(request(), { ...base, AI_GENERATION_RELEASE: 'blocked' }, claim, true)).status, 503);
+    assert.equal(healthCalls, 0, 'Production and Node cannot use a validation claim');
+    for (const state of ['unreachable', 'wrong-version', 'expired-after-health'] as const) {
+        gatewayState = state;
+        assert.equal((await producerClaimResponse(request(), base, claim, true)).status, 503);
+        assert.equal((await ledger.context(id)).claimed, false, 'A failed check cannot consume a campaign slot');
+        now = startedAt;
+    }
+    gatewayState = 'ready';
     assert.equal((await producerClaimResponse(request(), base, claim, true)).status, 201);
     assert.equal((await producerClaimResponse(request(), base, claim, true)).status, 503);
+    assert.equal(healthCalls, 4, 'A consumed permit must not contact the moderator again');
     assert.equal(permit.id, id);
     const r = await worker.fetch(new Request('https://game.test/api/config'), { ...base, SERVICES: {
         idFromName: () => ({}), get: () => ({ fetch: async () => Response.json({ retryAfter: 0 }) })

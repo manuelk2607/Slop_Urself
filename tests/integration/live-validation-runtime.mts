@@ -59,7 +59,7 @@ const bundle = await build({ stdin: { contents, resolveDir: process.cwd(), sourc
 const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign),
     LIVE_VALIDATION_MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
-let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' = 'evaluation';
+let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' | 'gateway-lost-before-claim' = 'evaluation';
 const producerRevision = validationProducerRevision(campaign);
 const retiredProducerRevision = dpmBall ? '5ead193aa761252e012c2ce3d0e76bb10dacacaf' : guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
 const allocations: string[] = [], joins: string[] = [];
@@ -73,6 +73,12 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     const url = new URL(request.url);
     if (url.hostname === 'isolated-fixture.trycloudflare.com') {
         assert.equal(request.headers.get('authorization'), `Bearer ${secret}`); assert.equal(request.headers.get('x-live-validation'), campaign.id);
+        if (url.pathname === '/health') {
+            assert.equal(request.method, 'GET');
+            if (mode === 'gateway-lost-before-claim') return new Response('Tunnel offline', { status: 530 });
+            return Response.json({ scopedReady: true, validationScope: campaign.id, modelVersion: campaign.moderatorVersion, qualifiedForGeneralUse: false });
+        }
+        assert.equal(url.pathname, '/jobs/validate');
         return Response.json({ decision: 'allow', decodeComplete: true, digest: request.headers.get('x-content-sha256'), modelVersion: campaign.moderatorVersion,
             policyVersion: 'slop-content-2026-10-25-v1', validationScope: campaign.id, ...(mode === 'evaluation' ? { evaluationOnly: true } : {}) });
     }
@@ -142,6 +148,11 @@ try {
     mode = 'quota-spent-during-upload'; uploaded = false;
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.equal(uploaded, true); assert.equal(joins.length, 0, 'Recheck the free budget before the GPU queue');
+    mode = 'gateway-lost-before-claim';
+    assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
+    assert.deepEqual(joins, ['fixture-a']);
+    assert.deepEqual(allocations, [], 'An outage after input moderation cannot allocate a GPU');
+    joins.length = 0;
     mode = 'normal'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 200);
     if (singleBall) {
         assert.equal((await runtime.dispatchFetch('https://game.test/run/old-a')).status, 409);

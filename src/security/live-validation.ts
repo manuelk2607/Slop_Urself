@@ -64,10 +64,10 @@ export function validationProducerRevision(campaign: ValidationCampaign) {
     if (campaign.operatorApproval === DPM_BALL_APPROVAL) return DPM_PRODUCER_REVISION;
     return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
 }
-export async function verifyValidationModerator(campaign: ValidationCampaign, secret?: string) {
+export async function verifyValidationModerator(campaign: ValidationCampaign, secret?: string, timeoutMs = 10_000) {
     if (!secret || secret.length < 32) throw new Error('Zugang zum Prüfgateway fehlt.');
     const response = await fetch(new URL('/health', campaign.moderatorUrl), {
-        redirect: 'manual', signal: AbortSignal.timeout(10_000),
+        redirect: 'manual', signal: AbortSignal.timeout(timeoutMs),
         headers: { authorization: `Bearer ${secret}`, 'x-live-validation': campaign.id },
     });
     if (!response.ok) {
@@ -150,11 +150,14 @@ export class ValidationLedger {
         if (!entry || (roomCode !== undefined && this.campaign.room === 'approved-pair' && entry.roomCode !== roomCode) || this.campaign.expiresAt <= Date.now()) throw new Error('Kein freigegebener Prüfauftrag.');
         return entry;
     }
-    async claim(permit: { id: string; subject: string; imageSha256: string; promptSha256: string; seed: number }) {
+    async claim(permit: { id: string; subject: string; imageSha256: string; promptSha256: string; seed: number },
+        beforeClaim?: () => Promise<void>) {
         const entry = await this.context(permit.id);
         if (entry.claimed || permit.subject !== entry.subject || permit.imageSha256 !== entry.imageSha256
             || permit.promptSha256 !== entry.promptSha256 || permit.seed !== entry.seed) throw new Error('Prüfauftrag bereits verbraucht oder verändert.');
+        await beforeClaim?.();
         const entries = await this.entries();
+        if (this.campaign.expiresAt <= Date.now()) throw new Error('Die begrenzte Prüfung ist abgelaufen.');
         await this.storage.put(this.key(), entries.map(e => e.jobId === entry.jobId ? { ...e, claimed: true } : e));
     }
 }
