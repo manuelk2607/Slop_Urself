@@ -1,5 +1,30 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Freigabe für die begrenzte Wan-Testpartie
+
+- Betreiber genehmigt die beiden vorgelegten synthetischen Testaufträge
+  mit dem geprüften Flow-Shift-3-Stand. Zuerst kleiner Ball mit zwei
+  Hüpfern über Manuel2607. Der Würfel über Manuel260702 folgt im selben
+  Prüfraum erst nach nachgewiesenen Hüpfern und bestandener
+  Ausgabeprüfung. Höchstens 120 Gratissekunden je HF-Konto; je ein
+  Auftrag, keine Wiederholung. Noch kein GPU-Auftrag.
+- Neue private Prüfkonfiguration in
+  `/private/tmp/slop-dpm-live/.local/live-validation/low-flow-pair.json`.
+  Beide bereits überprüften HF-Zuordnungen wurden gegen die aktuellen
+  öffentlichen Konto-IDs bestätigt. Der scoped Moderator ist über
+  HTTPS erreichbar (200 authentifiziert, 401 anonym). Scoped
+  Wrangler-Trockenlauf bestanden. Die vorhandene Cloudflare-Anmeldung
+  und die drei erforderlichen Secret-Namen sind bestätigt. Keine
+  Änderung am Worker oder an den HF-Aktivierungsvariablen.
+- [CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984):
+  Chromium und Safety-CPU bestanden. WebKit lief beim letzten Abruf noch.
+  Safari hatte kein für die Browsersteuerung sichtbares Spielfenster.
+  Vor der Aktivierung beide getrennt angemeldeten Worlds-/HF-Sitzungen
+  mit ihrem jeweiligen Gratisbudget bestätigen. Läuft das vorbereitete
+  Fenster vorher ab, die Freigabe für diese festen Aufträge bleibt
+  dokumentiert. Vor einem neuen Fenster immer erst vorhandene
+  Aktivierungs- und Einreichungsbelege prüfen.
+
 ## 26. Dezember 2026 – Lokale Bild- und Videoframe-Vorprüfung (M02/M03)
 
 - NotSoSafety Vision Small INT8 aus der unveränderlichen Revision
