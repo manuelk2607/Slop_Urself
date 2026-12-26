@@ -1,7 +1,7 @@
 import { AI_JOB_MAX_AGE_MS } from '../shared/generation';
 
 export const MODERATION_CHECKPOINT_TTL_MS = 360_000;
-export interface ModerationCheckpoint { digest: string; id?: string; expiresAt: number; retainUntil?: number }
+export interface ModerationCheckpoint { digest: string; id?: string; expiresAt: number; retainUntil?: number; resent?: true }
 export interface ModerationJournal {
     load(key: string): Promise<ModerationCheckpoint | undefined>;
     save(key: string, value: ModerationCheckpoint): Promise<void>;
@@ -23,6 +23,7 @@ export class StoredModerationJournal implements ModerationJournal {
         const now = Date.now();
         if (!/^[a-f0-9]{64}$/.test(key) || !/^[a-f0-9]{64}$/.test(value.digest)
             || (value.id !== undefined && !/^[a-f0-9-]{36}$/.test(value.id))
+            || (value.resent !== undefined && value.resent !== true)
             || !Number.isFinite(value.expiresAt) || value.expiresAt <= now || value.expiresAt > now + MODERATION_CHECKPOINT_TTL_MS
             || (value.retainUntil !== undefined && (!Number.isFinite(value.retainUntil)
                 || value.retainUntil < value.expiresAt || value.retainUntil > now + AI_JOB_MAX_AGE_MS))) throw new Error('Invalid moderation checkpoint');

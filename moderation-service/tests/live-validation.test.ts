@@ -81,12 +81,28 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const video = await readFile(fixture);
     const outputPayload = { stage: 'output', mime: 'video/mp4', video: video.toString('base64') };
     const changedOutput = { ...outputPayload, video: Buffer.concat([video, Buffer.from('different')]).toString('base64') };
+    const outputDigest = hash(JSON.stringify({ policyVersion: POLICY_VERSION, modelVersion: version,
+        validationScope: id, jobId, accountId: accountA, ...outputPayload }));
+    const verifyAbsence = (generation: string, credential = secret) => get('/jobs/lookup', {
+        authorization: `Bearer ${credential}`, 'x-live-validation': id, 'x-content-sha256': outputDigest,
+        'x-slop-output-job': generation
+    });
+    assert.equal((await verifyAbsence(jobId, 'wrong')).status, 401);
+    const foreign = await verifyAbsence(randomUUID());
+    assert.equal(foreign.status, 404);
+    assert.deepEqual(await foreign.json(), {});
+    const absent = await verifyAbsence(jobId);
+    assert.equal(absent.status, 404);
+    assert.deepEqual(await absent.json(), { status: 'not_received', digest: outputDigest, validationScope: id, jobId });
     const output = await request(outputPayload);
     assert.equal(output.post.status, 202); const outTicket = await output.post.json() as { id: string };
     assert.equal((await request(changedOutput)).post.status, 503);
     const duplicate = await request(outputPayload);
     assert.equal(duplicate.post.status, 202);
     assert.equal((await duplicate.post.json() as { id: string }).id, outTicket.id);
+    const alreadyReceived = await verifyAbsence(jobId);
+    assert.equal(alreadyReceived.status, 202);
+    assert.deepEqual(await alreadyReceived.json(), { id: outTicket.id, digest: output.digest, status: 'pending' });
     await until(async () => {
         if (receipts()[0]?.status !== 'review_required') return false;
         return hash(await readFile(join(directory, jobId + '.mp4'))) === hash(video);

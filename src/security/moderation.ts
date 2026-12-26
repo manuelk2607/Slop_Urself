@@ -78,7 +78,8 @@ async function evaluate(stage: 'input' | 'output', payload: Record<string, unkno
                 journal: config.moderationJournal,
                 key: await sha256(new TextEncoder().encode(ticketKey)),
                 ...(archive ? { retainUntil: archive.retryUntil, ...(archive.existingOnly ? { existingOnly: true }
-                    : { previousKey: await sha256(new TextEncoder().encode(previousKey)) }) } : {})
+                    : { previousKey: await sha256(new TextEncoder().encode(previousKey)),
+                        ...(scope?.jobId === archive.generationId ? { validationOutputId: scope.jobId } : {}) }) } : {})
             } : undefined;
             verdict = await moderationRequest(config.MODERATION_URL!, config.MODERATION_SECRET!, body, digest, undefined,
                 durable, scope?.campaign.id) as Verdict;

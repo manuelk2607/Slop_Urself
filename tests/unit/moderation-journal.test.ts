@@ -84,6 +84,44 @@ test('a proxy error after accepting an upload recovers the existing ticket witho
     } finally { globalThis.fetch = original; }
 });
 
+test('a scoped output is sent again only once after the gateway confirms non-receipt', async () => {
+    const original = globalThis.fetch, digest = 'd'.repeat(64), key = 'e'.repeat(64);
+    const scope = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee', generationId = 'cccccccc-bbbb-cccc-dddd-eeeeeeeeeeee';
+    const retryUntil = Date.now() + AI_JOB_MAX_AGE_MS;
+    try {
+        for (const mode of ['unreachable', 'bare-404', 'wrong-scope', 'wrong-generation', 'received', 'absent', 'retry-lost', 'already-reviewed']) {
+            const state = storage(), requests: string[] = [];
+            const check = () => moderationRequest('https://moderation.test/jobs/validate', 'fixture', 'same private output', digest, undefined,
+                { key, journal: new StoredModerationJournal(state), retainUntil: retryUntil, validationOutputId: generationId,
+                    ...(mode === 'already-reviewed' ? { existingOnly: true } : {}) }, scope);
+            globalThis.fetch = async (target, options) => {
+                const path = new URL(String(target)).pathname;
+                requests.push(`${options?.method} ${path}`);
+                assert.equal(new Headers(options?.headers).get('x-slop-output-job'), mode === 'already-reviewed' ? null : generationId);
+                if (options?.method === 'POST') {
+                    assert.equal(options.body, 'same private output');
+                    if (requests.length === 1 || mode === 'retry-lost') return new Response('Tunnel offline', { status: 530 });
+                    assert.equal((await new StoredModerationJournal(state).load(key))?.resent, true);
+                    return Response.json({ id, digest, status: 'pending' }, { status: 202 });
+                }
+                if (path === '/jobs/' + id) return Response.json({ decision: 'allow', digest });
+                if (requests.length === 2 || mode === 'unreachable') return new Response('Tunnel offline', { status: 530 });
+                if (mode === 'received') return Response.json({ id, digest, status: 'pending' }, { status: 202 });
+                if (mode === 'bare-404') return Response.json({}, { status: 404 });
+                return Response.json({ status: 'not_received', digest, validationScope: mode === 'wrong-scope' ? id : scope,
+                    jobId: mode === 'wrong-generation' ? id : generationId }, { status: 404 });
+            };
+            await assert.rejects(check());
+            if (mode === 'already-reviewed') { assert.deepEqual(requests, []); continue; }
+            await assert.rejects(check());
+            if (mode === 'retry-lost') await assert.rejects(check());
+            if (mode === 'received' || mode === 'absent') assert.deepEqual(await check(), { decision: 'allow', digest });
+            const posts = requests.filter(r => r === 'POST /jobs/validate');
+            assert.equal(posts.length, mode === 'absent' || mode === 'retry-lost' ? 2 : 1, mode);
+        }
+    } finally { globalThis.fetch = original; }
+});
+
 test('an explicit moderation rejection ends the input review immediately', async () => {
     const state = storage(), original = globalThis.fetch, requests: string[] = [];
     try {

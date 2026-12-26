@@ -20,18 +20,21 @@ export async function moderationRequest(url: string, secret: string, body: strin
         const aborted = () => { clearTimeout(timer); signal.removeEventListener('abort', aborted); reject(new Error('Moderation deadline')); };
         signal.addEventListener('abort', aborted, { once: true });
         if (signal.aborted) aborted();
-    }), durable?: { journal: ModerationJournal; key: string; retainUntil?: number; previousKey?: string; existingOnly?: boolean }, validationId?: string) {
+    }), durable?: { journal: ModerationJournal; key: string; retainUntil?: number; previousKey?: string; existingOnly?: boolean; validationOutputId?: string }, validationId?: string) {
     const endpoint = new URL(url), asynchronous = endpoint.pathname.endsWith('/jobs/validate');
     if (durable?.existingOnly && !asynchronous) throw new ModerationArchiveTicketError('missing');
     // Each durable retry makes one short request and releases the room or
     // archive queue while the provider processes the existing ticket.
     const signal = AbortSignal.timeout(30_000);
-    const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-content-sha256': digest, 'x-moderation-mode': 'validate', ...(validationId ? { 'x-live-validation': validationId } : {}) };
+    const outputId = validationId && durable && !durable.existingOnly && durable.retainUntil !== undefined
+        ? durable.validationOutputId : undefined;
+    const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-content-sha256': digest, 'x-moderation-mode': 'validate',
+        ...(validationId ? { 'x-live-validation': validationId } : {}), ...(outputId ? { 'x-slop-output-job': outputId } : {}) };
     const jobUrl = (id: string) => { const target = new URL(endpoint.href); target.pathname = endpoint.pathname.slice(0, -'validate'.length) + id; return target.href; };
     const requireArchiveWindow = () => {
         if (durable?.retainUntil !== undefined && durable.retainUntil <= Date.now()) throw new ModerationArchiveTicketError('expired');
     };
-    const request = async (target: string, method: 'GET' | 'POST', awaitingAcknowledgement = false) => {
+    const request = async (target: string, method: 'GET' | 'POST', missing?: 'transient' | 'verifyOutput') => {
         signal.throwIfAborted();
         requireArchiveWindow();
         let response: Response;
@@ -52,8 +55,14 @@ export async function moderationRequest(url: string, secret: string, body: strin
                 if (failure?.status === 'failed' && failure.digest === digest) throw new ModerationRequestRejected(method, response.status);
                 throw new Error('Moderation unavailable');
             }
+            if (missing === 'verifyOutput' && response.status === 404 && json) {
+                const absence = await boundedJson(response, 16_384) as Record<string, unknown> | null;
+                if (absence?.status === 'not_received' && absence.digest === digest
+                    && absence.validationScope === validationId && absence.jobId === outputId) return { status: 404, value: null };
+                throw new ModerationRequestRejected(method, response.status);
+            }
             await response.body?.cancel();
-            const awaitingMissingTicket = awaitingAcknowledgement && response.status === 404;
+            const awaitingMissingTicket = missing === 'transient' && response.status === 404;
             if (durable && asynchronous && (method === 'POST'
                 || (response.status < 500 && response.status !== 429 && !awaitingMissingTicket))) {
                 throw new ModerationRequestRejected(method, response.status);
@@ -81,19 +90,28 @@ export async function moderationRequest(url: string, secret: string, body: strin
         }
         if (checkpoint && (checkpoint.digest !== digest || checkpoint.expiresAt <= Date.now()
             || (checkpoint.id !== undefined && !/^[a-f0-9-]{36}$/.test(checkpoint.id)))) throw new Error('Invalid stored moderation');
+        const lookup = (withinGrace: boolean) => request(jobUrl('lookup'), 'GET',
+            outputId && !checkpoint?.resent ? 'verifyOutput' : withinGrace ? 'transient' : undefined);
         let step, lookupOnly = Boolean(checkpoint && !checkpoint.id);
         if (checkpoint) {
             const withinGrace = Date.now() < checkpoint.expiresAt - MODERATION_CHECKPOINT_TTL_MS + ACKNOWLEDGEMENT_GRACE_MS;
-            step = await request(jobUrl(checkpoint.id || 'lookup'), 'GET', lookupOnly && withinGrace);
+            step = checkpoint.id ? await request(jobUrl(checkpoint.id), 'GET') : await lookup(withinGrace);
         }
         else {
             const expiresAt = Date.now() + MODERATION_CHECKPOINT_TTL_MS;
             checkpoint = { digest, expiresAt, ...(durable.retainUntil !== undefined ? { retainUntil: Math.max(expiresAt, durable.retainUntil) } : {}) };
-            // Persist intent before network I/O. After eviction, lookup the same
-            // digest instead of repeating an uncertain POST.
+            // Persist intent before network I/O, then look up the same digest
+            // after eviction or a lost acknowledgement.
             await durable.journal.save(durable.key, checkpoint);
             try { step = await request(url, 'POST'); }
-            catch (error) { if (!(error instanceof LostAcknowledgement)) throw error; lookupOnly = true; step = await request(jobUrl('lookup'), 'GET', true); }
+            catch (error) { if (!(error instanceof LostAcknowledgement)) throw error; lookupOnly = true; step = await lookup(true); }
+        }
+        if (step.status === 404) {
+            // Only the scoped gateway's receipt ledger can prove that an output
+            // upload did not arrive. Persist the one permitted resend before I/O.
+            checkpoint.resent = true;
+            await durable.journal.save(durable.key, checkpoint);
+            step = await request(url, 'POST');
         }
         requireArchiveWindow();
         if (step.status === 200) {

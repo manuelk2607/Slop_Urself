@@ -1,3 +1,4 @@
+import { StoredModerationJournal } from '../../src/security/moderation-journal';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -255,6 +256,31 @@ test('bounded live tests never evict or reconcile existing videos even when stor
     assert.equal(storage.data.size, 0);
     await assert.rejects(archiveVideo('https://fixture.hf.space/video.mp4', config, [], async () => { reconciled = true; }, c.room));
     assert.equal(reconciled, false); assert.ok(!calls.includes('DELETE') && !calls.includes('PUT'));
+});
+
+test('output recovery carries only the authorized generation into the receipt lookup', async t => {
+    const c = campaign(), generationId = crypto.randomUUID(), calls: string[] = [];
+    const storage = store(), moderationJournal = new StoredModerationJournal(storage);
+    const config = validationConfig({ ...env(c), moderationJournal }, c.room, { id: generationId, accountId: c.members[0].accountId });
+    t.mock.method(globalThis, 'fetch', async (target: URL | string, init?: RequestInit) => {
+        const headers = new Headers(init?.headers);
+        calls.push(`${init?.method} ${new URL(target).pathname}`);
+        assert.equal(headers.get('x-live-validation'), c.id);
+        assert.equal(headers.get('x-slop-output-job'), generationId);
+        if (init?.method === 'POST' && calls.length === 1) return new Response('Tunnel offline', { status: 530 });
+        const requestDigest = headers.get('x-content-sha256');
+        if (init?.method === 'GET') return Response.json({
+            status: 'not_received', digest: requestDigest, validationScope: c.id, jobId: generationId
+        }, { status: 404 });
+        const body = JSON.parse(String(init?.body));
+        assert.equal(body.jobId, generationId);
+        assert.equal(body.accountId, c.members[0].accountId);
+        assert.equal(body.stage, 'output');
+        return Response.json({ id: crypto.randomUUID(), digest: requestDigest, status: 'pending' }, { status: 202 });
+    });
+    await assert.rejects(moderateOutput(new Uint8Array([1, 2, 3]), config, { generationId, retryUntil: Date.now() + 300_000 }),
+        { code: 'moderation_pending' });
+    assert.deepEqual(calls, ['POST /jobs/validate', 'GET /jobs/lookup', 'POST /jobs/validate']);
 });
 
 test('only an exact scoped refusal ends the video review without approval or polling', async t => {

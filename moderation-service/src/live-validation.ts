@@ -47,6 +47,7 @@ export async function validationModerator(options: Options) {
         bindings.exec('ALTER TABLE output_receipts ADD COLUMN ball_motion TEXT');
     if (!receiptColumns.some(column => column.name === 'request_digest'))
         bindings.exec('ALTER TABLE output_receipts ADD COLUMN request_digest TEXT');
+    const allowedJob = bindings.prepare('SELECT 1 FROM inputs WHERE job=? AND allowed=1');
     const getReceipt = bindings.prepare('SELECT status, received_at, request_digest FROM output_receipts WHERE job=?');
     const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required',
         evidence?: OutputEvidence) => {
@@ -212,7 +213,15 @@ export async function validationModerator(options: Options) {
         try {
             if (request.method === 'GET') {
                 const match = /^\/jobs\/([a-f0-9-]{36})$/.exec(request.url || '');
-                if (request.url === '/jobs/lookup') await deliver(jobs.lookup(digest, false), true);
+                if (request.url === '/jobs/lookup') {
+                    const stored = jobs.lookup(digest, false);
+                    const generation = request.headers['x-slop-output-job'];
+                    if (!stored && uuid(generation) && allowedJob.get(generation) && !getReceipt.get(generation)) {
+                        send(404, { status: 'not_received', digest, validationScope: options.id, jobId: generation });
+                        return;
+                    }
+                    await deliver(stored, true);
+                }
                 else if (match) await deliver(jobs.get(match[1], digest));
                 else send(404, {});
                 return;
