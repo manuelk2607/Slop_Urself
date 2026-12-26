@@ -1,5 +1,38 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Prüfgateway vor der GPU-Zuteilung
+
+- Der bisherige Bereitschaftstest war Teil des Lobby-Starts. Bei einem
+  späteren Gateway-Ausfall konnte der authentifizierte Wan-Rückruf den
+  dauerhaften Platz trotzdem beanspruchen. Der Regressionstest zeigte
+  HTTP 201 trotz simuliertem HTTP 530 des Gateways.
+- `fd8840b` prüft das Gateway im begrenzten Testzweig unmittelbar vor
+  dem dauerhaften Anspruch. Erst ein gültiger, noch unverbrauchter und
+  zum exakten Auftrag passender Zuteilungsnachweis löst die authentifizierte
+  Leseprüfung aus. Bei Ausfall, falscher Version oder inzwischen abgelaufener
+  Berechtigung gibt es keinen Cloudflare-Anspruch und keinen GPU-Start.
+  Der erneute Check garantiert keine Verbindung nach dem GPU-Lauf.
+- 325 App-Tests bestanden (ein übersprungener Test). Build, Wrangler-
+  Trockenlauf und workerd mit simulierten Anbietern bestanden. In der
+  DPM++- und Zwei-Konto-Variante meldete workerd bei HTTP 530 nach
+  bestandener Eingabeprüfung null simulierte GPU-Zuteilungen. Der
+  Prüfzweig bleibt separat. Kein realer GPU-Auftrag und keine
+  Produktionsänderung. Der veröffentlichte Worker meldet weiterhin
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+- `fd8840b` ist gepusht. Die neue
+  [Kandidaten-CI 51952777733](https://github.com/manuelk2607/Slop_Urself/actions/runs/51952777733)
+  war beim Check noch aktiv. Die kostenlose HF-Laufzeit mit Revision
+  `33ab07b4fc6f975a94a84c65ad0570966347bd16` meldet `RUNNING`,
+  das festgelegte Wan-Modell und den DPM++-Solver. Die serverseitige
+  Prüfung bestätigte 28 Schritte, 121 Frames bei 24 Bildern pro Sekunde,
+  den Vorbereitungsmodus und die Obergrenze von 120 ZeroGPU-Sekunden.
+- Nächster Schritt für die KI-Freigabe: Die neue CI abwarten, beide
+  angemeldeten Safari-Spielprofile prüfen und nach neuer Freigabe den
+  synthetischen Ball einmal über Manuel2607 ausführen. Die Messung erfasst
+  Kontingente beider Konten, Bewegung und die Prüfung vor der Wiedergabe.
+  Die allgemeine Freigabe braucht weiterhin eine geeignete Moderation
+  für Spielermedien und eine vollständige echte Zwei-Spieler-Partie.
+
 ## 26. Dezember 2026 – Synthetische Prüfung des Ausgabepfads
 
 - Der bereits veröffentlichte Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`
@@ -34,7 +67,7 @@
   Prüfdiensttests, beide Builds, der Wrangler-Trockenlauf mit aktiver
   KI-Sperre und der workerd-Lauf bestanden.
   [Kandidaten-CI 51919830290](https://github.com/manuelk2607/Slop_Urself/actions/runs/51919830290)
-  prüft den gepushten Commit. Keine Kandidaten-Veröffentlichung.
+  bestand in Chromium, WebKit und Safety-CPU. Keine Kandidaten-Veröffentlichung.
 - Nächster Schritt für eine reale Probe: CI abschließen, beide
   Worlds-/HF-Sitzungen und die dauerhaft erreichbare Prüfadresse vor
   dem Start bestätigen, dann nach ausdrücklicher Freigabe für einen neuen
