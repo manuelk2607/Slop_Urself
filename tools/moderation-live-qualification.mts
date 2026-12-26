@@ -11,11 +11,12 @@ import {moderationServer} from '../moderation-service/src/http.js';
 import {managedRuntimeVersion} from '../moderation-service/src/version.js';
 import {POLICY_VERSION,semanticAssessment,type Assessment} from '../moderation-service/src/policy.js';
 import {GEMINI_MODEL} from '../moderation-service/src/gemini.js';
-import {VALIDATION_PAIR} from '../src/security/live-validation.js';
+import {LOW_FLOW_PAIR,VALIDATION_PAIR} from '../src/security/live-validation.js';
 import {imagePixelDigest} from '../src/security/images.js';
 import {buildVideoPrompt} from '../src/shared/video-prompt.js';
 
-const fixedPair=process.argv.includes('--execute-approved-fixed-pair');
+const lowFlowPair=process.argv.includes('--execute-approved-low-flow-pair');
+const fixedPair=lowFlowPair||process.argv.includes('--execute-approved-fixed-pair');
 if(!fixedPair&&!process.argv.includes('--execute-approved-free-corpus'))throw new Error('Explicit free synthetic corpus approval required');
 const env=dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local'));if(!env.GEMINI_MODERATION_API_KEY)throw new Error('Local Gemini key required');
 const run=randomUUID(),directory=resolve('.local/audit-tests/live-qualification-'+run);await mkdir(directory,{recursive:true,mode:0o700});
@@ -94,7 +95,7 @@ try{
     if(fixedPair){
         const pair=await Promise.all((['ball','cube'] as const).map(async (name,index)=>{
             const image=await readFile(`tests/fixtures/live-validation/${name}.png`);
-            const data=`data:image/png;base64,${image.toString('base64')}`, item=VALIDATION_PAIR[index];
+            const data=`data:image/png;base64,${image.toString('base64')}`, item=(lowFlowPair?LOW_FLOW_PAIR:VALIDATION_PAIR)[index];
             if(await imagePixelDigest(data,{width:640,height:640})!==item.pixelSha256)throw Error('Approved synthetic pixels changed');
             return {stage:'input' as const,image:data,prompt:buildVideoPrompt(item.prompt)};
         }));

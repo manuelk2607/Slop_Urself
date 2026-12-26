@@ -163,16 +163,16 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });
 
-async function pendingOutput(t: TestContext) {
+async function pendingOutput(t: TestContext, requireFirstReview = false) {
     const directory = await mkdtemp(join(tmpdir(), 'slop-pending-review-'));
-    const id = randomUUID(), accountId = randomUUID(), jobId = randomUUID(), version = 'b'.repeat(64);
+    const id = randomUUID(), accountId = randomUUID(), secondAccountId = randomUUID(), jobId = randomUUID(), version = 'b'.repeat(64);
     const secret = 'isolated-validation-protocol-fixture-secret-only-32';
     const prompt = 'Exact reviewed fixture.';
     const image = `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/ball.png')).toString('base64')}`;
     const server = await validationModerator({
-        id, expiresAt: Date.now() + 3600_000, secret, version, directory, cases: [
+        id, expiresAt: Date.now() + 3600_000, secret, version, directory, requireFirstReview, cases: [
             { accountId, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt },
-            { accountId: randomUUID(), pixelSha256: 'a'.repeat(64), prompt }
+            { accountId: secondAccountId, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt }
         ],
         engine: {
             input: async () => ({ decision: 'allow', decodeComplete: true }),
@@ -185,10 +185,14 @@ async function pendingOutput(t: TestContext) {
     const address = server.address();
     assert.ok(address && typeof address !== 'string');
     const root = `http://127.0.0.1:${address.port}`;
-    const request = async (payload: object) => {
+    const submit = async (payload: object) => {
         const body = JSON.stringify({ jobId, accountId, validationScope: id, policyVersion: POLICY_VERSION, modelVersion: version, ...payload });
         const headers = { authorization: `Bearer ${secret}`, 'content-type': 'application/json', 'x-live-validation': id, 'x-content-sha256': hash(body) };
         const submission = await fetch(root + '/jobs/validate', { method: 'POST', headers, body });
+        return { submission, headers };
+    };
+    const request = async (payload: object) => {
+        const { submission, headers } = await submit(payload);
         assert.equal(submission.status, 202);
         const ticket = await submission.json() as { id: string };
         return { headers, poll: () => fetch(root + '/jobs/' + ticket.id, { headers }) };
@@ -199,8 +203,22 @@ async function pendingOutput(t: TestContext) {
     const output = await request({ stage: 'output', mime: 'video/mp4', video: bytes.toString('base64') });
     const path = join(directory, jobId + '.mp4');
     await until(() => readFile(path).then(file => file.equals(bytes), () => false));
-    return { directory, output, path, jobId, bytes };
+    const secondJob = randomUUID();
+    return { directory, output, path, jobId, bytes,
+        submitSecond: () => submit({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }),
+        moderateSecond: () => request({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }) };
 }
+
+test('the second comparison cannot reach input moderation until the first clip is approved', async t => {
+    const { directory, output, jobId, bytes, submitSecond, moderateSecond } = await pendingOutput(t, true);
+    assert.equal((await submitSecond()).submission.status, 503);
+    await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([
+        { jobId, sha256: hash(bytes), operatorApproved: true, reviewedAt: Date.now() }
+    ]));
+    assert.equal((await output.poll()).status, 200);
+    const second = await moderateSecond();
+    await until(async () => (await second.poll()).status === 200);
+});
 
 test('a late approval cannot release the output between cleanup runs', async t => {
     const { directory, output, path, jobId, bytes } = await pendingOutput(t);

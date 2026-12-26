@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OFFICIAL_WAN_MODEL } from '../../src/ai/official-producer.js';
-import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER } from '../../src/security/live-validation.js';
+import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, LOW_FLOW_PAIR_APPROVAL } from '../../src/security/live-validation.js';
 import { wanHealthReady, wanRuntimeReady, waitForWanActivation } from '../../tools/wan-validation-readiness.js';
 
 const revision = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
@@ -39,4 +39,10 @@ test('activation observes temporary unavailability and never retries a terminal 
     assert.equal(probes, 4);
     await assert.rejects(waitForWanActivation(async () => { ++probes; return true; }, Date.now()), /before the deadline/);
     assert.equal(probes, 4);
+});
+
+test('the two-account comparison rejects missing or previous sampling settings', () => {
+    assert.throws(() => wanHealthReady(active, LOW_FLOW_PAIR_APPROVAL, false), /flow shift/);
+    assert.throws(() => wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 5 } }, LOW_FLOW_PAIR_APPROVAL, false), /flow shift/);
+    assert.equal(wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 3 } }, LOW_FLOW_PAIR_APPROVAL, false), true);
 });

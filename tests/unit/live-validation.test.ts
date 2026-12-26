@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
-import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, validationJobs, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
+import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, SINGLE_BALL, SINGLE_BALL_APPROVAL, VALIDATION_PAIR, parseValidationCampaign, validationConfig, validationScope, validationInput, validationJobs, ValidationLedger, digest, type ValidationCampaign } from '../../src/security/live-validation';
 import { VALIDATION_PRODUCER_REVISION } from '../../src/security/live-validation';
 import { HfConnections } from '../../src/auth/huggingface';
 import { ArchiveReservations } from '../../src/storage/reservations';
@@ -131,6 +131,15 @@ test('the DPM++ comparison pins the reviewed Space and only authorizes the same 
     assert.equal(config.WAN_SPACE_REVISION, '33ab07b4fc6f975a94a84c65ad0570966347bd16');
     assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...SINGLE_BALL }]);
     assert.equal(validationScope(validationConfig(env(c), 'AB12', undefined, [c.members[0]])), undefined);
+});
+test('the new two-account comparison pins the hosted revision and binds exact fixtures to opposite creators', () => {
+    const c: ValidationCampaign = { ...campaign(), room: 'approved-pair', operatorApproval: LOW_FLOW_PAIR_APPROVAL };
+    assert.ok(parseValidationCampaign(JSON.stringify(c)));
+    assert.equal(parseValidationCampaign(JSON.stringify({ ...c, room: 'AB12' })), undefined);
+    const config = validationConfig(env(c), 'AB12', undefined, c.members);
+    assert.ok('WAN_SPACE_REVISION' in config);
+    assert.equal(config.WAN_SPACE_REVISION, '2efa97b36a4e9824934eb7b751e0d5e8eb970f07');
+    assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...SINGLE_BALL }, { ...c.members[1], ...VALIDATION_PAIR[1] }]);
 });
 test('real HTTP/Services claims require durable admission, personal scope and a reachable moderator', async t => {
     const c = campaign(), base = env(c), storage = store(), id = crypto.randomUUID(), bytes = new Uint8Array([1, 2]);

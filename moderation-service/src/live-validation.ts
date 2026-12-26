@@ -11,14 +11,14 @@ import { measureFixtureBall } from './fixture-ball-motion.js';
 interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
-interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine }
+interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine; requireFirstReview?: boolean }
 type OutputStatus = 'received' | 'review_required' | 'held' | 'failed' | 'approved' | 'review_rejected' | 'review_expired';
 type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<ReturnType<typeof measureFixtureBall>> };
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
 class ValidationRejection extends Error {
-    constructor(readonly phase: 'digest' | 'versions' | 'scope' | 'account' | 'slot' | 'prompt' | 'png' | 'pixels' | 'output') { super(phase); }
+    constructor(readonly phase: 'digest' | 'versions' | 'scope' | 'account' | 'slot' | 'prior_review' | 'prompt' | 'png' | 'pixels' | 'output') { super(phase); }
 }
 
 /** Separate, finite operator-reviewed campaign. It cannot qualify the normal
@@ -28,6 +28,7 @@ class ValidationRejection extends Error {
 export async function validationModerator(options: Options) {
     if (!uuid(options.id) || options.expiresAt <= Date.now() || options.expiresAt > Date.now() + 6 * 3600_000 || options.secret.length < 32
         || !/^[a-f0-9]{64}$/.test(options.version) || ![1, 2].includes(options.cases.length)
+        || (options.requireFirstReview && options.cases.length !== 2)
         || new Set(options.cases.map(c => c.accountId)).size !== options.cases.length
         || options.cases.some(c => !uuid(c.accountId) || !/^[a-f0-9]{64}$/.test(c.pixelSha256) || !c.prompt || c.prompt.length > 512)) throw Error('Bounded validation configuration required');
     await mkdir(options.directory, { recursive: true, mode: 0o700 });
@@ -49,6 +50,7 @@ export async function validationModerator(options: Options) {
         bindings.exec('ALTER TABLE output_receipts ADD COLUMN request_digest TEXT');
     const allowedJob = bindings.prepare('SELECT 1 FROM inputs WHERE job=? AND allowed=1');
     const getReceipt = bindings.prepare('SELECT status, received_at, request_digest FROM output_receipts WHERE job=?');
+    const approvedOutput = bindings.prepare("SELECT 1 FROM inputs JOIN output_receipts USING(job) WHERE account=? AND status='approved'");
     const recordOutput = (job: string, status: OutputStatus, previous: 'received' | 'review_required',
         evidence?: OutputEvidence) => {
         bindings.prepare(`UPDATE output_receipts SET status=?, updated_at=?,
@@ -78,6 +80,8 @@ export async function validationModerator(options: Options) {
     const authorized = async (data: Payload, bind = false) => {
         if (!active() || data.validationScope !== options.id || !uuid(data.jobId)) throw new ValidationRejection('scope');
         const input = options.cases.find(c => c.accountId === data.accountId); if (!input) throw new ValidationRejection('account');
+        if (options.requireFirstReview && input !== options.cases[0] && !approvedOutput.get(options.cases[0].accountId))
+            throw new ValidationRejection('prior_review');
         const existing = bindings.prepare('SELECT job,allowed FROM inputs WHERE account=?').get(input.accountId) as { job: string; allowed: number } | undefined;
         if (existing && existing.job !== data.jobId) throw new ValidationRejection('slot');
         if (data.stage === 'input') {
