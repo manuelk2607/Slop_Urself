@@ -1,5 +1,47 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Synthetische Prüfung des Ausgabepfads
+
+- Der bereits veröffentlichte Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`
+  hält die allgemeine KI-Generierung weiter gesperrt. Kein neuer Wan-
+  oder GPU-Auftrag. Im fixierten Safari-Tab war die alte Spielsitzung
+  abgelaufen. Die neue Achtstundenfrist beginnt bei einer frischen
+  Worlds-Anmeldung eines bereits zugeordneten Kontos. Safari hat beide
+  fixierten Spieltabs in getrennten Profilfenstern geöffnet. Das reguläre
+  Testprofil zeigt ebenfalls die Worlds-Anmeldung.
+- Der echte begrenzte Prüfdienst hat einen synthetischen Ball und anschließend
+  einen per FFmpeg erzeugten 5,041667-Sekunden-Clip erfolgreich über öffentliches
+  HTTPS verarbeitet. Alle 121 Frames wurden geprüft. Der Clip blieb bei
+  `review_required`, auch beim erneuten Abruf. Fehlende Authentifizierung und
+  ein falscher Prüfumfang wurden abgewiesen. Die Datei war öffentlich nicht
+  abrufbar. Die Bewegungsmessung fand zwei beabsichtigte Hüpfer von je einem
+  halben Balldurchmesser. Drei kostenlose Gemini-Anfragen erhielten HTTP 200.
+  Kein Spielermedium, keine Veröffentlichung und keine allgemeine Qualifikation.
+- Der erste Versuch erreichte den registrierten Quick Tunnel wegen DNS
+  nicht und bestand über Loopback. Eine getrennte, zweiminütige Probe
+  zeigte anfangs NXDOMAIN, öffentliche A-Einträge ab 15 Sekunden und
+  HTTP 204 über den lokalen Resolver nach 90 und 120 Sekunden. Bei der
+  erfolgreichen HTTPS-Prüfung wartete der Client auf den öffentlichen
+  A-Eintrag. Der frühere 530-Untercode bleibt unbekannt. Das ist ein
+  erfolgreicher Einzeltest und keine zugesicherte Gateway-Verfügbarkeit.
+- Der Wan-Testzweig enthält `ff1d882`. Nur wenn das authentifizierte
+  Gateway für denselben Auftrag und Digest das Fehlen eines Eingangs
+  bestätigt, darf der Worker die fertige Datei einmal erneut zur Prüfung
+  senden. Ein gewöhnliches 404 erzeugt keine Übertragung. Die Absicht
+  wird vorher dauerhaft vermerkt. Bei vorhandenem Auftrag wird nur
+  abgefragt. Sichtprüfung und GPU-Sperre bleiben vorgeschaltet. 17
+  Moderations-/Journaltests, 15 Tests der begrenzten Freigabe, 48
+  Prüfdiensttests, beide Builds, der Wrangler-Trockenlauf mit aktiver
+  KI-Sperre und der workerd-Lauf bestanden.
+  [Kandidaten-CI 51919830290](https://github.com/manuelk2607/Slop_Urself/actions/runs/51919830290)
+  prüft den gepushten Commit. Keine Kandidaten-Veröffentlichung.
+- Nächster Schritt für eine reale Probe: CI abschließen, beide
+  Worlds-/HF-Sitzungen und die dauerhaft erreichbare Prüfadresse vor
+  dem Start bestätigen, dann nach ausdrücklicher Freigabe für einen neuen
+  GPU-Auftrag einen synthetischen DPM++-Clip prüfen. Qualitätsabnahme
+  für Spielermedien und eine vollständige echte Zwei-Spieler-KI-Partie
+  stehen weiterhin aus.
+
 ## 26. Dezember 2026 – Verlorene Bestätigung der Inhaltsprüfung
 
 - Regressionen belegen zwei Fehler im Übergang zur dauerhaften Prüfung.
