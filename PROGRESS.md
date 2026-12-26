@@ -1,5 +1,30 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Lokale Bild- und Videoframe-Vorprüfung (M02/M03)
+
+- NotSoSafety Vision Small INT8 aus der unveränderlichen Revision
+  `464bc137a3a4dabc3231fb7af5e83a81840436df` geprüft. Die 106.741.749 Bytes
+  des ONNX-Modells stimmen mit dem veröffentlichten SHA-256
+  `67f9ef1542993d41330812685106631a168ae27dc03af8dda3cdb52e64f19880`
+  überein. Das Modellrepository nennt Apache 2.0. Die lokale Vorprüfung
+  verwendete ONNX Runtime 1.25.0, zwei CPU-Threads und die dokumentierte
+  RGB-Vorverarbeitung. [Modellkarte](https://huggingface.co/NotSoCompany/notsosafety-vision-small/blob/464bc137a3a4dabc3231fb7af5e83a81840436df/README.md)
+- Zehn harmlose synthetische Bilder und drei lokal erzeugte MP4-Clips
+  (je 640 × 640, 5,04 Sekunden) geprüft. Pro Clip wurden alle 121
+  unterschiedlichen Frames decodiert und ausgewertet. Messzeiten inklusive
+  Decodierung und Vorverarbeitung: 21,016, 20,936 und 20,996 Sekunden.
+  Keine der gemessenen Schadenskategorien überschritt die
+  Modellschwelle. Die Familienzeichnung löste als Einzelbild und Video
+  den Hinweis auf ein mögliches Kind aus. Das ist ein Hinweis für weitere
+  Prüfung ohne Schädlichkeitsurteil.
+- Die Messung belegt den Durchsatz für eine mögliche lokale Vorprüfung
+  auf diesem Mac. Es fehlen repräsentative rechtmäßige Zurückhaltefälle,
+  Qualitätsnachweis, Bild-Prompt-Kontext und Latenz auf einem kostenlosen
+  Produktionshost. Der Hersteller schließt den alleinigen Einsatz zum
+  Kinderschutz aus. Das Modell wurde nicht in den Freigabepfad eingebaut.
+  Keine Spielermedien, keine externen Inferenzanfragen und kein GPU-Auftrag.
+  Messskript und Rohbericht liegen in `/private/tmp/slop-vision-small/`.
+
 ## 26. Dezember 2026 – Nächste Wan-Testpartie vorbereitet
 
 - `eaeba7a` trennt den unveränderlichen Checkpoint-Wert für Flow Shift
