@@ -1,5 +1,93 @@
 # Slop Urself – Worlds-Integration
 
+## 26. Dezember 2026 – Nächste Wan-Testpartie vorbereitet
+
+- `eaeba7a` trennt den unveränderlichen Checkpoint-Wert für Flow Shift
+  (5) von der Inferenz (3). Der Vergleich hält DPM++, Seed, 28 Schritte,
+  Guidance 6,5 und Ausgabe bei 512 × 512 mit 121 Frames bei 24 fps
+  konstant. Mit Diffusers 0.42.1 und PyTorch 2.11.0 sank der auf CPU
+  verifizierte Sigma-Wert an Schritt 14 von 0,8331 auf 0,7496.
+  Ob Wan dadurch die geforderte Bewegung besser erzeugt, ist offen.
+- Der kostenlose Test-Space meldet die neue Revision
+  `2efa97b36a4e9824934eb7b751e0d5e8eb970f07`, den geladenen festgelegten
+  Modellstand `b8fff7315c768468a5333511427288870b2e9635`, Flow Shift 3,
+  `preparationOnly: true` und `generationAvailable: false`. Alle neun
+  veröffentlichten Quelldateien wurden mit dem Paket verglichen. Keine
+  lokalen Modelldownloads und kein neuer GPU-Auftrag.
+- `573e653` bindet beide Aufträge automatisch an den ersten dauerhaft
+  bestätigten Prüfraum. `f43be11` bindet die neue Testpartie an exakt diesen
+  Producer-Stand und die zwei festen Fälle: Ball mit zwei Hüpfern zuerst
+  über Manuel2607, Würfel über Manuel260702. Der Moderator blockiert den
+  zweiten Auftrag bis zur bestätigten ersten Ausgabe. Jeder Auftrag
+  bleibt auf höchstens 120 Gratissekunden, eine Einreichung und das
+  eigene HF-Konto beschränkt. Keine vorherige Freigabe auf diese Version
+  übertragen. Der Code liegt auf `codex/wan-low-resolution-flow-shift`.
+- Beide exakten synthetischen Eingaben bestanden die kostenlose
+  Gemini-Eingabeprüfung (zwei Anfragen). Unauthentifizierte Zugriffe,
+  ungültige Prüfsummen, unqualifizierter Produktionsmodus und ein
+  defektes Video scheiterten vor dem Modell. Der Prüfbericht liegt lokal
+  unter `.local/audit-tests/live-qualification-f2cd25bb-ba14-4099-ac3f-d8b81712cd78/report.json`
+  im Kandidaten-Checkout. Das qualifiziert keine Moderation für fremde
+  Uploads.
+- Lokal bestanden 328 App-Tests (ein übersprungener Test), 49
+  Moderationstests, 46 Producer-Tests, Builds, Worker-Typprüfung und
+  der Workerd-Test der neuen Zweierpartie mit simulierten Anbietern. Die
+  Chromium-, WebKit- und Safety-CI
+  [51962557725](https://github.com/manuelk2607/Slop_Urself/actions/runs/51962557725)
+  bestand für den Scheduler-Commit. Die
+  [CI für `f43be11`](https://github.com/manuelk2607/Slop_Urself/actions/runs/51988817703)
+  läuft noch.
+- Produktion meldet weiterhin Worker
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` und `generationBlocked: true`.
+  Nächster Schritt nach Freigabe und grüner Kandidaten-CI: bestehende
+  Worlds-/HF-Sitzungen und beide Gratisbudgets prüfen, die genaue Testpartie
+  kurz aktivieren und den Ball einmal ausführen. Erst nach geprüfter
+  sichtbarer Bewegung und freigegebener Ausgabe folgt der Würfel im selben
+  Raum. Beide Kontingente jeweils davor und danach erfassen. Für die
+  allgemeine Freigabe bleibt die qualifizierte Moderation für Spielermedien
+  offen.
+
+## 26. Dezember 2026 – Erneuter einzelner Ball-Live-Test
+
+- Betreiber hat genau einen neuen Auftrag für das bereits geprüfte
+  synthetische Ballmotiv über Manuel2607 genehmigt. Obergrenze 120
+  kostenlose ZeroGPU-Sekunden. Manuel260702 bleibt Beobachter. Safari
+  zeigte beide verknüpften Spielprofile in derselben klassischen Lobby.
+  Beide persönlichen HF-Konten zeigten vor dem Auftrag 300 von
+  300 GPU-Sekunden.
+- Authentifizierter Bereitschaftscheck des befristeten Prüfgateways über
+  öffentliches HTTPS und der Cloudflare-Trockenlauf aus `fd8840b` bestanden.
+  Der Cloudflare-Zugang ist gültig. WebKit, Chromium und Safety-CPU
+  bestanden. HF bestätigte den laufenden, exakt gepinnten Wan-Space auf
+  `zero-a10g`. Der befristete Worker `8637248e-33c3-4ae3-93bc-245e1b4f1375`
+  wurde nach der Bereitstellung über `/api/release` verifiziert. Die
+  öffentliche Konfiguration meldet weiterhin `generationBlocked: true`.
+- Der synthetische Ball wurde einmal im Spiel abgesendet. Beide Safari-
+  Profile zeigten die laufende KI-Berechnung. Das Gateway erhielt nach
+  bestandener Eingabeprüfung genau eine Ausgabe. Automatisch geprüft
+  wurden alle 121 Frames (H.264, yuv420p, 5,041667 Sekunden). Der zuvor
+  fehlerhafte Ausgabetransport bis zur Sichtprüfung hat damit real
+  funktioniert. Das Video bleibt bis zum Sichtentscheid zurückgehalten.
+- Die Bewegungsmessung verfolgte den Ball in 121/121 Frames. Sie fand
+  1,90 Prozent vertikale und 2,53 Prozent horizontale Bewegung und null
+  abgeschlossene Hüpfer. Die veröffentlichungsrelevante Prompt-Treue ist
+  für diesen Fall nicht erreicht. Ein sichtbarer Kontaktabzug bestätigte
+  das weitgehend statische Motiv. Keine weitere Einreichung.
+- Der Betreiber hat den genauen Clip zur Testwiedergabe freigegeben. Die
+  geprüfte Datei wurde privat gespeichert; ohne Anmeldung lieferte die
+  Video-Route HTTP 401. Der Betreiber bestätigte Wiedergabe und Wertung.
+  Neon bestätigte `GAME_OVER`, zwei Spieler, eine Runde, eine Stimme,
+  fünf Punkte und den Archiveintrag für genau dieses Video.
+- Manuel2607 sank von 300 auf 213 Sekunden, Manuel260702 blieb bei 300.
+  Damit sind für diesen Lauf 87 Sekunden auf dem erzeugenden Konto belegt.
+  Es gab keinen zweiten Auftrag in dieser Runde.
+- Der stabile Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` ist nach dem
+  Test wieder bestätigt. HF steht wieder auf Vorbereitungsmodus. Die
+  allgemeine Generierung blieb gesperrt. Nach diesem Test gab es eine Pause.
+  Bei Fortsetzung bleiben bessere Prompt-Treue, qualifizierte Moderation
+  für Spielerbilder und Videos sowie eine Partie mit zwei echten
+  Generierungen offen.
+
 ## 26. Dezember 2026 – Prüfgateway vor der GPU-Zuteilung
 
 - Der bisherige Bereitschaftstest war Teil des Lobby-Starts. Bei einem
@@ -21,7 +109,7 @@
   `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
 - `fd8840b` ist gepusht. Die neue
   [Kandidaten-CI 51952777733](https://github.com/manuelk2607/Slop_Urself/actions/runs/51952777733)
-  war beim Check noch aktiv. Die kostenlose HF-Laufzeit mit Revision
+  bestand in Chromium, WebKit und Safety-CPU. Die kostenlose HF-Laufzeit mit Revision
   `33ab07b4fc6f975a94a84c65ad0570966347bd16` meldet `RUNNING`,
   das festgelegte Wan-Modell und den DPM++-Solver. Die serverseitige
   Prüfung bestätigte 28 Schritte, 121 Frames bei 24 Bildern pro Sekunde,
