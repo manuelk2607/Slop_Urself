@@ -34,11 +34,25 @@
   der Workerd-Test der neuen Zweierpartie mit simulierten Anbietern. Die
   Chromium-, WebKit- und Safety-CI
   [51962557725](https://github.com/manuelk2607/Slop_Urself/actions/runs/51962557725)
-  bestand für den Scheduler-Commit. Die
-  [CI für `f43be11`](https://github.com/manuelk2607/Slop_Urself/actions/runs/51988817703)
-  läuft noch.
+  bestand für den Scheduler-Commit. Im Lauf
+  [51988817703](https://github.com/manuelk2607/Slop_Urself/actions/runs/51988817703)
+  stürzte Node 24.24.0 auf Intel-macOS vor dem Browserstart bei den
+  PGlite-Unit-Tests im V8-WebAssembly-Wrapper ab. Safety-CPU bestand.
+  [Node.js #66366](https://github.com/nodejs/node/issues/66366) dokumentiert
+  einen verwandten Absturz, dessen V8-Korrektur in der 26er-Reihe vorliegt.
+  `83ddfca` verwendet Node 26 für den macOS-WebKit-Job. Linux bleibt bei
+  Node 24, die Testabdeckung ist dieselbe. Die
+  [neue CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984)
+  läuft, Safety-CPU ist grün. Lokal bestanden unter Node 26.15.0 die
+  328 Unit-Tests (ein Skip), der Build und alle Workerd-Integrationen vor
+  dem Browserstart. Das lokal installierte Playwright-WebKit beendete
+  sich auf diesem Mac beim Start mit SIGABRT. Der native WebKit-Nachweis
+  bleibt deshalb beim noch laufenden GitHub-Job. Der Wrangler-Trockenlauf
+  des Kandidaten bestand.
 - Produktion meldet weiterhin Worker
   `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` und `generationBlocked: true`.
+  Die Cloudflare-CLI bestätigte mit dem vorhandenen lokalen Profil auch
+  die aktive 100-Prozent-Zuweisung an diese Worker-Version.
   Nächster Schritt nach Freigabe und grüner Kandidaten-CI: bestehende
   Worlds-/HF-Sitzungen und beide Gratisbudgets prüfen, die genaue Testpartie
   kurz aktivieren und den Ball einmal ausführen. Erst nach geprüfter
