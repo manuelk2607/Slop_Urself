@@ -178,7 +178,9 @@ class OfficialTests(unittest.TestCase):
         self.assertEqual(sum(f['bytes'] for f in lock['files']),34201418400)
         self.assertEqual(lock['declaredLicense'],'apache-2.0')
         self.assertEqual(lock['inferenceScheduler'], 'DPMSolverMultistepScheduler')
-        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(inferenceScheduler='UniPCMultistepScheduler'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(vaeDtype='bfloat16'),lambda d:d.update(denoiserDtype='float32'),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
+        self.assertEqual(lock['flowShift'], 5)
+        self.assertEqual(lock['inferenceFlowShift'], 3)
+        for change in [lambda d:d.update(inferencePipeline='WanPipeline'),lambda d:d.update(inferenceScheduler='UniPCMultistepScheduler'),lambda d:d.update(steps=4),lambda d:d.update(negativePrompt=''),lambda d:d.update(vaeDtype='bfloat16'),lambda d:d.update(denoiserDtype='float32'),lambda d:d.update(inferenceFlowShift=5),lambda d:d.update(flowShift=3),lambda d:d.update(inferenceSizes=[[640,640]]),lambda d:d.update(revision='main'),lambda d:d['files'][0].update(path='../escape.json'),lambda d:d['files'].append(d['files'][0])]:
             bad=copy.deepcopy(lock);change(bad)
             with tempfile.TemporaryDirectory() as directory:
                 path=Path(directory)/'lock.json';path.write_text(json.dumps(bad))
@@ -193,7 +195,7 @@ class OfficialTests(unittest.TestCase):
             self.assertIs(official.create_inference_scheduler(), scheduler.return_value)
         scheduler.assert_called_once_with(num_train_timesteps=1000, prediction_type='flow_prediction',
             algorithm_type='dpmsolver++', solver_order=2, solver_type='midpoint', use_flow_sigmas=True,
-            flow_shift=5.0, final_sigmas_type='zero', use_dynamic_shifting=False)
+            flow_shift=3.0, final_sigmas_type='zero', use_dynamic_shifting=False)
 
     def test_ti2v_inference_requires_image_support_before_allocation(self):
         from types import SimpleNamespace
@@ -264,6 +266,7 @@ class OfficialTests(unittest.TestCase):
         class DPMSolverMultistepScheduler:
             pass
         scheduler = DPMSolverMultistepScheduler()
+        scheduler.config = SimpleNamespace(flow_shift=3.0)
         pipe = SimpleNamespace(vae=vae, scheduler=scheduler, transformer=SimpleNamespace(dtype=dtype.bfloat16), to=Mock())
         diffusers = SimpleNamespace(
             DPMSolverMultistepScheduler=Mock(return_value=scheduler),
@@ -286,6 +289,10 @@ class OfficialTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError,'Inference scheduler drift'):
                     official.load_pipeline(path)
                 pipe.scheduler = scheduler
+                scheduler.config.flow_shift = 5.0
+                with self.assertRaisesRegex(ValueError,'Inference scheduler drift'):
+                    official.load_pipeline(path)
+                scheduler.config.flow_shift = 3.0
                 vae.dtype = dtype.bfloat16
                 with self.assertRaisesRegex(ValueError,'Inference precision drift'):
                     official.load_pipeline(path)

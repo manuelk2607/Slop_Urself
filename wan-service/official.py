@@ -10,7 +10,8 @@ MODEL_REVISION = "b8fff7315c768468a5333511427288870b2e9635"
 INFERENCE_STEPS = 28
 GUIDANCE_SCALE = 6.5
 INFERENCE_SCHEDULER = "DPMSolverMultistepScheduler"
-FLOW_SHIFT = 5.0
+CHECKPOINT_FLOW_SHIFT = 5.0
+INFERENCE_FLOW_SHIFT = 3.0
 INFERENCE_SIZES = {(832, 624): (640, 480), (624, 832): (480, 640), (640, 640): (512, 512)}
 NEGATIVE_PROMPT = "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark"
 
@@ -20,10 +21,11 @@ def manifest(path=ROOT / "official-model-lock.json"):
     if (lock.get("schema"), lock.get("id"), lock.get("revision"), lock.get("declaredLicense"),
             lock.get("pipeline"), lock.get("scheduler"), lock.get("flowShift"), lock.get("frames"),
             lock.get("fps"), lock.get("steps"), lock.get("guidanceScale"), lock.get("gpuSize"), lock.get("maxGpuSeconds")) != (
-            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", FLOW_SHIFT, 121, 24, INFERENCE_STEPS, GUIDANCE_SCALE, "large", 120):
+            1, MODEL_ID, MODEL_REVISION, "apache-2.0", "WanPipeline", "UniPCMultistepScheduler", CHECKPOINT_FLOW_SHIFT, 121, 24, INFERENCE_STEPS, GUIDANCE_SCALE, "large", 120):
         raise ValueError("Official recipe drift")
     if (lock.get("inferencePipeline") != "WanImageToVideoPipeline"
             or lock.get("inferenceScheduler") != INFERENCE_SCHEDULER
+            or lock.get("inferenceFlowShift") != INFERENCE_FLOW_SHIFT
             or (lock.get("vaeDtype"), lock.get("denoiserDtype")) != ("float32", "bfloat16")
             or lock.get("negativePrompt") != NEGATIVE_PROMPT
             or lock.get("inferenceSizes") != [list(size) for size in INFERENCE_SIZES.values()]):
@@ -81,7 +83,7 @@ def verify_directory(directory, lock):
     scheduler = json.loads((root / "scheduler/scheduler_config.json").read_text())
     if (scheduler.get("_class_name"), scheduler.get("flow_shift"), scheduler.get("num_train_timesteps"),
             scheduler.get("prediction_type"), scheduler.get("use_flow_sigmas")) != (
-            "UniPCMultistepScheduler", FLOW_SHIFT, 1000, "flow_prediction", True):
+            "UniPCMultistepScheduler", CHECKPOINT_FLOW_SHIFT, 1000, "flow_prediction", True):
         raise ValueError("Scheduler drift")
     return root
 
@@ -112,11 +114,11 @@ def validate_image_pipeline(pipe):
 
 def create_inference_scheduler():
     from diffusers import DPMSolverMultistepScheduler
-    # Wan's native image-to-video runner also offers DPM++. This candidate
-    # changes only the solver at the same seed, dimensions and step count.
+    # Keep the previous DPM++ settings and change only the flow shift.
+    # Diffusers recommends lower shift values at these output resolutions.
     return DPMSolverMultistepScheduler(num_train_timesteps=1000, prediction_type="flow_prediction",
         algorithm_type="dpmsolver++", solver_order=2, solver_type="midpoint", use_flow_sigmas=True,
-        flow_shift=FLOW_SHIFT, final_sigmas_type="zero", use_dynamic_shifting=False)
+        flow_shift=INFERENCE_FLOW_SHIFT, final_sigmas_type="zero", use_dynamic_shifting=False)
 
 
 def load_pipeline(directory):
@@ -135,7 +137,8 @@ def load_pipeline(directory):
     pipe = WanImageToVideoPipeline.from_pretrained(str(root), vae=vae, scheduler=scheduler,
                                                    torch_dtype=torch.bfloat16, **local_weights)
     validate_image_pipeline(pipe)
-    if pipe.scheduler is not scheduler or type(pipe.scheduler).__name__ != INFERENCE_SCHEDULER:
+    if (pipe.scheduler is not scheduler or type(pipe.scheduler).__name__ != INFERENCE_SCHEDULER
+            or scheduler.config.flow_shift != INFERENCE_FLOW_SHIFT):
         raise ValueError("Inference scheduler drift")
     # ZeroGPU CUDA emulation at startup; no dynamically fetched AOTI/LoRA code.
     pipe.to("cuda")

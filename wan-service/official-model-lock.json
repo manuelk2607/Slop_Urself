@@ -10,6 +10,7 @@
   "scheduler": "UniPCMultistepScheduler",
   "inferenceScheduler": "DPMSolverMultistepScheduler",
   "flowShift": 5,
+  "inferenceFlowShift": 3,
   "frames": 121,
   "fps": 24,
   "steps": 28,

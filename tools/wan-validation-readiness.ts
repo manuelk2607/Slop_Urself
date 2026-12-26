@@ -13,7 +13,7 @@ export interface WanHealth {
     preparationOnly?: boolean;
     generationAvailable?: boolean;
     revision?: string;
-    recipe?: { inferenceScheduler?: string; guidanceScale?: number; steps?: number; frames?: number; fps?: number };
+    recipe?: { inferenceScheduler?: string; inferenceFlowShift?: number; guidanceScale?: number; steps?: number; frames?: number; fps?: number };
     gpuBudget?: { size?: string; decoratorSeconds?: number; quotaSeconds?: number };
 }
 
@@ -34,6 +34,9 @@ export function wanHealthReady(health: WanHealth | null, approval: ValidationCam
             throw new Error('The active runtime does not use the fixed higher-guidance recipe');
         if (approval === DPM_BALL_APPROVAL && recipe.inferenceScheduler !== DPM_BALL_SCHEDULER)
             throw new Error('The active runtime does not use the fixed DPM++ scheduler');
+        // Older reports did not expose this field; their revision is still pinned.
+        if (approval === DPM_BALL_APPROVAL && recipe.inferenceFlowShift !== undefined && recipe.inferenceFlowShift !== 5)
+            throw new Error('The active runtime does not use the previously approved flow shift');
     }
     const budget = health.gpuBudget;
     if (budget?.size !== 'large' || budget.quotaSeconds !== 120 || ![80, 120].includes(budget.decoratorSeconds ?? 0))

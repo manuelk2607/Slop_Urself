@@ -25,6 +25,8 @@ test('Wan activation requires the live model, exact solver, bounded budget and a
     assert.equal(wanHealthReady({ ...active, modelLoaded: false }, DPM_BALL_APPROVAL, false), false);
     assert.equal(wanHealthReady(active, DPM_BALL_APPROVAL, false), true);
     assert.throws(() => wanHealthReady({ ...active, recipe: { ...recipe, inferenceScheduler: 'UniPCMultistepScheduler' } }, DPM_BALL_APPROVAL, false), /DPM\+\+ scheduler/);
+    assert.equal(wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 5 } }, DPM_BALL_APPROVAL, false), true);
+    assert.throws(() => wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 3 } }, DPM_BALL_APPROVAL, false), /flow shift/);
     assert.throws(() => wanHealthReady({ ...active, revision: 'a'.repeat(40) }, DPM_BALL_APPROVAL, false), /fixed Wan model/);
     assert.throws(() => wanHealthReady({ ...active, gpuBudget: { ...active.gpuBudget, quotaSeconds: 121 } }, DPM_BALL_APPROVAL, false), /120 ZeroGPU seconds/);
 });
