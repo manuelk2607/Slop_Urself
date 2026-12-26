@@ -17,13 +17,19 @@
   beide Builds, der Wrangler-Trockenlauf und workerd mit simulierten
   Anbietern. Ein zusätzlicher Test bestätigte den Wiederabruf bei HTTP 530
   mit einem POST und anschließendem GET auf die bestehende Prüfreferenz.
-- `1206195` ist im stabilen Entwicklungszweig. `615c2de` enthält die
-  entsprechende Korrektur im Wan-Testzweig, dort mit 48 bestandenen
-  Prüfdiensttests. Die beiden GitHub-Testläufe
-  [51861854900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861854900)
-  und [51861976960](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861976960)
-  überprüfen dieselben Stände. Das Spiel läuft bis zur Veröffentlichung
-  auf `068d0d40-eabf-4bc4-8aaa-6ab34cf20780`.
+- `1206195` ist auf `main` und auf Cloudflare zu 100 Prozent als
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` aktiv. Die
+  [Release-CI 51861854900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861854900)
+  bestand in Chromium, WebKit und Safety-CPU, ebenso 20 Produktionsprüfungen
+  und die Ablehnung eines unsignierten Worlds-Abmeldeaufrufs. Keine
+  Schemaänderung. Die Produktionssperre und der HF-Vorbereitungsmodus sind
+  aktiv. Der Vorgänger `068d0d40-eabf-4bc4-8aaa-6ab34cf20780` ist das Rollback-Ziel.
+- `615c2de` enthält die Korrektur im Wan-Testzweig. Dort bestanden 48
+  Prüfdiensttests. `dad154a` korrigiert die Bedienung und prüft Quittungen
+  in zwei Browser-Tests. Die vollständige
+  [Kandidaten-CI 51863292175](https://github.com/manuelk2607/Slop_Urself/actions/runs/51863292175)
+  bestand in Chromium, WebKit und Safety-CPU. Der Kandidat wurde nicht
+  veröffentlicht. Kein weiterer GPU-Auftrag.
 
 ## 25. Dezember 2026 – Längere Spielsitzung für verknüpfte Worlds-Konten
 
