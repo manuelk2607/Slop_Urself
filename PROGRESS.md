@@ -1,5 +1,20 @@
 # Slop Urself – Worlds-Integration
 
+## 27. Dezember 2026 – Wan-Bereitschaft sicher weiterprüfen
+
+- `170b1ca` auf `codex/wan-low-resolution-flow-shift` erhöht die Wartefrist
+  für den beobachteten Kaltstart von drei auf fünf Minuten, begrenzt durch
+  das unveränderte Ablaufdatum der Freigabe. `--resume-acknowledged-activation`
+  prüft dieselbe bestätigte Aktivierung lesend weiter. Geänderte HF-Flags,
+  fehlende Quittung oder falscher Modellstand stoppen die Prüfung. Die
+  abschließende Prüfung bestätigt auch den öffentlichen Worker und das
+  autorisierte Moderationsgateway erneut.
+- Build und 23 gezielte Tests bestanden. Ein CLI-Test mit simulierten
+  Endpunkten bestätigte, dass die Wiederaufnahme keine HF-Schreibanfrage
+  sendet und zurückgesetzte Flags sowie eine unbestätigte Quittung abweist.
+  Safari weiter ohne erreichbare Spielsitzungen. Der Wan-Space ist im
+  Vorbereitungsmodus und die reguläre Produktion bleibt gesperrt.
+
 ## 27. Dezember 2026 – Freigegebene Wan-Testpartie wieder aufgenommen
 
 - Beide Worlds-Profile in derselben klassischen Safari-Lobby bestätigt.
