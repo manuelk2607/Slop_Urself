@@ -1,5 +1,37 @@
 # Slop Urself – Worlds-Integration
 
+## 27. Dezember 2026 – Freigegebene Wan-Testpartie wieder aufgenommen
+
+- Beide Worlds-Profile in derselben klassischen Safari-Lobby bestätigt.
+  Das persönliche HF-Konto Manuel2607 zeigte 213 von 300 Gratissekunden,
+  Manuel260702 zeigte 300 von 300. Die vorangegangene Testfreigabe gilt
+  für dieselben synthetischen Eingaben und maximal 120 Gratissekunden je
+  Profil. `51991698274` für `main` und der exakte Kandidatenlauf
+  `51989529984` sind grün.
+- Das bisherige Fenster lief ohne Aktivierung oder Aufträge ab. Das neue
+  Fenster nutzte Kandidat `83ddfca` und unveränderte Prüffälle. Das
+  HTTPS-Prüfgateway antwortete authentifiziert mit HTTP 200 und anonym
+  mit HTTP 401. Die temporäre Worker-Version war
+  `17fb31fb-9846-4700-b83d-9066a2713c31`.
+- HF bestätigte den Neustart auf kostenlosem ZeroGPU, das geladene gepinnte
+  Modell und das korrekte Rezept. Die erste dreiminütige Beobachtungsfrist
+  lief während `RUNNING_APP_STARTING` ab. Die Folgeprüfung bestätigte dieselbe
+  Aktivierung ohne erneute Schreibanfrage. Anschließend lieferte Cloudflare
+  die neue Worker-Version mit weiterhin öffentlich gesperrter KI aus.
+- Beim Browserzugriff direkt danach verlor Codex beide Safari-Fenster.
+  Vor dem Routen war der Browser zuletzt vor dem HF-Neustart geprüft worden.
+  Es gab keinen Start-Klick, keine Einreichung und keinen GPU-Auftrag.
+  Lokales Journal: keine Eingaben, Moderationsjobs oder Ausgabequittungen.
+  Auch die gefilterten Raumereignisse enthalten keinen Generierungsstart.
+  Die reguläre Version `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` ist wieder
+  aktiv und die KI bleibt öffentlich gesperrt. Der neu gestartete HF-Producer
+  meldet ein geladenes Modell im Vorbereitungsmodus und gesperrte Generierung.
+- Nächster Schritt: beide Safari-Lobbys nach bestätigtem HF-Neustart live
+  prüfen, erst dann den begrenzten Worker routen und genau einmal den Ball
+  einreichen. Private Laufbelege stehen unter dem Pfad, auf den
+  `.local/live-validation/low-flow-pair-resumed.json` im Kandidaten-Checkout
+  zeigt. Keine unklare oder bereits angenommene Einreichung wiederholen.
+
 ## 26. Dezember 2026 – Freigabe für die begrenzte Wan-Testpartie
 
 - Betreiber genehmigt die beiden vorgelegten synthetischen Testaufträge
