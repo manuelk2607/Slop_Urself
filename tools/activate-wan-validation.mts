@@ -6,12 +6,13 @@ import { gitMainRevision } from '../src/ai/provider-trust.js';
 import { WORLDS_PRODUCTION_ORIGIN } from '../src/auth/worlds-production.js';
 import { releaseId } from '../src/security/release.js';
 import { boundedJson } from '../src/server/body.js';
-import { wanHealthReady, wanRuntimeReady, waitForWanActivation, type WanHealth, type WanRuntime } from './wan-validation-readiness.js';
+import { acknowledgedWanActivation, WAN_STARTUP_WAIT_MS, wanHealthReady, wanRuntimeReady, waitForWanActivation, type WanHealth, type WanRuntime } from './wan-validation-readiness.js';
 const pair = process.argv.includes('--activate-approved-two-video-window');
 const ball = process.argv.includes('--activate-approved-one-ball-window');
 const guidance = process.argv.includes('--activate-approved-ball-guidance-window');
 const dpm = process.argv.includes('--activate-approved-ball-dpm-window');
 const lowFlowPair = process.argv.includes('--activate-approved-low-flow-pair-window');
+const resume = process.argv.includes('--resume-acknowledged-activation');
 if ([pair, ball, guidance, dpm, lowFlowPair].filter(Boolean).length !== 1) throw Error('Explicit bounded free validation approval required');
 const flag = process.argv.indexOf('--campaign'), file = resolve(process.argv[flag + 1] || '');
 if (flag < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected the reviewed local campaign file');
@@ -59,25 +60,36 @@ async function probe(preparation: boolean) {
     }
     return wanHealthReady(await boundedJson(health, 8192) as WanHealth | null, requiredApproval, preparation);
 }
-if (!await probe(true)) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
 if ((await readGame('/api/release') as { release?: string }).release !== rollbackRelease)
     throw Error('The production Worker changed before activation');
-const requestedAt = Date.now();
-if (campaign.expiresAt < requestedAt + 20 * 60_000) throw Error('The reviewed test window will expire before deployment');
+if (campaign.expiresAt < Date.now() + 20 * 60_000) throw Error('The reviewed test window will expire before deployment');
 // A local exclusive receipt also stops an interrupted command being blindly
 // repeated. Inspect HF flags/runtime and this receipt after an uncertain result.
 const receipt = resolve(dirname(file), 'activation.json');
-const activation = { campaign: campaign.id, campaignSha256: await digest(source), revision: main, rollbackRelease, requestedAt,
-    expiresAt: campaign.expiresAt, maximumVideos, gpuRequests: 0 };
-await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: false, runtimeReady: false }, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
+const identity = { campaign: campaign.id, campaignSha256: await digest(source), revision: main, rollbackRelease,
+    expiresAt: campaign.expiresAt, maximumVideos };
 const flags = { WAN_VALIDATION_CAMPAIGN_ID: campaign.id, WAN_VALIDATION_EXPIRES_AT: String(Math.floor(campaign.expiresAt / 1000)), WAN_PREPARATION_ONLY: 'no' };
-for (const [key, value] of Object.entries(flags)) {
-    await (await api('/variables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }) })).body?.cancel();
+async function checkAppliedFlags() {
+    const applied = await (await api('/variables')).json() as Record<string, { value?: string }>;
+    if (Object.entries(flags).some(([key, value]) => applied[key]?.value !== value)) throw Error('The approved Wan activation flags changed');
 }
-await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: true, runtimeReady: false }, null, 2) + '\n', { mode: 0o600 });
-await waitForWanActivation(() => probe(false), Math.min(Date.now() + 180_000, campaign.expiresAt));
-const applied = await (await api('/variables')).json() as Record<string, { value?: string }>;
-if (Object.entries(flags).some(([key, value]) => applied[key]?.value !== value)) throw Error('The approved Wan activation flags changed');
+const activation = resume ? acknowledgedWanActivation(JSON.parse(await readFile(receipt, 'utf8')), identity)
+    : { ...identity, requestedAt: Date.now(), gpuRequests: 0 };
+const saveReceipt = (acknowledged: boolean, runtimeReady: boolean, flag = 'w') =>
+    writeFile(receipt, JSON.stringify({ ...activation, acknowledged, runtimeReady }, null, 2) + '\n', { flag, mode: 0o600 });
+if (resume) await checkAppliedFlags();
+else {
+    if (!await probe(true)) throw Error('Expected the initialized preparation-only producer; inspect any prior activation');
+    await saveReceipt(false, false, 'wx');
+    for (const [key, value] of Object.entries(flags)) {
+        await (await api('/variables', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key, value }) })).body?.cancel();
+    }
+    await saveReceipt(true, false);
+}
+await waitForWanActivation(() => probe(false), Math.min(Date.now() + WAN_STARTUP_WAIT_MS, campaign.expiresAt));
+await checkAppliedFlags();
 if ((await readGame('/api/release') as { release?: string }).release !== rollbackRelease) throw Error('The production Worker changed during activation');
-await writeFile(receipt, JSON.stringify({ ...activation, acknowledged: true, runtimeReady: true }, null, 2) + '\n', { mode: 0o600 });
+await verifyValidationModerator(campaign, env.LIVE_VALIDATION_MODERATION_SECRET);
+if (Date.now() >= campaign.expiresAt) throw Error('The reviewed test window expired during the final checks');
+await saveReceipt(true, true);
 console.info(JSON.stringify({ acknowledged: true, runtimeReady: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));

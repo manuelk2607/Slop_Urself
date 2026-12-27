@@ -17,6 +17,29 @@ export interface WanHealth {
     gpuBudget?: { size?: string; decoratorSeconds?: number; quotaSeconds?: number };
 }
 
+export const WAN_STARTUP_WAIT_MS = 5 * 60_000;
+
+interface ActivationIdentity {
+    campaign: string;
+    campaignSha256: string;
+    revision: string;
+    rollbackRelease: string;
+    expiresAt: number;
+    maximumVideos: number;
+}
+
+export function acknowledgedWanActivation(value: unknown, expected: ActivationIdentity, now = Date.now()) {
+    if (!value || typeof value !== 'object') throw new Error('An acknowledged activation receipt is required');
+    const receipt = value as Partial<ActivationIdentity> & { acknowledged?: boolean; requestedAt?: number; gpuRequests?: number };
+    const { requestedAt } = receipt;
+    if (receipt.acknowledged !== true || receipt.gpuRequests !== 0 || typeof requestedAt !== 'number'
+        || !Number.isSafeInteger(requestedAt) || requestedAt > now || now >= expected.expiresAt
+        || Object.entries(expected).some(([name, field]) => receipt[name as keyof ActivationIdentity] !== field)) {
+        throw new Error('The saved activation does not match the reviewed window');
+    }
+    return { ...expected, requestedAt, gpuRequests: 0 };
+}
+
 export function wanRuntimeReady(runtime: WanRuntime | undefined, revision: string) {
     if (runtime?.hardware?.requested !== 'zero-a10g' || runtime.hardware.current && runtime.hardware.current !== 'zero-a10g'
         || runtime.sha && runtime.sha !== revision) throw new Error('Exact reviewed free public runtime required');

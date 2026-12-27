@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OFFICIAL_WAN_MODEL } from '../../src/ai/official-producer.js';
 import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, LOW_FLOW_PAIR_APPROVAL } from '../../src/security/live-validation.js';
-import { wanHealthReady, wanRuntimeReady, waitForWanActivation } from '../../tools/wan-validation-readiness.js';
+import { acknowledgedWanActivation, WAN_STARTUP_WAIT_MS, wanHealthReady, wanRuntimeReady, waitForWanActivation } from '../../tools/wan-validation-readiness.js';
 
 const revision = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
 const hardware = { current: 'zero-a10g', requested: 'zero-a10g' };
@@ -39,6 +39,23 @@ test('activation observes temporary unavailability and never retries a terminal 
     assert.equal(probes, 4);
     await assert.rejects(waitForWanActivation(async () => { ++probes; return true; }, Date.now()), /before the deadline/);
     assert.equal(probes, 4);
+});
+
+test('the startup budget covers the measured 204-second cold start', () => {
+    assert.ok(WAN_STARTUP_WAIT_MS > 204_000);
+});
+
+test('resuming a readiness check requires the exact acknowledged activation and live deadline', () => {
+    const identity = { campaign: 'test-campaign', campaignSha256: 'a'.repeat(64), revision,
+        rollbackRelease: 'test-release', expiresAt: 300_000, maximumVideos: 2 };
+    const receipt = { ...identity, requestedAt: 10_000, gpuRequests: 0, acknowledged: true, runtimeReady: false };
+    assert.deepEqual(acknowledgedWanActivation(receipt, identity, 20_000),
+        { ...identity, requestedAt: 10_000, gpuRequests: 0 });
+    for (const [name, value] of Object.entries({ campaign: 'other', campaignSha256: 'b'.repeat(64), revision: 'b'.repeat(40),
+        rollbackRelease: 'other', expiresAt: 400_000, maximumVideos: 3, acknowledged: false, requestedAt: 21_000, gpuRequests: 1 })) {
+        assert.throws(() => acknowledgedWanActivation({ ...receipt, [name]: value }, identity, 20_000), /does not match/);
+    }
+    assert.throws(() => acknowledgedWanActivation(receipt, identity, identity.expiresAt), /does not match/);
 });
 
 test('the two-account comparison rejects missing or previous sampling settings', () => {
