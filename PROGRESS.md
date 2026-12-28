@@ -1,5 +1,29 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Ausgabeprüfung ohne GPU-Auftrag wiederholt
+
+- Mit demselben H.264-Format wie Wan geprüft: 512 × 512 Pixel, 5,041667
+  Sekunden, 121 verschiedene native Frames. Ein lokal erzeugter Farbtestclip
+  bestand die echte kostenlose Prüfung in zwei HTTP-200-Anfragen für 64
+  und 57 Frames. Der technische Ausgabefehler aus FE8C ließ sich damit
+  nicht reproduzieren.
+- `2fa2c88` gibt Gemini-Videobatches 45 statt 20 Sekunden für dieselbe
+  Anfrage. Die übergeordnete 120-Sekunden-Grenze des Prüfjobs bleibt
+  wirksam. Kein automatischer Neuversuch, keine Stichprobenprüfung und
+  kein Wechsel des Anbieters. Der dokumentierte FE8C-Abbruch nach 20,47
+  Sekunden passt zur alten Grenze. Ein tatsächlicher Timeout dieses Laufs
+  lässt sich rückwirkend nicht belegen.
+- Danach dieselbe Kalibrierung über das befristete lokale Prüfgateway
+  geprüft. Eingabe und beide Videobatches mit HTTP 200, alle 121 Frames
+  moderiert, Ausgabe bis zur manuellen Freigabe der exakten Bytes privat.
+  Anonyme Anfragen wurden abgewiesen. Null GPU-Aufträge, null bezahlte
+  Anfragen, kein Deployment. 51 Moderationstests und TypeScript-Build
+  bestanden. Private Messberichte über `/private/tmp/slop-output-121-current.txt`.
+- Nächster Schritt: Für denselben Ball ein neues Einzelkontingent und
+  einen frischen Messwert Manuels einholen, bevor erneut ein echter
+  GPU-Auftrag ausgelöst wird. Die Probe erteilt keine fachliche
+  Moderationsfreigabe für allgemeine Spielermedien.
+
 ## 28. Dezember 2026 – Autorisierter Bodenball-Live-Test ausgeführt
 
 - Ein Upload im Raum FE8C als Manuel mit `ball-floor-probe.png` und dem
