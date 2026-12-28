@@ -1,5 +1,25 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Begrenzte Live-Prüfung in Safari wieder aufgenommen
+
+- Beide Worlds-Profile standen in der klassischen Lobby 45AF. Die getrennten
+  HF-Konten zeigten je 300 von 300 Gratissekunden. Der exakte Kandidat
+  `170b1ca` hat grüne CI, der Worker `073f3039-b2ef-4e0c-a4ce-4990300044c4`
+  wurde ohne Umschaltung hochgeladen. Die reguläre KI-Sperre ist aktiv.
+- Das authentifizierte Prüfgateway war nach DNS-Verbreitung über HTTPS
+  erreichbar und wies anonyme Anfragen mit HTTP 401 ab. Der gepinnte
+  Producer meldete das geladene Modell im begrenzten kostenlosen Betrieb.
+- Beim anschließenden Wechsel zum Host-Fenster meldete Safari
+  `cgWindowNotFound`. Neuverbindung und erneute Prüfung bestätigten den
+  Zugriffsfehler. Der Kandidat wurde nicht geroutet. Es gab keinen
+  Uploadbeleg und null Eingaben, Ausgabequittungen oder Moderationsjobs.
+  Kein GPU-Auftrag. Der reguläre Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`
+  blieb aktiv. HF bestätigte die Rückstellung des Vorbereitungsflags.
+- Nächster Schritt: zuerst das vorhandene Host-Fenster mit Manuel in
+  den Vordergrund holen und die beiden Sitzungen im selben Raum bestätigen.
+  Dann folgt der weiterhin ungenutzte, genehmigte Ball-Test. Den Würfel
+  erst nach bestandener Bewegungs- und Ausgabeprüfung des Balls starten.
+
 ## 28. Dezember 2026 – Ausgelaufene Live-Prüffenster zurückgesetzt
 
 - [CI 52084120222](https://github.com/manuelk2607/Slop_Urself/actions/runs/52084120222)
