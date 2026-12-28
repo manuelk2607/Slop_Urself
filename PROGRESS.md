@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Ausgelaufene Live-Prüffenster zurückgesetzt
+
+- [CI 52084120222](https://github.com/manuelk2607/Slop_Urself/actions/runs/52084120222)
+  für `170b1ca` war vollständig grün. Die exakten Testversionen
+  `99e7d9ec-73e8-4468-96a8-203bd7c4c798` und
+  `2dc1115b-b30d-49ad-bf1b-684981b8cf9a` wurden vorübergehend aktiviert.
+  Beide Profile waren im jeweiligen Testraum und hatten je 300 Gratissekunden.
+- In E85D erreichte der Host die Eingabephase. Die Browserfreigabe für
+  die Dateiauswahl scheiterte am Codex-Nutzungslimit. Das zweite Fenster
+  für Raum 0301 lief während der nächsten Unterbrechung ab. Die beiden
+  lokalen Journale enthalten weder Eingaben noch Ausgabequittungen noch
+  Generierungsjobs. Kein GPU-Auftrag und kein neuer Nachweis zur Ausgabequalität.
+- Cloudflare ist wieder auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Der öffentliche Status bestätigt die KI-Sperre. Der HF-Producer meldet
+  das geladene Modell im Vorbereitungsmodus. Die Prüfbelege stehen lokal unter den Pfaden der
+  Zeiger `low-flow-pair-current.json` und `low-flow-pair-0301.json`.
+- Safari war erreichbar, Manuel muss sich erneut über Worlds anmelden.
+  Bei beiden aktuellen Anmeldungen und geprüftem Gratiskontingent folgt der
+  weiterhin genehmigte synthetische Ball-Test. Den Würfel erst nach bestandener
+  Bewegungs- und Ausgabeprüfung des Balls starten.
+
 ## 27. Dezember 2026 – Wan-Bereitschaft sicher weiterprüfen
 
 - `170b1ca` auf `codex/wan-low-resolution-flow-shift` erhöht die Wartefrist
