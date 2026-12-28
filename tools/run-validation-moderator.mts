@@ -75,6 +75,7 @@ const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, se
     accountId, pixelSha256, prompt: buildVideoPrompt(prompt), measureBall: seed === 1
 }));
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
+    .update(await readFile('moderation-service/src/quota-observation.ts'))
     .update(await readFile('moderation-service/src/fixture-ball-motion.ts'))
     .update(await readFile('src/security/live-validation.ts')).update(evidence)
     .update(JSON.stringify({ id: campaign.id, members: campaign.members, operatorApproval: campaign.operatorApproval, expiresAt: campaign.expiresAt })).digest('hex');
