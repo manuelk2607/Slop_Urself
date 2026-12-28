@@ -1,5 +1,34 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Kontrollmotiv für den nächsten Bewegungsvergleich
+
+- Der nächste Vergleich ändert nur das synthetische Ausgangsbild. Ein
+  gleichfarbiger Ball steht auf einem sichtbaren Boden mit Schatten und
+  festen Perspektivlinien. Prompt, Seed, Zeitformat und das zuvor
+  ausgeführte Wan-Rezept bleiben gleich. Damit ändern wir weder den Solver
+  erneut noch den Maßstab für die erwartete Bewegung.
+- Das noch nicht freigegebene 640×640-PNG `ball-floor-probe.png` liegt
+  im lokalen Arbeitsordner `slop-urself-test`. PNG-SHA-256
+  `cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d`,
+  RGBA-Pixel-SHA-256
+  `a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe`.
+  Die unabhängige lokale Messung erfasste je 121 Frames. Ein absichtlich
+  animiertes Kontrollvideo hatte zwei Hüpfer von 0,51 und 0,50
+  Balldurchmessern. Das Standbild hatte null Hüpfer. Die Kontrollen
+  testen die Messung, die Eignung von Wan für das neue Bild ist offen.
+- Der vorherige Prüfraum verbrauchte seine Ball-Freigabe. Die neue Datei
+  wurde an keinen Anbieter gesendet. Kein GPU-Auftrag und keine
+  Produktionsänderung. Der HF-Producer meldet das geladene Modell im
+  Vorbereitungsmodus. Manuels Nachher-Kontingent für den vorherigen Lauf
+  blieb wegen des Safari-Fensterfehlers offen.
+- Nächster Schritt: Betreiberfreigabe für genau dieses Motiv mit dem
+  bisherigen Zwei-Sprünge-Prompt und höchstens 120 Gratissekunden einholen.
+  Danach die Kampagne an den neuen Digest binden, das synthetische Bild
+  prüfen und nur bei ausreichendem Restbudget einmal ausführen.
+  Zwei klare Sprünge, Ruhe am Ende und feststehender Hintergrund sind die
+  Qualitätskriterien. Ein gutes Ergebnis dieses einzelnen Motivs ersetzt
+  die Moderationsqualifikation und den vollständigen Multiplayer-Test nicht.
+
 ## 28. Dezember 2026 – Erster echter Flow-Shift-3-Auftrag abgeschlossen
 
 - Raum 45AF: Beide bestehenden Worlds-/HF-Sitzungen waren erreichbar,
