@@ -409,7 +409,7 @@ test('paired validation observes the two personal quota balances once, independe
     const service = new ServiceDurableObject({ storage } as never, env(c) as never);
     const participants = c.members.map((member, index) => ({ id: `player-${index}`, accountId: member.accountId, hfConnectionId: `connection-${index}` }));
     const [creator, observer] = c.members;
-    const calls: string[] = [], events: Array<Record<string, unknown>> = [];
+    const calls: string[] = [], events: Array<Record<string, unknown>> = [], receipts: Array<Record<string, unknown>> = [];
     let remaining = 300;
     t.mock.method(console, 'info', (entry: string) => {
         if (typeof entry === 'string' && entry.startsWith('{')) events.push(JSON.parse(entry));
@@ -418,7 +418,16 @@ test('paired validation observes the two personal quota balances once, independe
         assert.equal(connection, participants.find(p => p.accountId === accountId)?.hfConnectionId);
         return { subject: c.members.find(member => member.accountId === accountId)!.subject, token: `private-${accountId}` };
     });
-    t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+    t.mock.method(globalThis, 'fetch', async (url: string | URL, options: RequestInit) => {
+        if (String(url) === new URL('/quota/observation', c.moderatorUrl).href) {
+            const headers = new Headers(options.headers);
+            assert.equal(headers.get('authorization'), `Bearer ${secret}`);
+            assert.equal(headers.get('x-live-validation'), c.id);
+            assert.equal(headers.get('x-content-sha256'), await digest(String(options.body)));
+            assert.equal(options.redirect, 'manual');
+            receipts.push(JSON.parse(String(options.body)));
+            return new Response(null, { status: 204 });
+        }
         assert.equal(url, 'https://huggingface.co/api/spaces/zero-gpu/quota');
         assert.equal(options.redirect, 'manual');
         const account = c.members.find(m => new Headers(options.headers).get('authorization') === `Bearer private-${m.accountId}`);
@@ -456,7 +465,8 @@ test('paired validation observes the two personal quota balances once, independe
         { phase: 'after', outcome: 'provider_failed', accounts: [{ role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
             { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }] }
     ]);
-    const emitted = JSON.stringify(events);
+    assert.deepEqual(receipts, snapshots.map(({ type: _type, event: _event, roomCode: _roomCode, ...observation }) => observation));
+    const emitted = JSON.stringify({ events, receipts });
     for (const member of c.members) {
         assert.equal(emitted.includes(member.accountId), false);
         assert.equal(emitted.includes(member.subject), false);

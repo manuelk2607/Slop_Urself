@@ -18,6 +18,30 @@ type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<R
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
+const validTime = (value: unknown): value is string => {
+    if (typeof value !== 'string' || value.length > 30) return false;
+    const time = Date.parse(value);
+    return Number.isFinite(time) && new Date(time).toISOString() === value;
+};
+function quotaObservation(value: unknown) {
+    const data = value as { generationId?: unknown; phase?: unknown; outcome?: unknown; at?: unknown; accounts?: unknown } | null;
+    if (!data || !uuid(data.generationId) || !validTime(data.at)
+        || (data.phase !== 'before' && data.phase !== 'after')
+        || (data.phase === 'before' ? data.outcome !== undefined : data.outcome !== 'video_ready' && data.outcome !== 'provider_failed')
+        || !Array.isArray(data.accounts) || data.accounts.length !== 2) throw Error('Invalid quota receipt');
+    const accounts = data.accounts.map((entry: unknown) => {
+        const account = entry as { role?: unknown; quota?: { base?: unknown; current?: unknown; resetsAt?: unknown; runs?: { remaining?: unknown; resetsAt?: unknown } } } | null;
+        const quota = account?.quota, runs = quota?.runs;
+        if ((account?.role !== 'creator' && account?.role !== 'observer') || quota?.base !== 300
+            || typeof quota.current !== 'number' || !Number.isFinite(quota.current) || quota.current < 0 || quota.current > quota.base
+            || (quota.resetsAt !== null && !validTime(quota.resetsAt)) || typeof runs?.remaining !== 'number'
+            || !Number.isSafeInteger(runs.remaining) || runs.remaining < 0 || (runs.resetsAt !== undefined && !validTime(runs.resetsAt))) throw Error('Invalid quota balance');
+        return { role: account.role, quota: { base: quota.base, current: quota.current, resetsAt: quota.resetsAt,
+            runs: { remaining: runs.remaining, resetsAt: runs.resetsAt } } };
+    });
+    if (accounts[0].role === accounts[1].role) throw Error('Missing quota role');
+    return { generationId: data.generationId, phase: data.phase, outcome: data.outcome, at: data.at, accounts };
+}
 class ValidationRejection extends Error {
     constructor(readonly phase: 'digest' | 'versions' | 'scope' | 'account' | 'slot' | 'prior_review' | 'prompt' | 'png' | 'pixels' | 'output') { super(phase); }
 }
@@ -43,6 +67,10 @@ export async function validationModerator(options: Options) {
         job TEXT PRIMARY KEY, received_at INTEGER NOT NULL, status TEXT NOT NULL,
         updated_at INTEGER NOT NULL, duration_seconds REAL, checked_frames INTEGER,
         ball_motion TEXT, request_digest TEXT
+    );`);
+    bindings.exec(`CREATE TABLE IF NOT EXISTS quota_observations (
+        job TEXT NOT NULL, phase TEXT NOT NULL, observation TEXT NOT NULL,
+        PRIMARY KEY(job, phase)
     );`);
     const receiptColumns = bindings.prepare('PRAGMA table_info(output_receipts)').all();
     if (!receiptColumns.some(column => column.name === 'ball_motion'))
@@ -221,6 +249,23 @@ export async function validationModerator(options: Options) {
             send(202, { id: job.id, digest: job.digest, status: 'pending' });
         };
         try {
+            if (request.method === 'POST' && request.url === '/quota/observation') {
+                if (request.headers['content-type']?.split(';')[0] !== 'application/json'
+                    || (request.headers['content-encoding'] && request.headers['content-encoding'] !== 'identity')) {
+                    request.resume(); send(404, {}); return;
+                }
+                const bytes = await boundedBody(request, 4096);
+                if (hash(bytes) !== digest) throw new ValidationRejection('digest');
+                const receipt = quotaObservation(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+                if (!active() || Date.parse(receipt.at) >= options.expiresAt || !allowedJob.get(receipt.generationId)) {
+                    send(404, {}); return;
+                }
+                const encoded = JSON.stringify(receipt);
+                bindings.prepare('INSERT OR IGNORE INTO quota_observations(job,phase,observation) VALUES(?,?,?)')
+                    .run(receipt.generationId, receipt.phase, encoded);
+                const stored = bindings.prepare('SELECT observation FROM quota_observations WHERE job=? AND phase=?').get(receipt.generationId, receipt.phase);
+                send(stored?.observation === encoded ? 204 : 409, {}); return;
+            }
             if (request.method === 'GET') {
                 const match = /^\/jobs\/([a-f0-9-]{36})$/.exec(request.url || '');
                 if (request.url === '/jobs/lookup') {
@@ -266,8 +311,7 @@ export async function validationModerator(options: Options) {
     server.headersTimeout = 10_000; server.requestTimeout = 30_000;
     return server;
 }
-async function boundedBody(request: IncomingMessage) {
-    const maximum = 24 * 1024 * 1024;
+async function boundedBody(request: IncomingMessage, maximum = 24 * 1024 * 1024) {
     if (Number(request.headers['content-length']) > maximum) throw Error('Body too large');
     const timer = setTimeout(() => request.destroy(), 25_000), parts: Buffer[] = []; let size = 0;
     try { for await (const part of request) { size += Buffer.byteLength(part); if (size > maximum) throw Error('Body too large'); parts.push(Buffer.from(part)); } return Buffer.concat(parts); }

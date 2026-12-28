@@ -77,6 +77,31 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     assert.deepEqual(receipts(), []);
+    const observation = { generationId: jobId, phase: 'before', at: new Date().toISOString(), accounts: [
+        { role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
+        { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }
+    ] };
+    const observe = (payload: object, overrides: Record<string, string> = {}) => {
+        const body = JSON.stringify(payload);
+        return fetch(root + '/quota/observation', { method: 'POST', body, headers: {
+            'content-type': 'application/json', authorization: `Bearer ${secret}`, 'x-live-validation': id,
+            'x-content-sha256': hash(body), ...overrides
+        } });
+    };
+    assert.equal((await observe(observation, { authorization: 'Bearer wrong' })).status, 401);
+    assert.equal((await observe(observation, { 'x-live-validation': randomUUID() })).status, 503);
+    assert.equal((await observe(observation, { 'x-content-sha256': 'c'.repeat(64) })).status, 503);
+    assert.equal((await observe({ ...observation, generationId: randomUUID() })).status, 404);
+    assert.equal((await observe({ ...observation, accounts: [observation.accounts[0], observation.accounts[0]] })).status, 503);
+    assert.equal((await observe({ ...observation, accountName: 'not stored' })).status, 204);
+    assert.equal((await observe(observation)).status, 204);
+    const after = { ...observation, phase: 'after', outcome: 'video_ready', accounts: [
+        { ...observation.accounts[0], quota: { ...observation.accounts[0].quota, current: 126 } },
+        observation.accounts[1]
+    ] };
+    assert.equal((await observe({ ...after, phase: 'before', outcome: undefined })).status, 409);
+    assert.equal((await observe(after)).status, 204);
+    assert.equal((await get('/quota/observation', first.headers)).status, 404);
     const fixture = join(directory, 'fixture.mp4');
     await makeBallClip(fixture, 15);
     const video = await readFile(fixture);
@@ -140,6 +165,11 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     try { interruptedDb.prepare("UPDATE output_receipts SET status='received' WHERE job=?").run(jobId); }
     finally { interruptedDb.close(); }
     server = await validationModerator(options); root = await start();
+    const restartedDb = new DatabaseSync(join(directory, 'bindings.sqlite'), { readOnly: true });
+    try {
+        const records = restartedDb.prepare('SELECT observation FROM quota_observations WHERE job=? ORDER BY phase DESC').all(jobId);
+        assert.deepEqual(records.map(row => JSON.parse(String(row.observation))), [observation, after]);
+    } finally { restartedDb.close(); }
     await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
     assert.deepEqual(await readFile(otherFile), video);
     assert.deepEqual(await readFile(join(directory, jobId + '.mp4')), video);

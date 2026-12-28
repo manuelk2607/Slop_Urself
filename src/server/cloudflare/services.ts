@@ -20,7 +20,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase, type ValidationQuotaOutcome } from '../../security/live-validation';
+import { digest, validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase, type ValidationQuotaOutcome } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -286,8 +286,25 @@ export class ServiceDurableObject {
             if (campaign.expiresAt <= Date.now()) return;
             // Only read-only balances from the two approved test accounts. The
             // account, connection and token never become part of the evidence.
-            console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_observed', generationId: jobId,
-                roomCode: code, phase, outcome, accounts, at: new Date().toISOString() }));
+            const observation = { generationId: jobId, phase, outcome, accounts, at: new Date().toISOString() };
+            console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_observed', roomCode: code, ...observation }));
+            // The operator's existing scoped gateway also keeps a private
+            // receipt. Live log delivery and browser access can both fail.
+            try {
+                const secret = this.env.LIVE_VALIDATION_MODERATION_SECRET;
+                if (!secret || secret.length < 32) throw new Error('Missing receipt credential');
+                const body = JSON.stringify(observation);
+                const response = await fetch(new URL('/quota/observation', campaign.moderatorUrl), {
+                    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(2_000), body,
+                    headers: { authorization: `Bearer ${secret}`, 'content-type': 'application/json',
+                        'x-live-validation': campaign.id, 'x-content-sha256': await digest(body) }
+                });
+                await response.body?.cancel();
+                if (response.status !== 204) throw new Error('Receipt not acknowledged');
+            } catch {
+                console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_receipt_unavailable', generationId: jobId,
+                    roomCode: code, phase }));
+            }
         } catch {
             // A missing snapshot cannot prove a debit and must not change the job outcome.
             console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_unavailable', generationId: jobId,
