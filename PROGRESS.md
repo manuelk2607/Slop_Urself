@@ -1,5 +1,20 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Kontingentmessung nach bestätigtem Wan-Fehler
+
+- `90d11a6` auf `codex/wan-low-resolution-flow-shift` erfasst im
+  begrenzten Zweiertest auch nach einem bestätigten Provider-Abbruch die
+  getrennten Restwerte. Das ist bei bereits verbrauchter GPU-Zeit ohne
+  Video relevant. Ein ungeklärter Timeout beendet die Messung ohne
+  Nachher-Befund. Eine Messung pro Phase bleibt an den zugelassenen Job
+  im selben Raum gebunden. Die Ausgabeprüfung wird dadurch nicht geändert.
+- 332 App-Tests bestanden, ein optionaler Skip. Build, Worker-Typprüfung
+  und workerd-Integration mit simulierten Anbietern bestanden.
+  [Kandidaten-CI 52314077952](https://github.com/manuelk2607/Slop_Urself/actions/runs/52314077952)
+  gestartet. Kandidat noch ohne Deployment. Kein neuer echter HF- oder
+  GPU-Auftrag. Nächster Schritt: Freigabe des neuen synthetischen
+  Bodenmotivs und abgeschlossene Kandidaten-CI vor dem einzigen Upload.
+
 ## 28. Dezember 2026 – Kontingentnachweis unabhängig vom Browser
 
 - Nachholung für den bereits beendeten Flow-Shift-3-Lauf in Raum 45AF:
