@@ -1,5 +1,39 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Kontingentnachweis unabhängig vom Browser
+
+- Nachholung für den bereits beendeten Flow-Shift-3-Lauf in Raum 45AF:
+  Safari zeigte in beiden getrennten Sitzungen die erwarteten HF-Konten.
+  Manuel2607 stand bei 215 statt 300 Sekunden, Manuel260702 weiter bei
+  300 von 300. Der Nachher-Wert wurde rund 15 Minuten nach dem Auftrag
+  abgelesen. In beiden Fenstern stand die Meldung über die zurückgehaltene
+  Ausgabe. Ein tatsächlicher Ersteller-Auftrag, 85 beobachtete Sekunden
+  Verbrauch bei ihm und kein beobachteter Verbrauch beim Gast. Kein
+  zweiter Auftrag in diesem Lauf. Kein Abrechnungsbeleg von HF pro Job.
+- Kandidat `8978228` protokolliert für begrenzte Zweierprüfungen beide
+  persönlichen HF-Kontingente nach der Zulassung und erneut, sobald der
+  Producer ein Video liefert. Der zweite Leseabruf beginnt vor der
+  optionalen Sichtprüfung. Ein zurückgehaltener Clip kann so trotzdem
+  einen Abrechnungsbefund liefern.
+- Die interne Abfrage verlangt den zugelassenen Auftrag im selben Raum
+  und beide zum festgelegten Profil passenden HF-Verbindungen. Je Phase
+  ist ein Versuch möglich. Protokolliert werden Job, Raum, Rolle sowie
+  normalisierte Restsekunden, Laufzähler und Rücksetzfenster. Profil-IDs,
+  Zugangsdaten, Rohantworten und private Bilder gelangen nicht ins
+  Protokoll. Ein fehlender oder verspäteter Messwert beweist keine
+  Abbuchung und verändert weder die Generierung noch deren Freigabe.
+- 331 App-Tests bestanden, ein optionaler Skip. Build, Worker-Typprüfung,
+  Wrangler-Trockenlauf mit KI-Sperre und workerd-Integration des
+  begrenzten Zweierlaufs bestanden. Testanbieter simuliert.
+  [Kandidaten-CI 52265088910](https://github.com/manuelk2607/Slop_Urself/actions/runs/52265088910)
+  wurde gestartet. Kein Deployment, keine HF-Abfrage mit echten
+  Spielerkonten und kein GPU-Auftrag.
+- Nächster Schritt: Die Freigabe des neuen Bodenmotivs abwarten, danach
+  Eingabe-Digest und CI prüfen. Den Vergleich nur mit ausreichendem
+  persönlichem Gratisbudget starten und die beiden Messzeitpunkte anhand
+  desselben Jobbelegs vergleichen. Die neue Messung läuft nur bei künftigen
+  Aufträgen.
+
 ## 28. Dezember 2026 – Alters-Hinweis des lokalen Moderationskandidaten
 
 - NotSoSafety Vision Small INT8 mit der bereits geprüften Revision erneut
