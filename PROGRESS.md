@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Alters-Hinweis des lokalen Moderationskandidaten
+
+- NotSoSafety Vision Small INT8 mit der bereits geprüften Revision erneut
+  lokal auf CPU gemessen. 16 harmlose, vollständig angezogene synthetische
+  Figuren in zwei Bildformaten, vier Hauttönen und zwei gestalterisch
+  beabsichtigten Altersgruppen wurden jeweils im PNG und nach
+  H.264-Dekodierung geprüft. Die 32 Einzelbewertungen dauerten insgesamt
+  7,07 Sekunden einschließlich der lokalen Umwandlungen.
+- Bei den verwendeten veröffentlichten Diagnose-Schwellen gab es keine
+  Hinweise auf eine Schadenskategorie und keine Änderung durch den Codec.
+  Auch bei den acht als jung gezeichneten Motiven erschien kein
+  `vision/subject/minor`-Hinweis. Die enge Stichprobe misst weder das Alter
+  realer Personen noch die Erkennung missbräuchlicher Inhalte. Ein fehlender
+  Alters-Hinweis darf keine Freigabe erteilen. Der Anbieter beschreibt die
+  Klasse nur als Hinweis zur Weiterprüfung.
+- Kein Einsatz für Spielermedien und keine Produktionsänderung. Keine
+  externen Inferenzanfragen oder GPU-Aufträge. Privater Diagnosebericht
+  unter `/private/tmp/slop-vision-paired-current.txt` (Zeiger auf Bericht
+  und Testfixtures). Der nächste Wan-Vergleich wartet weiter auf die
+  Freigabe des neuen synthetischen Bodenmotivs.
+
 ## 28. Dezember 2026 – Kontrollmotiv für den nächsten Bewegungsvergleich
 
 - Der nächste Vergleich ändert nur das synthetische Ausgangsbild. Ein
