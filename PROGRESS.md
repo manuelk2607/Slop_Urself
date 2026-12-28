@@ -1,5 +1,25 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Begrenzten Bodenball-Test erneut vorbereitet
+
+- Der Betreiber hat die bestehenden Tests freigegeben. Der laufende
+  Bodenball-Test bleibt auf das identische synthetische Bild, den
+  geprüften Prompt, einen Auftrag auf Manuel2607 und höchstens 120
+  kostenlose ZeroGPU-Sekunden beschränkt. Der bestätigte persönliche
+  Restwert lag bei 126 Sekunden, der Gast zeigte 300 im Browser.
+- `7ddcc5d` bindet auch die Belegvalidierung an den Fingerabdruck des
+  Prüfgateways. [GitHub-CI 52370734920](https://github.com/manuelk2607/Slop_Urself/actions/runs/52370734920)
+  komplett grün, zusätzlich lokale WebKit-Suite, exakte Bildpixelprüfung
+  und workerd-Prüfung mit simulierten Anbietern. Die reale Gratisprüfung
+  erlaubte die synthetische Eingabe in einem Aufruf. Kein GPU-Verbrauch.
+- Beide Worlds-Profile in der klassischen Testlobby bestätigt. Der
+  erste Tunnel ließ sich öffentlich nicht auflösen, der zweite erreichte
+  das authentifizierte Prüfgateway. Worker `e66f53a2` ist bereitgestellt.
+  Der reguläre öffentliche Worker `1dfabd70` routet weiter und sperrt
+  echte Generierungen. Die Freigabe wurde noch für keinen GPU-Auftrag
+  verwendet. Private Prüfdaten liegen im neuen Arbeitsbaum unter dem
+  Zeiger `/private/tmp/slop-floor-rerun-release.txt`.
+
 ## 28. Dezember 2026 – Persönlichen Kontingentverbrauch aus Belegen prüfen
 
 - `de59ea9` vergleicht lokal und schreibgeschützt beide Belege eines
