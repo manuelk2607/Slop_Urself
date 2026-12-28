@@ -1,5 +1,28 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Echter Bodenball-Auftrag und getrennte HF-Abbuchung
+
+- In Safari lief Raum 44F1 mit zwei getrennten Worlds-/HF-Profilen.
+  Der begrenzte Worker `cee1aabe-b096-42fc-a87c-338a4811b634` (`7ddcc5d`)
+  und der gepinnte Wan-Producer nahmen genau einen Upload mit unverändertem
+  Bodenballmotiv, Prompt und Gratisobergrenze von 120 Sekunden an.
+  Beide Fenster zeigten denselben Spielzug. Der Gast wurde vor dem
+  Spielstart nach dem Releasewechsel erneut verbunden.
+- Auftrag `149718a0-0f78-46c3-90c4-c7d45c352f5f`: Die HF-Vorher- und
+  Nachherbelege des geschützten Gateways sind vollständig. Manuel2607
+  fiel von 126,02 auf 40,58 Sekunden und von sechs auf fünf Läufe.
+  Manuel260702 blieb bei 300 Sekunden und acht Läufen. Der Vergleich
+  bestätigt einen beobachteten persönlichen Verbrauch von 85,44 Sekunden
+  bei unverändertem Gastkontingent, im gleichen Resetfenster.
+- Die reale Ausgabeprüfung erfasste alle 121 Frames. H.264, 512 × 512,
+  5,041667 Sekunden. Der gelbe Ball bleibt am Boden. Die Messung fand
+  null vollständige Sprünge und 7,8 % vertikale Bildbewegung bei 1,85 %
+  horizontaler Bewegung. Damit ist die gewünschte Prompttreue weiterhin
+  nicht erreicht, obwohl sich die Generierung und technische Ausgabe
+  reproduzieren ließen. Der Clip wartet privat auf die Sichtfreigabe
+  für Wiedergabe und Wertung in der Testpartie. Die allgemeine KI-Sperre
+  ist aktiv. Private Belege in `/private/tmp/slop-floor-resumed-release`.
+
 ## 29. Dezember 2026 – Browser-Alternative für den freigegebenen Bodenball-Test
 
 - `984fe54` auf `codex/floor-ball-browser-runner` erweitert den vorhandenen
