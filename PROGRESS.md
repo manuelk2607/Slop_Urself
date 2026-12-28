@@ -1,5 +1,27 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Browser-Alternative für den freigegebenen Bodenball-Test
+
+- `984fe54` auf `codex/floor-ball-browser-runner` erweitert den vorhandenen
+  Zwei-Browser-Test. Er akzeptiert das freigegebene Bodenmotiv nur mit
+  exakter Prüfsumme, ordnet beide Worlds-/HF-Profile getrennten Sitzungen
+  zu und verlangt vor dem Upload die bestätigte Worker-Version und ihren
+  Kampagnenbeleg. Der Browser exportiert keine Sitzungen oder Zugangsdaten.
+- Der Ablauf prüft Wiedergabe in beiden Fenstern, Wiederverbindung nach
+  Gast-Reload, Vier-Punkte-Endwertung in beiden Fenstern und genau diese
+  Partie samt Clip im Archiv. Die vorgeschriebene Ausgabefreigabe bleibt
+  Voraussetzung. Ein lokaler Beleg sperrt einen weiteren Uploadversuch.
+- 335 App-Tests bestanden, ein optionaler Skip. Werkzeug-Typprüfung und
+  `--check-fixture` mit dem exakten freigegebenen Bodenmotiv bestanden.
+  Kein neuer Live-Lauf, kein GPU-Auftrag und kein Deployment. Der
+  produktive Worker bleibt `1dfabd70`, der geprüfte Live-Kandidat `7ddcc5d`.
+- Safari meldet weiterhin kein steuerbares Fenster. Nächster Schritt ist
+  der Upload mit den vorhandenen Safari-Sitzungen oder mit zwei manuell
+  angemeldeten Testfenstern des erweiterten Runners:
+  `node --import tsx tools/run-wan-ball-browser.mts --campaign "$CAMPAIGN_FILE" --image "$REVIEWED_FLOOR_BALL"`.
+  Der Start wartet auf die bestätigte Worker-ID. Die bestehende Freigabe
+  für einen Bodenball-Auftrag wurde noch nicht verbraucht.
+
 ## 29. Dezember 2026 – Begrenzten Bodenball-Test erneut vorbereitet
 
 - Der Betreiber hat die bestehenden Tests freigegeben. Der laufende
