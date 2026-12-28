@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { OFFICIAL_WAN_MODEL } from '../src/ai/official-producer.js';
-import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, type ValidationCampaign } from '../src/security/live-validation.js';
+import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL, type ValidationCampaign } from '../src/security/live-validation.js';
 
 export interface WanRuntime {
     sha?: string;
@@ -51,7 +51,7 @@ export function wanRuntimeReady(runtime: WanRuntime | undefined, revision: strin
 export function wanHealthReady(health: WanHealth | null, approval: ValidationCampaign['operatorApproval'], preparation: boolean) {
     if (health?.modelLoaded !== true) return false;
     if (health.revision !== OFFICIAL_WAN_MODEL.revision) throw new Error('The active runtime does not use the fixed Wan model');
-    const lowFlow = approval === LOW_FLOW_PAIR_APPROVAL;
+    const lowFlow = approval === LOW_FLOW_PAIR_APPROVAL || approval === FLOOR_BALL_APPROVAL;
     const dpm = lowFlow || approval === DPM_BALL_APPROVAL;
     if (dpm || approval === GUIDANCE_BALL_APPROVAL) {
         const recipe = health.recipe;

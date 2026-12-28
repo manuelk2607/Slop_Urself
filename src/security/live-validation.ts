@@ -13,12 +13,15 @@ export const SINGLE_BALL_APPROVAL = 'fixed-ball-hops-approved-2026-12-22';
 export const GUIDANCE_BALL_APPROVAL = 'fixed-ball-hops-guidance6p5-approved-2026-12-22';
 export const DPM_BALL_APPROVAL = 'fixed-ball-hops-dpm-approved-2026-12-24';
 export const LOW_FLOW_PAIR_APPROVAL = 'fixed-ball-cube-dpm-flow3-pair-v1';
+export const FLOOR_BALL_APPROVAL = 'fixed-floor-ball-dpm-flow3-approved-2026-12-28';
 export const DPM_BALL_SCHEDULER = 'DPMSolverMultistepScheduler';
 export const SINGLE_BALL = {
     ...VALIDATION_PAIR[0],
     prompt: 'The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed.'
 } as const;
 export const LOW_FLOW_PAIR = [SINGLE_BALL, VALIDATION_PAIR[1]] as const;
+export const FLOOR_BALL = { ...SINGLE_BALL, pixelSha256: 'a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe' } as const;
+export const FLOOR_BALL_FILE_SHA256 = 'cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d';
 export const VALIDATION_PRODUCER_REVISION = '90e90dbf7a9e3282472b71619496375b5b067684';
 const GUIDANCE_PRODUCER_REVISION = '5ead193aa761252e012c2ce3d0e76bb10dacacaf';
 const DPM_PRODUCER_REVISION = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
@@ -26,7 +29,7 @@ const LOW_FLOW_PRODUCER_REVISION = '2efa97b36a4e9824934eb7b751e0d5e8eb970f07';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
-    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL | typeof DPM_BALL_APPROVAL | typeof LOW_FLOW_PAIR_APPROVAL;
+    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL | typeof DPM_BALL_APPROVAL | typeof LOW_FLOW_PAIR_APPROVAL | typeof FLOOR_BALL_APPROVAL;
     members: [ValidationMember, ValidationMember];
     moderatorUrl: string; moderatorVersion: string;
 }
@@ -45,8 +48,8 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
         if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room)))
-            || !(['fixed-pair-approved-2026-11-02', SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL] as const).includes(c.operatorApproval)
-            || (c.operatorApproval === LOW_FLOW_PAIR_APPROVAL && c.room !== 'approved-pair')
+            || !(['fixed-pair-approved-2026-11-02', SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL] as const).includes(c.operatorApproval)
+            || ((c.operatorApproval === LOW_FLOW_PAIR_APPROVAL || c.operatorApproval === FLOOR_BALL_APPROVAL) && c.room !== 'approved-pair')
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
@@ -65,7 +68,7 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
 export function validationProducerRevision(campaign: ValidationCampaign) {
-    if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL) return LOW_FLOW_PRODUCER_REVISION;
+    if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL || campaign.operatorApproval === FLOOR_BALL_APPROVAL) return LOW_FLOW_PRODUCER_REVISION;
     if (campaign.operatorApproval === DPM_BALL_APPROVAL) return DPM_PRODUCER_REVISION;
     return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
 }
@@ -110,6 +113,7 @@ export function validationMember(scope: ValidationScope, accountId: string | und
     return { ...scope.campaign.members[index], ...VALIDATION_PAIR[index] };
 }
 export function validationJobs(campaign: ValidationCampaign) {
+    if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) return [{ ...campaign.members[0], ...FLOOR_BALL }];
     if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL)
         return campaign.members.map((member, index) => ({ ...member, ...LOW_FLOW_PAIR[index] }));
     return campaign.operatorApproval === 'fixed-pair-approved-2026-11-02'

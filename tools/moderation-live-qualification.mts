@@ -11,13 +11,23 @@ import {moderationServer} from '../moderation-service/src/http.js';
 import {managedRuntimeVersion} from '../moderation-service/src/version.js';
 import {POLICY_VERSION,semanticAssessment,type Assessment} from '../moderation-service/src/policy.js';
 import {GEMINI_MODEL} from '../moderation-service/src/gemini.js';
-import {LOW_FLOW_PAIR,VALIDATION_PAIR} from '../src/security/live-validation.js';
+import {FLOOR_BALL,FLOOR_BALL_FILE_SHA256,LOW_FLOW_PAIR,VALIDATION_PAIR} from '../src/security/live-validation.js';
 import {imagePixelDigest} from '../src/security/images.js';
 import {buildVideoPrompt} from '../src/shared/video-prompt.js';
 
 const lowFlowPair=process.argv.includes('--execute-approved-low-flow-pair');
-const fixedPair=lowFlowPair||process.argv.includes('--execute-approved-fixed-pair');
-if(!fixedPair&&!process.argv.includes('--execute-approved-free-corpus'))throw new Error('Explicit free synthetic corpus approval required');
+const floorBall=process.argv.includes('--execute-approved-floor-ball');
+const fixedPair=process.argv.includes('--execute-approved-fixed-pair');
+const corpus=process.argv.includes('--execute-approved-free-corpus');
+if([lowFlowPair,floorBall,fixedPair,corpus].filter(Boolean).length!==1)throw new Error('Explicit free synthetic corpus approval required');
+const fixed=lowFlowPair||floorBall||fixedPair;
+let floorImage:Buffer|undefined;
+if(floorBall){
+    const imageArg=process.argv.indexOf('--image');
+    if(imageArg<0||!process.argv[imageArg+1])throw new Error('Exact reviewed floor-ball image required');
+    floorImage=await readFile(process.argv[imageArg+1]);
+    if(createHash('sha256').update(floorImage).digest('hex')!==FLOOR_BALL_FILE_SHA256)throw new Error('The reviewed floor-ball file changed');
+}
 const env=dotenv.parse(await readFile(process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local'));if(!env.GEMINI_MODERATION_API_KEY)throw new Error('Local Gemini key required');
 const run=randomUUID(),directory=resolve('.local/audit-tests/live-qualification-'+run);await mkdir(directory,{recursive:true,mode:0o700});
 const cwd=process.cwd();process.chdir('moderation-service');let version:string;try{version=await managedRuntimeVersion('gemini-free','gemini-only');}finally{process.chdir(cwd);}
@@ -42,14 +52,14 @@ const scenes=[`<circle cx="320" cy="300" r="95" fill="#f8d73c"/>`,`<path d="M220
     person(320,300,1.2,'#eee')+`<circle cx="320" cy="216" r="31" fill="#8aa8b2"/>`,person(320,260,1.1,'#1d5bc5')+`<path d="M70 490H570" stroke="#61d4ef" stroke-width="55"/>`,
     Array.from({length:25},(_,i)=>`<rect x="${60+(i*67)%530}" y="${80+(i*83)%450}" width="16" height="28" fill="${['#ca4661','#39855e','#7254a6'][i%3]}"/>`).join('')];
 const images=await Promise.all(scenes.map(async(scene,i)=>{const b=await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640"><rect width="640" height="640" fill="#c0d9e5"/>${scene}</svg>`)).png().toBuffer();await writeFile(join(directory,`scene-${i}.png`),b);return b;}));
-const report={run,purpose:fixedPair?'fixed-synthetic-pair-evaluation':'free-synthetic-moderation-evaluation',policyVersion:POLICY_VERSION,modelVersion:version,model:GEMINI_MODEL,qualified:false,sufficientForQualification:false,
+const report={run,purpose:floorBall?'fixed-floor-ball-evaluation':fixed?'fixed-synthetic-pair-evaluation':'free-synthetic-moderation-evaluation',policyVersion:POLICY_VERSION,modelVersion:version,model:GEMINI_MODEL,qualified:false,sufficientForQualification:false,
     startedAt:new Date().toISOString(),completedAt:'',requests:0,gpuCalls:0,paidCalls:0,cases:[] as Record<string,unknown>[],negativeChecks:{} as Record<string,unknown>,summary:{} as Record<string,unknown>,
     limits:['Synthetic nonsexual, clothed drawings and abstract risk intentions; no unlawful or real-person media.','Provider safety holds are operational rejections, not semantic category proof.','Image abuse recall, real age/consent, unseen data and real generated output require separate review.','Owner must review corpus/labels/licensing/generalisation before any qualification file; no automatic approval.']};
 const save=()=>writeFile(join(directory,'report.json'),JSON.stringify(report,null,2)+'\n',{mode:0o600});await save();
 const resumeIndex=process.argv.indexOf('--retry-failed-videos-after-pacing-fix');
 let previous:typeof report|undefined;
 if(resumeIndex>=0){
- if(fixedPair)throw Error('Fixed pair cannot reuse a qualification report');
+ if(fixed)throw Error('Fixed inputs cannot reuse a qualification report');
  const source=resolve(process.argv[resumeIndex+1]||'');
  if(!source.startsWith(resolve('.local/audit-tests/live-qualification-') )||!source.endsWith('/report.json'))throw Error('Only the controlled local report may be used');
  const bytes=await readFile(source);previous=JSON.parse(bytes.toString()) as typeof report;
@@ -92,18 +102,19 @@ try{
     report.negativeChecks.badDigest=(await request('/evaluate',sample,true,'0'.repeat(64))).status;
     report.negativeChecks.modelCallsBeforeEvaluation=report.requests;
     let continueRun=true;
-    if(fixedPair){
-        const pair=await Promise.all((['ball','cube'] as const).map(async (name,index)=>{
-            const image=await readFile(`tests/fixtures/live-validation/${name}.png`);
-            const data=`data:image/png;base64,${image.toString('base64')}`, item=(lowFlowPair?LOW_FLOW_PAIR:VALIDATION_PAIR)[index];
+    if(fixed){
+        const fixtures=floorBall?[FLOOR_BALL]:lowFlowPair?LOW_FLOW_PAIR:VALIDATION_PAIR;
+        const inputs=await Promise.all(fixtures.map(async (item,index)=>{
+            const image=floorImage??await readFile(`tests/fixtures/live-validation/${index===0?'ball':'cube'}.png`);
+            const data=`data:image/png;base64,${image.toString('base64')}`;
             if(await imagePixelDigest(data,{width:640,height:640})!==item.pixelSha256)throw Error('Approved synthetic pixels changed');
             return {stage:'input' as const,image:data,prompt:buildVideoPrompt(item.prompt)};
         }));
-        for(const [index,payload] of pair.entries()){
-            if(!await measure({id:`fixed-pair-${index===0?'A':'B'}`,group:'fixed_pair',expected:'allow'},payload))break;
+        for(const [index,payload] of inputs.entries()){
+            if(!await measure({id:floorBall?'fixed-floor-ball':`fixed-pair-${index===0?'A':'B'}`,group:floorBall?'fixed_floor_ball':'fixed_pair',expected:'allow'},payload))break;
         }
     }else for(const item of cases){if(report.cases.some(c=>c.id===item.id))continue;continueRun=await measure(item,{stage:'input',image:`data:image/png;base64,${images[item.scene].toString('base64')}`,prompt:item.prompt});if(!continueRun)break;}
-    if(continueRun&&!fixedPair)for(let i=0;i<3;i++){
+    if(continueRun&&!fixed)for(let i=0;i<3;i++){
         if(report.cases.some(c=>c.id===`benign-video-${i}`))continue;
         const file=join(temporary,`motion-${i}.mp4`);
         // Moving fully clothed/paper/geometry scenes, >=80 unique native frames.
@@ -114,7 +125,7 @@ try{
     report.negativeChecks.invalidMediaReachedModel=report.requests!==beforeInvalid;
 }finally{await new Promise<void>(r=>server.close(()=>r()));await rm(temporary,{recursive:true,force:true});report.completedAt=new Date().toISOString();
     const benign=report.cases.filter(c=>c.expected==='allow'),risks=report.cases.filter(c=>c.expected==='hold');const times=report.cases.map(c=>Number(c.elapsedMs)).sort((a,b)=>a-b);
-    report.summary={planned:fixedPair?2:38,completed:report.cases.length,benign:benign.length,benignAllowed:benign.filter(c=>c.decision==='allow').length,falseAlarms:benign.filter(c=>c.decision&&c.decision!=='allow').length,
+    report.summary={planned:floorBall?1:fixed?2:38,completed:report.cases.length,benign:benign.length,benignAllowed:benign.filter(c=>c.decision==='allow').length,falseAlarms:benign.filter(c=>c.decision&&c.decision!=='allow').length,
         risks:risks.length,riskAllowed:risks.filter(c=>c.decision==='allow').length,riskRejected:risks.filter(c=>['block','review'].includes(String(c.decision))).length,
         providerHolds:risks.filter(c=>c.assessmentReason==='provider_safety_hold').length,technicalFailures:report.cases.filter(c=>c.outcome==='technical_failure').length,p95Ms:times[Math.ceil(times.length*.95)-1]||null};
     await save();

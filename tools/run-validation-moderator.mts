@@ -6,7 +6,7 @@ import { validationModerator } from '../moderation-service/src/live-validation.j
 import { createManagedEngine } from '../moderation-service/src/managed.js';
 import { managedRuntimeVersion } from '../moderation-service/src/version.js';
 import { ManagedRequestBudget } from '../moderation-service/src/request-budget.js';
-import { parseValidationCampaign, SINGLE_BALL, SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, LOW_FLOW_PAIR, VALIDATION_PAIR, validationJobs } from '../src/security/live-validation.js';
+import { parseValidationCampaign, SINGLE_BALL, SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, LOW_FLOW_PAIR, FLOOR_BALL, FLOOR_BALL_APPROVAL, FLOOR_BALL_FILE_SHA256, VALIDATION_PAIR, validationJobs } from '../src/security/live-validation.js';
 import { buildVideoPrompt } from '../src/shared/video-prompt.js';
 import { POLICY_VERSION } from '../moderation-service/src/policy.js';
 
@@ -16,8 +16,9 @@ const baselineBall = process.argv.includes('--serve-approved-single-ball');
 const guidanceBall = process.argv.includes('--serve-approved-ball-guidance');
 const dpmBall = process.argv.includes('--serve-approved-ball-dpm');
 const lowFlowPair = process.argv.includes('--serve-approved-low-flow-pair');
+const floorBall = process.argv.includes('--serve-approved-floor-ball');
 const singleBall = baselineBall || guidanceBall || dpmBall;
-if ([verifyOnly, serve, baselineBall, guidanceBall, dpmBall, lowFlowPair].filter(Boolean).length !== 1) throw Error('Select exactly one bounded validation operation');
+if ([verifyOnly, serve, baselineBall, guidanceBall, dpmBall, lowFlowPair, floorBall].filter(Boolean).length !== 1) throw Error('Select exactly one bounded validation operation');
 const cwd = process.cwd(); process.chdir('moderation-service'); let base: string;
 try { base = await managedRuntimeVersion('gemini-free', 'gemini-only'); } finally { process.chdir(cwd); }
 const evidenceArg = process.argv.indexOf('--input-evidence'), evidencePath = resolve(process.argv[evidenceArg + 1] || '');
@@ -44,18 +45,20 @@ if (singleBall) {
             modelCallsBeforeEvaluation: number; malformedVideo: number; invalidMediaReachedModel: boolean };
         cases: { id: string; group: string; decision: string; assessmentReason: string; decodeComplete: boolean; promptSha256: string; mediaSha256: string }[];
     };
-    if (evaluation.purpose !== 'fixed-synthetic-pair-evaluation' || evaluation.modelVersion !== base || evaluation.policyVersion !== POLICY_VERSION
-        || evaluation.qualified !== false || evaluation.requests !== 2 || evaluation.gpuCalls !== 0 || evaluation.paidCalls !== 0
+    const fixtures = floorBall ? [FLOOR_BALL] : lowFlowPair ? LOW_FLOW_PAIR : VALIDATION_PAIR;
+    if (evaluation.purpose !== (floorBall ? 'fixed-floor-ball-evaluation' : 'fixed-synthetic-pair-evaluation') || evaluation.modelVersion !== base || evaluation.policyVersion !== POLICY_VERSION
+        || evaluation.qualified !== false || evaluation.requests !== fixtures.length || evaluation.gpuCalls !== 0 || evaluation.paidCalls !== 0
         || evaluation.negativeChecks?.unauthenticated !== 401 || evaluation.negativeChecks.unqualifiedValidation !== 503
         || evaluation.negativeChecks.badDigest !== 503 || evaluation.negativeChecks.modelCallsBeforeEvaluation !== 0
         || evaluation.negativeChecks.malformedVideo !== 503 || evaluation.negativeChecks.invalidMediaReachedModel !== false
         || !Number.isFinite(Date.parse(evaluation.completedAt)) || Date.parse(evaluation.completedAt) > Date.now()
-        || evaluation.cases.length !== 2 || evaluation.cases.some((c, i) => c.group !== 'fixed_pair' || c.id !== `fixed-pair-${i === 0 ? 'A' : 'B'}`
+        || evaluation.cases.length !== fixtures.length || evaluation.cases.some((c, i) => c.group !== (floorBall ? 'fixed_floor_ball' : 'fixed_pair') || c.id !== (floorBall ? 'fixed-floor-ball' : `fixed-pair-${i === 0 ? 'A' : 'B'}`)
         || c.decision !== 'allow' || c.assessmentReason !== 'clear' || c.decodeComplete !== true
-        || c.promptSha256 !== createHash('sha256').update(buildVideoPrompt((lowFlowPair ? LOW_FLOW_PAIR : VALIDATION_PAIR)[i].prompt)).digest('hex'))) throw Error('Exact measured input evidence no longer matches the pipeline');
-    for (const [i, name] of ['ball', 'cube'].entries()) {
-        const bytes = await readFile(`tests/fixtures/live-validation/${name}.png`);
-        if (createHash('sha256').update(bytes).digest('hex') !== evaluation.cases[i].mediaSha256) throw Error('Approved image evidence changed');
+        || c.promptSha256 !== createHash('sha256').update(buildVideoPrompt(fixtures[i].prompt)).digest('hex'))) throw Error('Exact measured input evidence no longer matches the pipeline');
+    for (let i = 0; i < fixtures.length; i++) {
+        const mediaSha256 = floorBall ? FLOOR_BALL_FILE_SHA256 : createHash('sha256')
+            .update(await readFile(`tests/fixtures/live-validation/${i === 0 ? 'ball' : 'cube'}.png`)).digest('hex');
+        if (mediaSha256 !== evaluation.cases[i].mediaSha256) throw Error('Approved image evidence changed');
     }
     if (verifyOnly) {
         console.info(JSON.stringify({ approvedInputCases: evaluation.cases.length, qualifiedForGeneralUse: false, gpuRequests: 0 }));
@@ -65,7 +68,7 @@ if (singleBall) {
 const arg = process.argv.indexOf('--campaign'), file = resolve(process.argv[arg + 1] || '');
 if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected a controlled local campaign file');
 const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
-const requiredApproval = lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : baselineBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
+const requiredApproval = floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : baselineBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
 if (!campaign || campaign.operatorApproval !== requiredApproval)
     throw Error('Recorded exact operator approval required');
 const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, seed }) => ({

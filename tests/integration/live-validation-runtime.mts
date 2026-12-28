@@ -5,24 +5,31 @@ import { build } from 'esbuild';
 import { Miniflare, Response } from 'miniflare';
 import { OFFICIAL_WAN_STEPS } from '../../src/ai/providers';
 import { buildVideoPrompt } from '../../src/shared/video-prompt';
-import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, validationProducerRevision, type ValidationCampaign } from '../../src/security/live-validation';
+import { DPM_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL, FLOOR_BALL_FILE_SHA256, SINGLE_BALL_APPROVAL, VALIDATION_PRODUCER_REVISION, validationJobs, validationProducerRevision, type ValidationCampaign } from '../../src/security/live-validation';
 
 const guidanceBall = process.argv.includes('--guidance-ball');
 const dpmBall = process.argv.includes('--dpm-ball');
 const lowFlowPair = process.argv.includes('--low-flow-pair');
-const singleBall = guidanceBall || dpmBall || process.argv.includes('--single-ball');
+const floorImagePath = process.argv.find(arg => arg.startsWith('--floor-ball='))?.slice('--floor-ball='.length);
+const singleBall = Boolean(floorImagePath) || guidanceBall || dpmBall || process.argv.includes('--single-ball');
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
 const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
-    operatorApproval: lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
+    operatorApproval: floorImagePath ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
     members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
+if (floorImagePath) {
+    const bytes = await readFile(floorImagePath);
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), FLOOR_BALL_FILE_SHA256);
+    images[0] = `data:image/png;base64,${bytes.toString('base64')}`;
+}
 const secret = 'workerd-only-live-validation-fixture-key-at-least-32';
 const contents = `
 import worker, {ServiceDurableObject} from './src/server/cloudflare/worker';
 import {AiPendingError,generateAiVideo,resumeAiVideo} from './src/ai/generation';
 import {validationConfig,ValidationLedger,parseValidationCampaign,VALIDATION_PAIR,validationJobs,digest} from './src/security/live-validation';
 import {buildVideoPrompt} from './src/shared/video-prompt';
+import {normalizeImage} from './src/security/images';
 const images=${JSON.stringify(images)}, jobs=${JSON.stringify([jobA, jobB])};
 export class TestServices extends ServiceDurableObject {
  constructor(state,env){super(state,env);this.testState=state;this.testEnv=env;}
@@ -30,7 +37,7 @@ export class TestServices extends ServiceDurableObject {
   if(new URL(request.url).pathname==='/seed'){
    const c=parseValidationCampaign(this.testEnv.LIVE_VALIDATION_CAMPAIGN),ledger=new ValidationLedger(this.testState.storage,c);
    for(const [i, fixture] of validationJobs(c).entries())await ledger.admit({roomCode:'TEST',jobId:jobs[i],...c.members[i],pixelSha256:fixture.pixelSha256,
-     imageSha256:await digest(Uint8Array.from(atob(images[i].split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(fixture.prompt)),seed:fixture.seed});
+     imageSha256:await digest(Uint8Array.from(atob((await normalizeImage(images[i])).split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(fixture.prompt)),seed:fixture.seed});
    return Response.json({seeded:true});
   }
   return super.fetch(request);
@@ -62,7 +69,7 @@ const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validati
 let runtime: Miniflare;
 let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' | 'gateway-lost-before-claim' = 'evaluation';
 const producerRevision = validationProducerRevision(campaign);
-const retiredProducerRevision = lowFlowPair ? '33ab07b4fc6f975a94a84c65ad0570966347bd16' : dpmBall ? '5ead193aa761252e012c2ce3d0e76bb10dacacaf' : guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
+const retiredProducerRevision = lowFlowPair || floorImagePath ? '33ab07b4fc6f975a94a84c65ad0570966347bd16' : dpmBall ? '5ead193aa761252e012c2ce3d0e76bb10dacacaf' : guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
 const allocations: string[] = [], joins: string[] = [];
 let uploaded = false;
 const queued = new Map<string, string>();
