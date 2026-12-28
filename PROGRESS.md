@@ -1,5 +1,23 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Persönlichen Kontingentverbrauch aus Belegen prüfen
+
+- `de59ea9` vergleicht lokal und schreibgeschützt beide Belege eines
+  Auftrags. Aussagekräftig ist ein Verbrauch beim Ersteller innerhalb
+  der Freigabe mit einem zusätzlichen Lauf, bei unverändertem Gastkonto
+  und ohne zwischenzeitlichen Reset. Fehlende, vertauschte oder
+  widersprüchliche Belege ergeben keinen Nachweis. Es ist eine Messung
+  persönlicher Kontingente und kein Abrechnungsbescheid von HF.
+- Aufruf: `node --import tsx tools/read-validation-quota.mts <bindings.sqlite> <job-id> <genehmigte-gpu-sekunden>`.
+  Regression am tatsächlichen lokalen Gateway mit simulierten 89 und
+  0 Sekunden sowie fehlender Messphase und überschrittenem Testlimit.
+  51 Moderations- und vier HF-Vorprüfungstests, Builds und Typprüfungen
+  bestanden. Alle 20 öffentlichen Prüfungen der Version `1dfabd70`
+  bestanden, einschließlich der aktiven KI-Sperre.
+- Kein neuer Live-Nachweis, kein GPU-Auftrag und kein Deployment.
+  Nach Freigabe des nächsten Einzelauftrags fließt dieser Vergleich
+  in die Live-Auswertung ein.
+
 ## 28. Dezember 2026 – Kontingentbelege unabhängig vom Browser gesichert
 
 - `3278f5c` speichert die Vorher- und Nachherwerte beider Testkonten
