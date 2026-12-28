@@ -11,9 +11,14 @@
 - 332 App-Tests bestanden, ein optionaler Skip. Build, Worker-Typprüfung
   und workerd-Integration mit simulierten Anbietern bestanden.
   [Kandidaten-CI 52314077952](https://github.com/manuelk2607/Slop_Urself/actions/runs/52314077952)
-  gestartet. Kandidat noch ohne Deployment. Kein neuer echter HF- oder
-  GPU-Auftrag. Nächster Schritt: Freigabe des neuen synthetischen
-  Bodenmotivs und abgeschlossene Kandidaten-CI vor dem einzigen Upload.
+  für `90d11a6`: Chromium, PostgreSQL-Regressionen und Safety-CPU bestanden.
+  GitHub-WebKit wartet noch auf einen macOS-Runner. Lokales macOS-WebKit
+  bestand die drei gezielten Prüfungen zu Generierungsanzeige nach Reload,
+  Videowiedergabe nach Ladefehler, Archivwiedergabe und Abstimmung. Diese
+  Prüfungen nutzten ausschließlich Testdaten und simulierte Anbieter.
+  Kandidat noch ohne Deployment. Kein neuer echter HF- oder GPU-Auftrag.
+  Nächster Schritt: Freigabe des neuen synthetischen Bodenmotivs und
+  abgeschlossene Kandidaten-CI vor dem einzigen Upload.
 
 ## 28. Dezember 2026 – Kontingentnachweis unabhängig vom Browser
 
