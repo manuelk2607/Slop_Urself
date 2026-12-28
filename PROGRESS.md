@@ -1,5 +1,47 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Autorisierter Bodenball-Live-Test ausgeführt
+
+- Ein Upload im Raum FE8C als Manuel mit `ball-floor-probe.png` und dem
+  unveränderten Zwei-Sprünge-Prompt. Worker `12ab2828-f4ed-4077-9f66-9a6aa57bf959`
+  (`997d3e3`), Wan-Space `2efa97b36a4e9824934eb7b751e0d5e8eb970f07`,
+  DPM++ Flow Shift 3, 28 Schritte und 120 Sekunden Budgetobergrenze.
+  Beide Safari-Fenster zeigten die Eingabeprüfung, der Gast sah die
+  laufende Inferenz. Die Wiederverbindung nach Reload blieb wegen eines
+  Safari-Fensterfehlers unbestätigt.
+- Auftrag `46fc5f57-402a-4f56-a7aa-d031292a60c8`: Ein erlaubter Eingang,
+  eine Wan-Ausgabe beim Prüfgateway. Die Ausgabemoderation endete nach
+  20,47 Sekunden technisch mit `failed`. Drei Modellanfragen wurden
+  insgesamt reserviert, davon zwei während der Ausgabeprüfung. Die
+  damalige Prüfung erfasste keinen Fehlercode. Kein Review-Clip, keine
+  bewertbare Prompttreue, keine Wiedergabe oder Wertung und kein zweiter
+  GPU-Auftrag. Der Betreiberpfad gibt nur geprüfte Ausgaben weiter.
+- Manuel2607: vor dem Test 215 angezeigte Sekunden, danach 126,02 direkt
+  vom persönlichen HF-Kontingentendpunkt. Beobachtete Differenz rund
+  89 Sekunden im freigegebenen Rahmen. Manuel260702: davor 300, danach
+  kein verifizierter Wert. Die gefilterten Cloudflare-Live-Streams
+  lieferten keinen Messwert, die Browserverbindung zum Gast war ausgefallen.
+- Kandidaten-CI 52317458708: Chromium und Safety-CPU bestanden, GitHub
+  WebKit nach Wartezeit abgebrochen. Vollständige lokale WebKit-Suite
+  sowie der simulierte Worker-Lauf mit dem exakten Motiv und der
+  Browser-Pixelvergleich bestanden.
+  `2be081c` unterscheidet künftig die Provider-Zeitüberschreitung vom
+  übrigen Transportfehler und protokolliert ausschließlich Job-ID und
+  die interne Fehlerkategorie mit optionalem Anbieter und HTTP-Status.
+  51 Moderationstests und Typprüfung bestanden. Diagnoseänderung gepusht
+  und noch nicht deployt.
+- Öffentlicher Worker zurück auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Alle 20 öffentlichen Prüfungen bestanden, inklusive KI-Sperre. Das
+  Vorbereitungsflag beim Wan-Space wurde zurückgesetzt. Nach dem Neustart
+  bestätigte die Health-Abfrage das geladene gepinnte Modell und deaktivierte
+  Generierung. Temporäres Prüfgateway und gefilterte Live-Streams beendet.
+  Private Einzelbelege unter dem
+  Zeiger `.local/live-validation/floor-ball-current.json`.
+- Nächster Schritt: Vor weiteren Wan-Aufträgen die Zuverlässigkeit der
+  Ausgabemoderation an vorhandenen synthetischen Videos absichern. Eine
+  neue GPU-Ausführung benötigt eine neue Freigabe und kommt erst nach
+  erfolgreicher Prüfung des vollständigen Ausgabewegs in Betracht.
+
 ## 28. Dezember 2026 – Einzeltest mit sichtbarem Boden autorisiert
 
 - Freigabe für `ball-floor-probe.png`, denselben Zwei-Sprünge-Prompt,
