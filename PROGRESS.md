@@ -20,8 +20,21 @@
   horizontaler Bewegung. Damit ist die gewünschte Prompttreue weiterhin
   nicht erreicht, obwohl sich die Generierung und technische Ausgabe
   reproduzieren ließen. Der Clip wartet privat auf die Sichtfreigabe
-  für Wiedergabe und Wertung in der Testpartie. Die allgemeine KI-Sperre
-  ist aktiv. Private Belege in `/private/tmp/slop-floor-resumed-release`.
+  für Wiedergabe und Wertung in der Testpartie. Private Belege befinden
+  sich in `/private/tmp/slop-floor-resumed-release`.
+- Der Betreiber gab den exakten Clip frei. Das authentifizierte Gateway
+  bestätigte HTTP 200 und löschte seine private Sichtkopie. Beide Safari-
+  Fenster spielten den fünf Sekunden langen Clip ab. Manuel_Test gab
+  vier Sterne, beide Fenster zeigten dieselbe Endwertung. Nach Reload
+  stellte Safari beim Gast Raum und Ergebnis wieder her. Beim Ersteller
+  zeigte das Archiv genau diesen Clip und Raum 44F1 mit zwei Spielern,
+  einem Video und vier Punkten. Ein Testauftrag, kein weiterer Upload.
+- Der Prompt wurde korrekt an die Bild-zu-Video-Pipeline gegeben. Der
+  verbleibende Fehler liegt bei der Bewegungsumsetzung. Das geprüfte
+  Gratisrezept verwendet 512 × 512 und 28 Schritte gegenüber 720p und
+  50 Schritten im offiziellen Beispiel. Welchen Anteil Auflösung,
+  Schrittzahl, Seed und Modell an dieser Ausgabe haben, ist ohne
+  kontrollierten Vergleich offen. Die allgemeine KI-Sperre bleibt aktiv.
 
 ## 29. Dezember 2026 – Browser-Alternative für den freigegebenen Bodenball-Test
 
