@@ -132,6 +132,7 @@ export async function digest(bytes: Uint8Array | string) {
     return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data as Uint8Array<ArrayBuffer>)), b => b.toString(16).padStart(2, '0')).join('');
 }
 export interface ValidationAdmission { roomCode?: string; jobId: string; accountId: string; subject: string; pixelSha256: string; imageSha256: string; promptSha256: string; seed: number; claimed: boolean }
+export type ValidationQuotaPhase = 'before' | 'after';
 interface Storage { get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void> }
 // Invoked only in the serialized Services security queue. No TTL pruning of a
 // consumed slot: Space loss, permit expiry and new job UUIDs cannot buy retries.
@@ -158,6 +159,14 @@ export class ValidationLedger {
     async context(jobId: string, roomCode?: string) {
         const entry = (await this.entries()).find(e => e.jobId === jobId);
         if (!entry || (roomCode !== undefined && this.campaign.room === 'approved-pair' && entry.roomCode !== roomCode) || this.campaign.expiresAt <= Date.now()) throw new Error('Kein freigegebener Prüfauftrag.');
+        return entry;
+    }
+    async reserveQuotaObservation(jobId: string, roomCode: string, phase: ValidationQuotaPhase) {
+        const entry = await this.context(jobId, roomCode);
+        if (entry.claimed !== (phase === 'after')) return;
+        const key = `${this.key()}:quota-observation:${jobId}:${phase}`;
+        if (await this.storage.get<boolean>(key)) return;
+        await this.storage.put(key, true);
         return entry;
     }
     async claim(permit: { id: string; subject: string; imageSha256: string; promptSha256: string; seed: number },

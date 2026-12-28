@@ -6,7 +6,7 @@ import { HfConnections, HfOAuthError, HfRequiredError, requirePlayerHf } from '.
 import type { Account } from '../../auth/session';
 import { cloudflareAuth } from './profiles';
 import { generationQuality, providerGpuSeconds } from '../../ai/providers';
-import { requireFreeValidationBudget } from '../../ai/quota';
+import { fetchGpuQuota, requireFreeValidationBudget } from '../../ai/quota';
 import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, VideoSourceExpiredError, type ArchiveArtifact } from '../../storage/archive';
 import { ArchiveStatusCache } from '../archive';
 import { takeRateLimit, type RateBuckets, type RateRule } from '../../security/rate-limit';
@@ -20,7 +20,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -147,7 +147,16 @@ export class ServiceDurableObject {
                 if (!scope || !ledger || !data.admission || !data.participant || data.participant.accountId !== data.admission.accountId) throw new Error('Kein persönlicher Prüfauftrag.');
                 const credential = await this.hf.credential(data.participant.hfConnectionId, data.participant.accountId);
                 if (credential.subject !== data.admission.subject) throw new HfRequiredError();
-                await ledger.admit({ ...data.admission, roomCode: data.code }); return json({ ok: true });
+                await ledger.admit({ ...data.admission, roomCode: data.code });
+                if (scope.campaign.room === 'approved-pair' && validationRoster) {
+                    await this.observeValidationQuota(ledger, scope.campaign, validationRoster, data.code, data.admission.jobId, 'before');
+                }
+                return json({ ok: true });
+            }
+            if (path === '/security/validation/quota-result') {
+                if (scope?.campaign.room !== 'approved-pair' || !ledger || !validationRoster || !data.jobId) throw new Error('Kein persönlicher Prüfauftrag.');
+                await this.observeValidationQuota(ledger, scope.campaign, validationRoster, data.code, data.jobId, 'after');
+                return json({ ok: true });
             }
             if (scope && ['/quota/reserve', '/quota/extend'].includes(path) && (path.endsWith('extend') || data.rounds !== 1 || data.players !== 2
                 || !quotaParticipants)) throw new Error('Nur eine vollständige Zwei-Spieler-Prüfrunde ist freigegeben.');
@@ -255,6 +264,33 @@ export class ServiceDurableObject {
         else if (path.startsWith('/profiles/')) this.profileOperations = result;
         else this.archiveOperations = result;
         return result;
+    }
+
+    private async observeValidationQuota(ledger: ValidationLedger, campaign: ValidationCampaign, roster: BudgetPlayer[],
+        code: string, jobId: string, phase: ValidationQuotaPhase) {
+        try {
+            const admission = await ledger.reserveQuotaObservation(jobId, code, phase);
+            if (!admission) return;
+            const credentials = await Promise.all(campaign.members.map(async member => {
+                const player = roster.find(p => p.accountId === member.accountId);
+                const credential = await this.hf.credential(player?.hfConnectionId, member.accountId);
+                if (credential.subject !== member.subject) throw new HfRequiredError();
+                return { role: member.accountId === admission.accountId ? 'creator' : 'observer', token: credential.token };
+            }));
+            const signal = AbortSignal.timeout(3_500);
+            const accounts = await Promise.all(credentials.map(async ({ role, token }) => ({ role,
+                quota: await fetchGpuQuota({ HF_TOKEN: token }, { freeValidation: true, signal })
+            })));
+            if (campaign.expiresAt <= Date.now()) return;
+            // Only read-only balances from the two approved test accounts. The
+            // account, connection and token never become part of the evidence.
+            console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_observed', generationId: jobId,
+                roomCode: code, phase, accounts, at: new Date().toISOString() }));
+        } catch {
+            // A missing snapshot cannot prove a debit and must not change the job outcome.
+            console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_unavailable', generationId: jobId,
+                roomCode: code, phase }));
+        }
     }
 
     private scheduleCleanup(time: number) {

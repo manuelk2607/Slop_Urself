@@ -35,10 +35,10 @@ export function roundsForPlayers(generations: number, players: number) {
 }
 const FREE_TEST_DAILY_SECONDS = 300;
 const freeTestAccountError = () => new Error('Der kostenlose Test benötigt ein bestätigtes persönliches HF-Gratisbudget.');
-export async function fetchGpuQuota(config: QuotaConfig, { freeValidation = false } = {}): Promise<GpuQuota> {
+export async function fetchGpuQuota(config: QuotaConfig, { freeValidation = false, signal = AbortSignal.timeout(10_000) } = {}): Promise<GpuQuota> {
     if (!config.HF_TOKEN) throw new Error('HF_TOKEN fehlt.');
     const response = await fetch('https://huggingface.co/api/spaces/zero-gpu/quota', {
-        headers: { Authorization: `Bearer ${config.HF_TOKEN}` }, redirect: 'manual', signal: AbortSignal.timeout(10_000)
+        headers: { Authorization: `Bearer ${config.HF_TOKEN}` }, redirect: 'manual', signal
     });
     if (!response.ok) { await response.body?.cancel(); throw new GpuQuotaError(response.status); }
     const quota = await boundedJson(response, 16_384) as (GpuQuota & { overquotaUsed?: unknown }) | null;

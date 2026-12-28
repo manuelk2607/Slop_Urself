@@ -585,6 +585,11 @@ export class RoomDurableObject {
         .then(async videoUrl => {
             if (this.room !== room || room.generationId !== generationId) return videoUrl;
             if (this.env.AI_PROVIDER === 'mock' && videoUrl === '/assets/mock-video.mp4') return videoUrl;
+            const scope = validationScope(validationConfig(this.env, room.code, undefined, room.players));
+            if (scope?.campaign.room === 'approved-pair') {
+                this.state.waitUntil(service(this.env, '/security/validation/quota-result', { code: room.code, jobId: generationId,
+                    participants: room.players }).catch(() => undefined));
+            }
             progress('Video wird geprüft und gespeichert …', 'archive');
             try { return (await service(this.env, '/archive', { url: videoUrl, code: room.code, artifact: room.generationJob ? { generationId, submittedAt: room.generationJob.submittedAt, releaseId: releaseId(this.env.CF_VERSION_METADATA?.id) } : undefined })).url as string; }
             catch (error) { throw archiveRecovery(error, room.generationJob); }

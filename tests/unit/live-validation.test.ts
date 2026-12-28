@@ -391,3 +391,61 @@ test('personal admission lookup cannot claim a job, disclose the other profile, 
     mismatch = true;
     assert.equal((await check(a.accountId)).phase, 'ownership');
 });
+
+test('paired validation observes the two personal quota balances once, independently of output approval', async t => {
+    const c = { ...campaign(), room: 'approved-pair' }, storage = store(), ledger = new ValidationLedger(storage, c);
+    const service = new ServiceDurableObject({ storage } as never, env(c) as never);
+    const participants = c.members.map((member, index) => ({ id: `player-${index}`, accountId: member.accountId, hfConnectionId: `connection-${index}` }));
+    const [creator, observer] = c.members;
+    const calls: string[] = [], events: Array<Record<string, unknown>> = [];
+    let remaining = 300;
+    t.mock.method(console, 'info', (entry: string) => {
+        if (typeof entry === 'string' && entry.startsWith('{')) events.push(JSON.parse(entry));
+    });
+    t.mock.method(HfConnections.prototype, 'credential', async (connection: string, accountId: string) => {
+        assert.equal(connection, participants.find(p => p.accountId === accountId)?.hfConnectionId);
+        return { subject: c.members.find(member => member.accountId === accountId)!.subject, token: `private-${accountId}` };
+    });
+    t.mock.method(globalThis, 'fetch', async (url: string, options: RequestInit) => {
+        assert.equal(url, 'https://huggingface.co/api/spaces/zero-gpu/quota');
+        assert.equal(options.redirect, 'manual');
+        const account = c.members.find(m => new Headers(options.headers).get('authorization') === `Bearer private-${m.accountId}`);
+        assert.ok(account);
+        calls.push(account.accountId);
+        const balance = account === creator ? remaining : 300;
+        return Response.json({ base: 300, current: balance, resetsAt: null, runs: { remaining: balance === 300 ? 8 : 7 }, overquotaUsed: 0 });
+    });
+    const jobId = crypto.randomUUID();
+    const admission = { jobId, ...creator, pixelSha256: VALIDATION_PAIR[0].pixelSha256, seed: 1,
+        imageSha256: 'b'.repeat(64), promptSha256: await digest(buildVideoPrompt(VALIDATION_PAIR[0].prompt)) };
+    const invoke = (path: string, body: object) => service.fetch(new Request(`https://internal/security/validation/${path}`,
+        { method: 'POST', body: JSON.stringify(body) }));
+    const input = { code: 'AB12', participants, participant: participants[0], admission };
+    const output = { code: 'AB12', jobId, participants };
+    assert.equal((await invoke('quota-result', output)).status, 200);
+    assert.equal(calls.length, 0, 'No reads for a job without an admission');
+    assert.equal((await invoke('admit', input)).status, 200);
+    assert.equal((await invoke('admit', input)).status, 200);
+    await invoke('quota-result', output);
+    assert.deepEqual(calls, [creator.accountId, observer.accountId]);
+    await ledger.claim({ ...admission, id: jobId });
+    await invoke('quota-result', { ...output, code: 'CD34' });
+    assert.equal((await invoke('quota-result', { ...output, participants: [participants[0]] })).status, 503);
+    assert.equal(calls.length, 2, 'No reads for a foreign room or incomplete roster');
+    remaining = 215;
+    assert.equal((await invoke('quota-result', output)).status, 200);
+    assert.equal((await invoke('quota-result', output)).status, 200);
+    assert.deepEqual(calls, [creator.accountId, observer.accountId, creator.accountId, observer.accountId]);
+    const snapshots = events.filter(event => event.event === 'validation_quota_observed');
+    assert.deepEqual(snapshots.map(({ phase, accounts }) => ({ phase, accounts })), [
+        { phase: 'before', accounts: [{ role: 'creator', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } },
+            { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }] },
+        { phase: 'after', accounts: [{ role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
+            { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }] }
+    ]);
+    const emitted = JSON.stringify(events);
+    for (const member of c.members) {
+        assert.equal(emitted.includes(member.accountId), false);
+        assert.equal(emitted.includes(member.subject), false);
+    }
+});
