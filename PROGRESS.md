@@ -26,8 +26,10 @@
   Eingaben, Ausgabequittungen, Kontingentbelege und GPU-Aufträge. Die
   bestehende Testfreigabe bleibt ungenutzt. Nächster Schritt ist der
   Zugriff auf die beiden Safari-Sitzungen direkt vor der Einreichung.
-  HF bestätigte die Rückstellung auf Vorbereitungsmodus. Die laufende
-  öffentliche Worker-Version blieb während der gesamten Vorbereitung gleich.
+  Nach der Rückstellung bestätigte der neu gestartete Space das geladene
+  gepinnte Modell und deaktivierte Generierung. Alle 20 öffentlichen
+  Prüfungen von `1dfabd70`, einschließlich abgewiesenem GPU-Claim,
+  bestanden. Prüfgateway und Tunnel sind beendet.
 
 ## 28. Dezember 2026 – Persönlichen Kontingentverbrauch aus Belegen prüfen
 
