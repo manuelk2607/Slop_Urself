@@ -26,8 +26,11 @@
   Wrangler-Trockenlauf mit KI-Sperre und workerd-Integration des
   begrenzten Zweierlaufs bestanden. Testanbieter simuliert.
   [Kandidaten-CI 52265088910](https://github.com/manuelk2607/Slop_Urself/actions/runs/52265088910)
-  wurde gestartet. Kein Deployment, keine HF-Abfrage mit echten
-  Spielerkonten und kein GPU-Auftrag.
+  für `8978228` abgeschlossen. Safety-CPU, Chromium und WebKit auf macOS
+  bestanden. Die produktive Startseite antwortete mit HTTP 200 und
+  `/api/config` bestätigte die aktive KI-Sperre. Der Kandidat wurde noch
+  nicht deployt. Für seine Prüfung wurden keine HF-Spielerkonten
+  abgefragt und keine GPU-Aufträge gestartet.
 - Nächster Schritt: Die Freigabe des neuen Bodenmotivs abwarten, danach
   Eingabe-Digest und CI prüfen. Den Vergleich nur mit ausreichendem
   persönlichem Gratisbudget starten und die beiden Messzeitpunkte anhand
