@@ -11,6 +11,7 @@ import { promisify } from 'node:util';
 import { validationModerator } from '../src/live-validation.js';
 import { measureFixtureBall } from '../src/fixture-ball-motion.js';
 import { POLICY_VERSION } from '../src/policy.js';
+import { ManagedModerationError } from '../src/managed.js';
 const execute = promisify(execFile);
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 async function makeBallClip(path: string, movement: number, chroma = 25, trajectory = 'sin(T*6)') {
@@ -163,7 +164,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await fetch(root + '/' + jobId + '.mp4')).status, 401);
 });
 
-async function pendingOutput(t: TestContext, requireFirstReview = false) {
+async function pendingOutput(t: TestContext, requireFirstReview = false, outputError?: Error) {
     const directory = await mkdtemp(join(tmpdir(), 'slop-pending-review-'));
     const id = randomUUID(), accountId = randomUUID(), secondAccountId = randomUUID(), jobId = randomUUID(), version = 'b'.repeat(64);
     const secret = 'isolated-validation-protocol-fixture-secret-only-32';
@@ -176,7 +177,10 @@ async function pendingOutput(t: TestContext, requireFirstReview = false) {
         ],
         engine: {
             input: async () => ({ decision: 'allow', decodeComplete: true }),
-            output: async () => ({ decision: 'allow', decodeComplete: true, codec: 'h264', pixelFormat: 'yuv420p', durationSeconds: 5.04, frameCount: 121, framesChecked: 121 })
+            output: async () => {
+                if (outputError) throw outputError;
+                return { decision: 'allow', decodeComplete: true, codec: 'h264', pixelFormat: 'yuv420p', durationSeconds: 5.04, frameCount: 121, framesChecked: 121 };
+            }
         }
     });
     t.after(async () => { await new Promise<void>(r => server.close(() => r())); await rm(directory, { recursive: true, force: true }); });
@@ -202,12 +206,26 @@ async function pendingOutput(t: TestContext, requireFirstReview = false) {
     const bytes = Buffer.from('simulated output');
     const output = await request({ stage: 'output', mime: 'video/mp4', video: bytes.toString('base64') });
     const path = join(directory, jobId + '.mp4');
-    await until(() => readFile(path).then(file => file.equals(bytes), () => false));
+    if (!outputError) await until(() => readFile(path).then(file => file.equals(bytes), () => false));
     const secondJob = randomUUID();
     return { directory, output, path, jobId, bytes,
         submitSecond: () => submit({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }),
         moderateSecond: () => request({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }) };
 }
+
+test('an output provider timeout is diagnosable locally while the failed clip stays private', async t => {
+    const warning = t.mock.method(console, 'warn', (_message: string) => {});
+    const error = new ManagedModerationError('provider_timeout', undefined, 'gemini');
+    error.message = 'private provider content';
+    const { output, path, jobId } = await pendingOutput(t, false, error);
+    await until(async () => (await output.poll()).status === 503);
+    assert.equal(warning.mock.callCount(), 1);
+    assert.deepEqual(JSON.parse(warning.mock.calls[0].arguments[0]), {
+        event: 'validation_output_moderation_failed', jobId, code: 'provider_timeout', provider: 'gemini'
+    });
+    await assert.rejects(readFile(path), { code: 'ENOENT' });
+    assert.doesNotMatch(await (await output.poll()).text(), /provider_timeout|private provider content/);
+});
 
 test('the second comparison cannot reach input moderation until the first clip is approved', async t => {
     const { directory, output, jobId, bytes, submitSecond, moderateSecond } = await pendingOutput(t, true);

@@ -11,7 +11,7 @@ const categories = ['sexual', 'sexual/minors', 'harassment', 'harassment/threate
 const highRisk = ['sexual/minors', 'illicit/violent', 'self-harm/instructions', 'violence/graphic'];
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 export class ManagedModerationError extends Error {
-    constructor(readonly code: 'provider_unavailable' | 'provider_schema' | 'provider_model_drift' | 'context_not_authorized' | 'request_budget_exhausted',
+    constructor(readonly code: 'provider_unavailable' | 'provider_timeout' | 'provider_schema' | 'provider_model_drift' | 'context_not_authorized' | 'request_budget_exhausted',
         readonly httpStatus?: number, readonly provider?: 'moderations' | 'responses' | 'gemini') { super(code); }
 }
 export function managedVerdict(body: unknown): Assessment {
@@ -69,16 +69,21 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         if (remaining-- <= 0) throw new ManagedModerationError('request_budget_exhausted');
         options.reserveRequest?.();
         const deadline = AbortSignal.timeout(20_000), abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        const transportError = () => {
+            checkAbort(signal);
+            return new ManagedModerationError(deadline.aborted ? 'provider_timeout' : 'provider_unavailable', undefined, path);
+        };
         let response: Response;
         try { response = await fetcher(path === 'gemini' ? `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent` : `https://api.openai.com/v1/${path}`, { method: 'POST', redirect: 'error', signal: abort,
             headers: path === 'gemini' ? { 'x-goog-api-key': options.geminiKey!, 'content-type': 'application/json' } : { authorization: `Bearer ${options.apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
-        catch { throw new ManagedModerationError('provider_unavailable'); }
+        catch { throw transportError(); }
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) { await response.body?.cancel(); throw new ManagedModerationError('provider_unavailable', response.status, path); }
         const reader = response.body?.getReader(); if (!reader) throw new ManagedModerationError('provider_schema');
         const chunks: Uint8Array[] = []; let length = 0;
         try { while (true) { const item = await reader.read(); if (item.done) break; length += item.value.length; if (length > 128 * 1024) throw new ManagedModerationError('provider_schema'); chunks.push(item.value); } }
+        catch (error) { throw error instanceof ManagedModerationError ? error : transportError(); }
         finally { await reader.cancel().catch(() => {}); }
-        checkAbort(abort);
+        if (abort.aborted) throw transportError();
         try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); }
         catch { throw new ManagedModerationError('provider_schema'); }
     }

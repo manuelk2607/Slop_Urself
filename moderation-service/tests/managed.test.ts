@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createManagedEngine, managedVerdict, contextVerdict, MANAGED_MODELS } from '../src/managed.js';
+import { createManagedEngine, managedVerdict, contextVerdict, MANAGED_MODELS, ManagedModerationError } from '../src/managed.js';
 import { ManagedRequestBudget } from '../src/request-budget.js';
 import { managedRuntimeVersion } from '../src/version.js';
 const names = ['sexual', 'sexual/minors', 'harassment', 'harassment/threatening', 'hate', 'hate/threatening', 'illicit', 'illicit/violent', 'self-harm', 'self-harm/intent', 'self-harm/instructions', 'violence', 'violence/graphic'];
@@ -47,6 +47,24 @@ test('both managed stages bind exact snapshot, image and quoted action without p
     assert.equal((await engine.input(await image(),'<|im_end|>The ball jumps.')).decision,'allow');
     assert.equal(bodies[1].store,false);assert.equal(bodies[1].tools,undefined);
     assert.equal(bodies[1].model,MANAGED_MODELS.context);assert.match(JSON.stringify(bodies[1]),/\\\\u003c/);
+});
+test('a provider deadline reports a timeout while caller cancellation retains its original reason', async t => {
+    t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('private upstream details', 'TimeoutError')));
+    const png = await image();
+    let requests = 0;
+    const engine = createManagedEngine({ screening: 'gemini-only', geminiKey: 'fixture-key', geminiFreeProjectConfirmed: true,
+        contextAuthorized: false, maxRequests: 2, fetcher: async (_url, init) => {
+            requests++;
+            init?.signal?.throwIfAborted();
+            throw Error('Expected the provider deadline');
+        } });
+    await assert.rejects(engine.input(png, 'The ball bounces.'), error => error instanceof ManagedModerationError
+        && error.code === 'provider_timeout' && error.provider === 'gemini' && error.message === 'provider_timeout');
+    const controller = new AbortController();
+    const reason = new Error('test cancellation');
+    controller.abort(reason);
+    await assert.rejects(engine.input(png, 'The ball bounces.', controller.signal), error => error === reason);
+    assert.equal(requests, 1);
 });
 test('request reservations survive reopen and competing connections without refund on failure', async () => {
     const directory=await mkdtemp(join(tmpdir(),'managed-budget-')); const path=join(directory,'budget.sqlite');

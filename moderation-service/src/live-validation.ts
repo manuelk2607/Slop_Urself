@@ -7,6 +7,7 @@ import sharp from 'sharp';
 import { ModerationJobs, type JobInput, type StoredJob } from './jobs.js';
 import { POLICY_VERSION } from './policy.js';
 import { measureFixtureBall } from './fixture-ball-motion.js';
+import { ManagedModerationError } from './managed.js';
 
 interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
@@ -184,8 +185,13 @@ export async function validationModerator(options: Options) {
                 if (evidence) recordOutput(outputJob, 'review_required', 'received', evidence);
                 else recordOutput(outputJob, 'held', 'received');
             }
-        } catch {
-            if (ticket! && jobs.finish(ticket.id, ticket.run) && outputJob) recordOutput(outputJob, 'failed', 'received');
+        } catch (error) {
+            if (ticket! && jobs.finish(ticket.id, ticket.run) && outputJob) {
+                recordOutput(outputJob, 'failed', 'received');
+                const managed = error instanceof ManagedModerationError ? error : undefined;
+                console.warn(JSON.stringify({ event: 'validation_output_moderation_failed', jobId: outputJob,
+                    code: managed?.code ?? 'local_check_failed', provider: managed?.provider, httpStatus: managed?.httpStatus }));
+            }
         }
         finally { busy = false; if (stopped) { jobs.close(); bindings.close(); } }
     };
