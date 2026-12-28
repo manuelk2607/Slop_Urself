@@ -12,6 +12,7 @@ import { normalizeImage } from '../../src/security/images';
 import { testModerationConfig } from '../support/moderation-fixture';
 import { PendingInputs } from '../../src/security/pending-input';
 import { testControlledWan, testProviderConfig } from '../support/provider-fixture';
+import { LOW_FLOW_PAIR_APPROVAL, type ValidationCampaign } from '../../src/security/live-validation';
 
 class TestSocket {
     get readyState() { return this.closed ? 3 : 1; }
@@ -586,6 +587,40 @@ function fakeJob(overrides: Partial<AiJob> = {}): AiJob {
     return { provider: 'wan22-fast', root: 'https://test.hf.space', endpoint: '/generate_video', eventId: 'saved-event',
         status: 'running', submittedAt: Date.now(), seed: 123, steps: 4, durationSeconds: 5, ...overrides };
 }
+
+test('Worker reports a confirmed bounded Wan failure for quota observation and leaves an unknown timeout unclassified', async () => {
+    const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 60_000,
+        operatorApproval: LOW_FLOW_PAIR_APPROVAL, moderatorUrl: 'https://test-moderator.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64),
+        members: [{ accountId: crypto.randomUUID(), subject: 'fixture-a' }, { accountId: crypto.randomUUID(), subject: 'fixture-b' }] };
+    const players = campaign.members.map(({ accountId }, index) => ({ id: index ? 'b' : 'a', accountId,
+        hfConnectionId: `connection-${index}`, sessionId: `session-test-${index}-1234567890`, connectionId: `conn-${index}`,
+        name: `Player ${index}`, connected: true, score: 0 }));
+    const outcomes: { jobId: string; outcome: string; code: string }[] = [];
+    const SERVICES = { idFromName: () => 'global', get: () => ({ fetch: async (request: Request) => {
+        const path = new URL(request.url).pathname;
+        if (path === '/security/validation/context') return Response.json({ accountId: players[0].accountId });
+        if (path === '/security/validation/quota-result') {
+            const { jobId, outcome, code } = await request.json() as typeof outcomes[number];
+            outcomes.push({ jobId, outcome, code });
+        }
+        return Response.json({});
+    } }) } as unknown as Env['SERVICES'];
+    const env = { SERVICES, AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign) };
+    const failedJobId = crypto.randomUUID();
+    const failed = await fixture('GENERATING', env, 1, { players, generationId: failedJobId, currentVideoUrl: '',
+        generationJob: fakeJob({ provider: 'wan22-official', status: 'failed' }) });
+    await new Promise(resolve => setTimeout(resolve, 110));
+    await failed.worker.alarm(); await Promise.all(failed.pending);
+    assert.deepEqual(outcomes, [{ jobId: failedJobId, outcome: 'provider_failed', code: 'TEST' }]);
+    assert.equal((failed.data.get('room') as Room).state, 'IDLE');
+
+    const unknown = await fixture('GENERATING', env, 1, { players, generationId: crypto.randomUUID(), currentVideoUrl: '',
+        generationJob: fakeJob({ provider: 'wan22-official', submittedAt: Date.now() - 5 * 60_000 }) });
+    await new Promise(resolve => setTimeout(resolve, 110));
+    await unknown.worker.alarm(); await Promise.all(unknown.pending);
+    assert.equal((unknown.data.get('room') as Room).state, 'IDLE');
+    assert.equal(outcomes.length, 1, 'An observation expiry is not a confirmed provider failure');
+});
 
 test('Worker recreation does not overwrite an existing wake-up alarm', async () => {
     const f = await fixture('GENERATING', {}, 1, { generationId: 'generation-1', generationJob: fakeJob() });

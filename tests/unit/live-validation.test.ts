@@ -421,7 +421,7 @@ test('paired validation observes the two personal quota balances once, independe
     const invoke = (path: string, body: object) => service.fetch(new Request(`https://internal/security/validation/${path}`,
         { method: 'POST', body: JSON.stringify(body) }));
     const input = { code: 'AB12', participants, participant: participants[0], admission };
-    const output = { code: 'AB12', jobId, participants };
+    const output = { code: 'AB12', jobId, participants, outcome: 'provider_failed' };
     assert.equal((await invoke('quota-result', output)).status, 200);
     assert.equal(calls.length, 0, 'No reads for a job without an admission');
     assert.equal((await invoke('admit', input)).status, 200);
@@ -429,6 +429,7 @@ test('paired validation observes the two personal quota balances once, independe
     await invoke('quota-result', output);
     assert.deepEqual(calls, [creator.accountId, observer.accountId]);
     await ledger.claim({ ...admission, id: jobId });
+    assert.equal((await invoke('quota-result', { ...output, outcome: 'status_unknown' })).status, 503);
     await invoke('quota-result', { ...output, code: 'CD34' });
     assert.equal((await invoke('quota-result', { ...output, participants: [participants[0]] })).status, 503);
     assert.equal(calls.length, 2, 'No reads for a foreign room or incomplete roster');
@@ -437,10 +438,10 @@ test('paired validation observes the two personal quota balances once, independe
     assert.equal((await invoke('quota-result', output)).status, 200);
     assert.deepEqual(calls, [creator.accountId, observer.accountId, creator.accountId, observer.accountId]);
     const snapshots = events.filter(event => event.event === 'validation_quota_observed');
-    assert.deepEqual(snapshots.map(({ phase, accounts }) => ({ phase, accounts })), [
-        { phase: 'before', accounts: [{ role: 'creator', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } },
+    assert.deepEqual(snapshots.map(({ phase, outcome, accounts }) => ({ phase, outcome, accounts })), [
+        { phase: 'before', outcome: undefined, accounts: [{ role: 'creator', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } },
             { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }] },
-        { phase: 'after', accounts: [{ role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
+        { phase: 'after', outcome: 'provider_failed', accounts: [{ role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
             { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }] }
     ]);
     const emitted = JSON.stringify(events);

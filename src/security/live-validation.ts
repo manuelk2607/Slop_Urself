@@ -133,6 +133,7 @@ export async function digest(bytes: Uint8Array | string) {
 }
 export interface ValidationAdmission { roomCode?: string; jobId: string; accountId: string; subject: string; pixelSha256: string; imageSha256: string; promptSha256: string; seed: number; claimed: boolean }
 export type ValidationQuotaPhase = 'before' | 'after';
+export type ValidationQuotaOutcome = 'video_ready' | 'provider_failed';
 interface Storage { get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void> }
 // Invoked only in the serialized Services security queue. No TTL pruning of a
 // consumed slot: Space loss, permit expiry and new job UUIDs cannot buy retries.

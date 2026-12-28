@@ -31,7 +31,7 @@ import { releaseId } from '../../security/release';
 import type { GenerationStage } from '../../shared/generation';
 import { generationView } from '../../game/rules';
 import { requireControlledWan } from '../../ai/official-producer';
-import { validationConfig, validationScope, validationMember, validationInput, validationJobs, digest } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationInput, validationJobs, digest, type ValidationQuotaOutcome } from '../../security/live-validation';
 
 declare class WebSocketPair { 0: CloudflareWebSocket; 1: CloudflareWebSocket }
 
@@ -559,6 +559,14 @@ export class RoomDurableObject {
         if (this.activeGenerations.has(generationId)) return;
         this.activeGenerations.add(generationId);
         room.generationRetryAt = undefined;
+        const scope = validationScope(validationConfig(this.env, room.code, undefined, room.players));
+        const validationRoster = scope?.campaign.room === 'approved-pair'
+            ? room.players.map(({ id, accountId, hfConnectionId }) => ({ id, accountId, hfConnectionId })) : undefined;
+        const observeQuotaResult = (outcome: ValidationQuotaOutcome) => {
+            if (!validationRoster) return;
+            this.state.waitUntil(service(this.env, '/security/validation/quota-result', { code: room.code, jobId: generationId,
+                participants: validationRoster, outcome }).catch(() => undefined));
+        };
         const progress = (step: string, stage: GenerationStage = 'result') => {
             this.state.waitUntil(this.enqueue(async () => {
                 if (this.room !== room || room.generationId !== generationId || room.state !== 'GENERATING') return;
@@ -583,13 +591,9 @@ export class RoomDurableObject {
             : resumeAiVideo(room.generationJob!, config, progress, lifecycle));
         const work = generation
         .then(async videoUrl => {
+            observeQuotaResult('video_ready');
             if (this.room !== room || room.generationId !== generationId) return videoUrl;
             if (this.env.AI_PROVIDER === 'mock' && videoUrl === '/assets/mock-video.mp4') return videoUrl;
-            const scope = validationScope(validationConfig(this.env, room.code, undefined, room.players));
-            if (scope?.campaign.room === 'approved-pair') {
-                this.state.waitUntil(service(this.env, '/security/validation/quota-result', { code: room.code, jobId: generationId,
-                    participants: room.players }).catch(() => undefined));
-            }
             progress('Video wird geprüft und gespeichert …', 'archive');
             try { return (await service(this.env, '/archive', { url: videoUrl, code: room.code, artifact: room.generationJob ? { generationId, submittedAt: room.generationJob.submittedAt, releaseId: releaseId(this.env.CF_VERSION_METADATA?.id) } : undefined })).url as string; }
             catch (error) { throw archiveRecovery(error, room.generationJob); }
@@ -603,6 +607,8 @@ export class RoomDurableObject {
             this.broadcastRoomUpdate();
             await this.scheduleAlarm();
         }), error => this.enqueue(async () => {
+            const checkpoint = this.aiJobs[generationId]?.job || (room.generationId === generationId ? room.generationJob : undefined);
+            if (checkpoint?.status === 'failed') observeQuotaResult('provider_failed');
             if (!(error instanceof AiPendingError) && !(error instanceof AiExpiredError)) await this.releaseGenerationQuota(room.code, generationId);
             if (error instanceof AiExpiredError) {
                 delete this.aiJobs[generationId];

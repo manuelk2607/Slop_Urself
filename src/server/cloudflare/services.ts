@@ -20,7 +20,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase } from '../../security/live-validation';
+import { validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase, type ValidationQuotaOutcome } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -57,7 +57,7 @@ export class ServiceDurableObject {
         const action = async () => {
             const data = await request.json() as { code: string; rounds: number; players?: number; quality?: unknown; generations: number; seconds: number; jobId?: string; url: string; name: string; id: string; key: string; rule: RateRule; time: number; command: HistoryDeletion;
                 participants?: BudgetPlayer[]; participant?: BudgetPlayer; playerId?: string; ownRemaining?: number; permit?: string; admission?: Omit<ValidationAdmission, 'claimed'>;
-                account: Account; accountId: string; connection?: string; jobStatusOnly?: boolean; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
+                account: Account; accountId: string; connection?: string; jobStatusOnly?: boolean; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[]; outcome?: unknown };
             if (path === '/security/validation/identity') {
                 let phase = 'scope';
                 try {
@@ -154,8 +154,10 @@ export class ServiceDurableObject {
                 return json({ ok: true });
             }
             if (path === '/security/validation/quota-result') {
-                if (scope?.campaign.room !== 'approved-pair' || !ledger || !validationRoster || !data.jobId) throw new Error('Kein persönlicher Prüfauftrag.');
-                await this.observeValidationQuota(ledger, scope.campaign, validationRoster, data.code, data.jobId, 'after');
+                const outcome = data.outcome;
+                if (scope?.campaign.room !== 'approved-pair' || !ledger || !validationRoster || !data.jobId
+                    || (outcome !== 'video_ready' && outcome !== 'provider_failed')) throw new Error('Kein persönliches Prüfergebnis.');
+                await this.observeValidationQuota(ledger, scope.campaign, validationRoster, data.code, data.jobId, 'after', outcome);
                 return json({ ok: true });
             }
             if (scope && ['/quota/reserve', '/quota/extend'].includes(path) && (path.endsWith('extend') || data.rounds !== 1 || data.players !== 2
@@ -267,7 +269,7 @@ export class ServiceDurableObject {
     }
 
     private async observeValidationQuota(ledger: ValidationLedger, campaign: ValidationCampaign, roster: BudgetPlayer[],
-        code: string, jobId: string, phase: ValidationQuotaPhase) {
+        code: string, jobId: string, phase: ValidationQuotaPhase, outcome?: ValidationQuotaOutcome) {
         try {
             const admission = await ledger.reserveQuotaObservation(jobId, code, phase);
             if (!admission) return;
@@ -285,11 +287,11 @@ export class ServiceDurableObject {
             // Only read-only balances from the two approved test accounts. The
             // account, connection and token never become part of the evidence.
             console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_observed', generationId: jobId,
-                roomCode: code, phase, accounts, at: new Date().toISOString() }));
+                roomCode: code, phase, outcome, accounts, at: new Date().toISOString() }));
         } catch {
             // A missing snapshot cannot prove a debit and must not change the job outcome.
             console.info(JSON.stringify({ type: 'ai', event: 'validation_quota_unavailable', generationId: jobId,
-                roomCode: code, phase }));
+                roomCode: code, phase, outcome }));
         }
     }
 
