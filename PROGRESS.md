@@ -1,5 +1,37 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Erster echter Flow-Shift-3-Auftrag abgeschlossen
+
+- Raum 45AF: Beide bestehenden Worlds-/HF-Sitzungen waren erreichbar,
+  HF zeigte vor dem Start je 300 Gratissekunden. Der geprüfte Kandidat
+  `170b1ca` lief gezielt als Worker `5e565ad5-186f-491a-8ae1-e0c246e88099`.
+  Der öffentliche KI-Stopp blieb aktiv. Das Spiel stellte nach dem Neuladen
+  beide Teilnehmer wieder her und erlaubte genau eine klassische Runde.
+- Manuel sendete das freigegebene Ballbild und den exakten Prompt einmal.
+  Beide Safari-Fenster zeigten denselben Berechnungszustand. HF lieferte
+  mit der festgelegten Wan-/DPM++-Version über Auftrag
+  `086f6300-09b0-4c57-aa47-a3fbe79dd59a` einen H.264-Clip (512 × 512,
+  yuv420p, 5,041667 Sekunden). Das Prüfjournal erfasste eine erlaubte
+  Eingabe und alle 121 Ausgabeframes. Cloudflare protokollierte die
+  Fertigstellung nach 86.273 ms und später `moderation_rejected`.
+- Die Frame-Messung fand 0,65 Prozent vertikale und 0,43 Prozent
+  horizontale Bewegung, null Sprünge. Die Sichtprüfung bestätigte das.
+  Der Clip wurde über die vorgesehene bindende Ausgabekontrolle abgelehnt
+  und nie an die Partie freigegeben. Der zweite Auftrag blieb ungenutzt.
+  Für diese Testpartie sind Wiedergabe, Wertung und Endstand daher offen.
+- Das beobachtende Konto Manuel260702 blieb bei exakt 300 Sekunden.
+  Das Creator-Fenster war beim Nachher-Abgleich nicht mehr steuerbar.
+  Der aktuelle Creator-Abzug bleibt offen. Der frühere Einzelkontobefund
+  gilt weiterhin mit seinem eigenen Prüfumfang.
+- Cloudflare routet wieder an `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Alle 20 öffentlichen Prüfungen bestanden einschließlich KI-Sperre,
+  abgewiesener GPU-Freigabe und geschützter Routen.
+- Nächster Schritt: restliches Budget von Manuel2607 ablesen, sobald das
+  Konto wieder erreichbar ist. Flow Shift 3 hat für diesen Prüffall die
+  Bewegungsanforderung nicht erfüllt. Einen neuen GPU-Lauf nur mit einer
+  nachvollziehbar anderen Qualitätsstrategie und passender Freigabe
+  durchführen. Die allgemeine Moderation für Spielermedien bleibt offen.
+
 ## 28. Dezember 2026 – Begrenzte Live-Prüfung in Safari wieder aufgenommen
 
 - Beide Worlds-Profile standen in der klassischen Lobby 45AF. Die getrennten
