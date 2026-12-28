@@ -1,5 +1,26 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Einzeltest mit sichtbarem Boden autorisiert
+
+- Freigabe für `ball-floor-probe.png`, denselben Zwei-Sprünge-Prompt,
+  einen Auftrag über Manuel2607 und höchstens 120 kostenlose
+  ZeroGPU-Sekunden. Manuel260702 bleibt zweiter Spieler ohne eigenen
+  Auftrag. Lobby FE8C ist vorbereitet. Erste persönliche Restwerte
+  215 und 300 Sekunden, erneute Prüfung direkt vor Auftrag erforderlich.
+- `997d3e3` bindet exakt die neuen Pixel an den bisherigen gepinnten
+  Flow-Shift-3-Producer und erlaubt einen Prüfauftrag. 333 App-Tests,
+  Build, Worker-Typprüfung und der simulierte Lauf mit dem exakten Bild
+  bestanden. WebKit erhält die geprüften Pixel im Browser. Die reale
+  kostenlose Eingabemoderation erlaubte das synthetische Motiv mit einem
+  Modellaufruf. Das Prüfgateway verweigert anonyme Anfragen.
+- [Kandidaten-CI 52317458708](https://github.com/manuelk2607/Slop_Urself/actions/runs/52317458708)
+  und der lokale vollständige WebKit-Lauf wurden gestartet. Produktiver
+  Worker weiterhin `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` mit aktiver
+  KI-Sperre. Kein GPU-Auftrag. Lokaler Zeiger für Vorbereitung und
+  spätere Belege: `.local/live-validation/floor-ball-current.json` im
+  Arbeitsbaum `slop-dpm-live`. Nach den Prüfungen den begrenzten Worker
+  und Producer aktivieren, einmal testen und beide zurückstellen.
+
 ## 28. Dezember 2026 – Kontingentmessung nach bestätigtem Wan-Fehler
 
 - `90d11a6` auf `codex/wan-low-resolution-flow-shift` erfasst im
