@@ -19,6 +19,15 @@
   echte Generierungen. Die Freigabe wurde noch für keinen GPU-Auftrag
   verwendet. Private Prüfdaten liegen im neuen Arbeitsbaum unter dem
   Zeiger `/private/tmp/slop-floor-rerun-release.txt`.
+- Wan meldete nach dem Neustart das gepinnte Modell und das vorgesehene
+  Rezept auf kostenloser `zero-a10g`-Hardware. Nach dieser Bestätigung
+  blieb Safari für die Steuerung unerreichbar (`cgWindowNotFound`). Der
+  vorbereitete Worker wurde daher nicht auf Produktion geroutet. Null
+  Eingaben, Ausgabequittungen, Kontingentbelege und GPU-Aufträge. Die
+  bestehende Testfreigabe bleibt ungenutzt. Nächster Schritt ist der
+  Zugriff auf die beiden Safari-Sitzungen direkt vor der Einreichung.
+  HF bestätigte die Rückstellung auf Vorbereitungsmodus. Die laufende
+  öffentliche Worker-Version blieb während der gesamten Vorbereitung gleich.
 
 ## 28. Dezember 2026 – Persönlichen Kontingentverbrauch aus Belegen prüfen
 
