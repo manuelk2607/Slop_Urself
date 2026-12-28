@@ -13,6 +13,8 @@
   Voraussetzung. Ein lokaler Beleg sperrt einen weiteren Uploadversuch.
 - 335 App-Tests bestanden, ein optionaler Skip. Werkzeug-Typprüfung und
   `--check-fixture` mit dem exakten freigegebenen Bodenmotiv bestanden.
+  [GitHub-CI 52407539976](https://github.com/manuelk2607/Slop_Urself/actions/runs/52407539976)
+  bestand vollständig mit Chromium, macOS-WebKit und CPU-Sicherheitsprüfungen.
   Kein neuer Live-Lauf, kein GPU-Auftrag und kein Deployment. Der
   produktive Worker bleibt `1dfabd70`, der geprüfte Live-Kandidat `7ddcc5d`.
 - Safari meldet weiterhin kein steuerbares Fenster. Nächster Schritt ist
