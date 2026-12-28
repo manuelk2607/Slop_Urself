@@ -12,6 +12,7 @@ import { validationModerator } from '../src/live-validation.js';
 import { measureFixtureBall } from '../src/fixture-ball-motion.js';
 import { POLICY_VERSION } from '../src/policy.js';
 import { ManagedModerationError } from '../src/managed.js';
+import { readValidationQuota } from '../../tools/read-validation-quota.mjs';
 const execute = promisify(execFile);
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
 async function makeBallClip(path: string, movement: number, chroma = 25, trajectory = 'sin(T*6)') {
@@ -77,7 +78,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(inputs, 1);
     assert.equal((await request({ ...input, jobId: randomUUID() })).post.status, 503);
     assert.deepEqual(receipts(), []);
-    const observation = { generationId: jobId, phase: 'before', at: new Date().toISOString(), accounts: [
+    const observation = { generationId: jobId, phase: 'before', at: new Date(Date.now() - 1000).toISOString(), accounts: [
         { role: 'creator', quota: { base: 300, current: 215, resetsAt: null, runs: { remaining: 7 } } },
         { role: 'observer', quota: { base: 300, current: 300, resetsAt: null, runs: { remaining: 8 } } }
     ] };
@@ -95,8 +96,10 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await observe({ ...observation, accounts: [observation.accounts[0], observation.accounts[0]] })).status, 503);
     assert.equal((await observe({ ...observation, accountName: 'not stored' })).status, 204);
     assert.equal((await observe(observation)).status, 204);
-    const after = { ...observation, phase: 'after', outcome: 'video_ready', accounts: [
-        { ...observation.accounts[0], quota: { ...observation.accounts[0].quota, current: 126 } },
+    const bindingPath = join(directory, 'bindings.sqlite');
+    assert.equal(readValidationQuota(bindingPath, jobId, 120).status, 'incomplete');
+    const after = { ...observation, phase: 'after', outcome: 'video_ready', at: new Date().toISOString(), accounts: [
+        { ...observation.accounts[0], quota: { ...observation.accounts[0].quota, current: 126, runs: { remaining: 6 } } },
         observation.accounts[1]
     ] };
     assert.equal((await observe({ ...after, phase: 'before', outcome: undefined })).status, 409);
@@ -165,11 +168,17 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     try { interruptedDb.prepare("UPDATE output_receipts SET status='received' WHERE job=?").run(jobId); }
     finally { interruptedDb.close(); }
     server = await validationModerator(options); root = await start();
-    const restartedDb = new DatabaseSync(join(directory, 'bindings.sqlite'), { readOnly: true });
+    const restartedDb = new DatabaseSync(bindingPath, { readOnly: true });
     try {
         const records = restartedDb.prepare('SELECT observation FROM quota_observations WHERE job=? ORDER BY phase DESC').all(jobId);
         assert.deepEqual(records.map(row => JSON.parse(String(row.observation))), [observation, after]);
     } finally { restartedDb.close(); }
+    const comparison = readValidationQuota(bindingPath, jobId, 120);
+    assert.equal(comparison.personalDebitObserved, true);
+    assert.deepEqual(comparison.accounts?.map(account => [account.role, account.secondsUsed, account.runsUsed]),
+        [['creator', 89, 1], ['observer', 0, 0]]);
+    assert.equal(readValidationQuota(bindingPath, jobId, 80).status, 'inconclusive');
+    assert.equal(readValidationQuota(bindingPath, randomUUID(), 120).status, 'incomplete');
     await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
     assert.deepEqual(await readFile(otherFile), video);
     assert.deepEqual(await readFile(join(directory, jobId + '.mp4')), video);

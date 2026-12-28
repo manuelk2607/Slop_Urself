@@ -8,6 +8,7 @@ import { ModerationJobs, type JobInput, type StoredJob } from './jobs.js';
 import { POLICY_VERSION } from './policy.js';
 import { measureFixtureBall } from './fixture-ball-motion.js';
 import { ManagedModerationError } from './managed.js';
+import { isGenerationId as uuid, quotaObservation } from './quota-observation.js';
 
 interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
@@ -16,32 +17,7 @@ interface Options { id: string; expiresAt: number; secret: string; version: stri
 type OutputStatus = 'received' | 'review_required' | 'held' | 'failed' | 'approved' | 'review_rejected' | 'review_expired';
 type OutputEvidence = { duration: number; frames: number; ballMotion?: Awaited<ReturnType<typeof measureFixtureBall>> };
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
-const uuid = (s: unknown): s is string => typeof s === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(s);
 const reviewRetentionMs = 6 * 60_000;
-const validTime = (value: unknown): value is string => {
-    if (typeof value !== 'string' || value.length > 30) return false;
-    const time = Date.parse(value);
-    return Number.isFinite(time) && new Date(time).toISOString() === value;
-};
-function quotaObservation(value: unknown) {
-    const data = value as { generationId?: unknown; phase?: unknown; outcome?: unknown; at?: unknown; accounts?: unknown } | null;
-    if (!data || !uuid(data.generationId) || !validTime(data.at)
-        || (data.phase !== 'before' && data.phase !== 'after')
-        || (data.phase === 'before' ? data.outcome !== undefined : data.outcome !== 'video_ready' && data.outcome !== 'provider_failed')
-        || !Array.isArray(data.accounts) || data.accounts.length !== 2) throw Error('Invalid quota receipt');
-    const accounts = data.accounts.map((entry: unknown) => {
-        const account = entry as { role?: unknown; quota?: { base?: unknown; current?: unknown; resetsAt?: unknown; runs?: { remaining?: unknown; resetsAt?: unknown } } } | null;
-        const quota = account?.quota, runs = quota?.runs;
-        if ((account?.role !== 'creator' && account?.role !== 'observer') || quota?.base !== 300
-            || typeof quota.current !== 'number' || !Number.isFinite(quota.current) || quota.current < 0 || quota.current > quota.base
-            || (quota.resetsAt !== null && !validTime(quota.resetsAt)) || typeof runs?.remaining !== 'number'
-            || !Number.isSafeInteger(runs.remaining) || runs.remaining < 0 || (runs.resetsAt !== undefined && !validTime(runs.resetsAt))) throw Error('Invalid quota balance');
-        return { role: account.role, quota: { base: quota.base, current: quota.current, resetsAt: quota.resetsAt,
-            runs: { remaining: runs.remaining, resetsAt: runs.resetsAt } } };
-    });
-    if (accounts[0].role === accounts[1].role) throw Error('Missing quota role');
-    return { generationId: data.generationId, phase: data.phase, outcome: data.outcome, at: data.at, accounts };
-}
 class ValidationRejection extends Error {
     constructor(readonly phase: 'digest' | 'versions' | 'scope' | 'account' | 'slot' | 'prior_review' | 'prompt' | 'png' | 'pixels' | 'output') { super(phase); }
 }
