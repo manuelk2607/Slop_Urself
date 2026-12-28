@@ -1,5 +1,24 @@
 # Slop Urself – Worlds-Integration
 
+## 28. Dezember 2026 – Kontingentbelege unabhängig vom Browser gesichert
+
+- `3278f5c` speichert die Vorher- und Nachherwerte beider Testkonten
+  zusätzlich im privaten, authentifizierten Prüfgateway. Die Belege
+  enthalten Rollen, Restkontingente, Zeitpunkt, Ausgang und Job-ID.
+  Das Gateway nimmt sie nur für einen zugelassenen Auftrag an, erhält
+  den ersten Messwert jeder Phase und übersteht Neustarts. Kein
+  öffentlicher Lesezugriff, keine zusätzlichen HF-Kontingentabfragen.
+- 333 App- und 51 Moderationstests, Typprüfungen, Builds und simulierter
+  Worker-Lauf mit dem exakten Ballmotiv bestanden. Für `2fa2c88` waren
+  auch Chromium, macOS-WebKit und CPU-Sicherheitsprüfungen in der
+  [GitHub-CI 52321250549](https://github.com/manuelk2607/Slop_Urself/actions/runs/52321250549)
+  erfolgreich. Die fehlende Nachhermessung aus FE8C bleibt offen.
+- Kein neuer GPU-Auftrag und kein Deployment. Nächster Schritt nach
+  erneuter Freigabe und frischer Budgetprüfung ist ein einzelner
+  Wan-Test mit demselben Ballmotiv, Ausgabemoderation, manueller
+  Sichtung und Vergleich der getrennten Kontingente. Die allgemeine
+  KI-Freigabe bleibt ausstehend.
+
 ## 28. Dezember 2026 – Ausgabeprüfung ohne GPU-Auftrag wiederholt
 
 - Mit demselben H.264-Format wie Wan geprüft: 512 × 512 Pixel, 5,041667
