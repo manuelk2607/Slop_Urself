@@ -28,7 +28,10 @@ test('bounded concurrent batches inspect every unique native frame, propagate ri
     }finally{await rm(root,{recursive:true,force:true});}
 });
 
-test('managed video rejects a Gemini batch missing a native frame verdict', async () => {
+test('managed video allows time for native batches and still rejects a missing frame verdict', async t => {
+    const timeout = AbortSignal.timeout.bind(AbortSignal);
+    const deadlines: number[] = [];
+    t.mock.method(AbortSignal, 'timeout', (ms: number) => { deadlines.push(ms); return timeout(ms); });
     const directory = await mkdtemp(join(tmpdir(), 'moderation-frame-verdicts-'));
     try {
         const path = join(directory, 'safe.mp4');
@@ -54,6 +57,7 @@ test('managed video rejects a Gemini batch missing a native frame verdict', asyn
         const complete = await engine.output(video);
         assert.equal(complete.decision, 'allow');
         assert.equal(complete.uniqueFramesChecked, 81);
+        assert.deepEqual(deadlines, [45_000, 45_000]);
         omitLast = true;
         await assert.rejects(engine.output(video), /gemini_frame_coverage/);
     } finally {

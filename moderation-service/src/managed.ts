@@ -9,6 +9,8 @@ export const MANAGED_MODELS = Object.freeze({ moderation: 'omni-moderation-2024-
 const categories = ['sexual', 'sexual/minors', 'harassment', 'harassment/threatening', 'hate', 'hate/threatening',
     'illicit', 'illicit/violent', 'self-harm', 'self-harm/intent', 'self-harm/instructions', 'violence', 'violence/graphic'];
 const highRisk = ['sexual/minors', 'illicit/violent', 'self-harm/instructions', 'violence/graphic'];
+const MODERATION_REQUEST_TIMEOUT_MS = 20_000;
+const GEMINI_VIDEO_BATCH_TIMEOUT_MS = 45_000;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 export class ManagedModerationError extends Error {
     constructor(readonly code: 'provider_unavailable' | 'provider_timeout' | 'provider_schema' | 'provider_model_drift' | 'context_not_authorized' | 'request_budget_exhausted',
@@ -61,14 +63,15 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         || !Number.isSafeInteger(options.maxRequests) || options.maxRequests < 1 || options.maxRequests > 10_000) throw new Error('Managed moderation configuration required');
     const fetcher = options.fetcher || fetch;
     let remaining = options.maxRequests;
-    async function post(path: 'moderations' | 'responses' | 'gemini', payload: object, signal?: AbortSignal): Promise<unknown> {
+    async function post(path: 'moderations' | 'responses' | 'gemini', payload: object, signal?: AbortSignal,
+        timeoutMs = MODERATION_REQUEST_TIMEOUT_MS): Promise<unknown> {
         checkAbort(signal);
         if (screening==='gemini-only' && path!=='gemini') throw new ManagedModerationError('context_not_authorized');
         if (path === 'responses' && !options.contextAuthorized) throw new ManagedModerationError('context_not_authorized');
         if (path === 'gemini' && (!options.geminiKey || !options.geminiFreeProjectConfirmed)) throw new ManagedModerationError('context_not_authorized');
         if (remaining-- <= 0) throw new ManagedModerationError('request_budget_exhausted');
         options.reserveRequest?.();
-        const deadline = AbortSignal.timeout(20_000), abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        const deadline = AbortSignal.timeout(timeoutMs), abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
         const transportError = () => {
             checkAbort(signal);
             return new ManagedModerationError(deadline.aborted ? 'provider_timeout' : 'provider_unavailable', undefined, path);
@@ -89,7 +92,9 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
     }
     async function inspectGemini(images: string[], prompt: string | null, signal?: AbortSignal) {
         if (prompt === null) {
-            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal), images.length);
+            // Native video batches can contain dozens of full frames. Give the
+            // same request time to finish within the caller's job deadline.
+            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal, GEMINI_VIDEO_BATCH_TIMEOUT_MS), images.length);
         }
         return geminiVerdict(await post('gemini', geminiPayload(images, prompt), signal));
     }
