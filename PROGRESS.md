@@ -2,27 +2,30 @@
 
 ## 29. Dezember 2026 – Freigegebener 36-Schritte-Live-Vergleich
 
-- Freigabe für die nötigen Tests liegt vor. Beide vorhandenen Safari-Sitzungen
-  wurden geprüft. Manuel260702 und Manuel2607 hatten je 300 Gratissekunden.
-  Der einzige Vergleichsauftrag nutzt Manuel260702 und das unveränderte
-  synthetische Bodenballmotiv, mit höchstens 120 Gratissekunden.
-- Cloudflare vergab dem temporären Prüfgateway diesmal eine Adresse unter
-  `z1.trycloudflare.com`. `f14f440` akzeptiert zusätzlich genau diese Form.
-  Fremde Hostnamen, weitere Unterebenen, andere Ports und Pfade bleiben
-  unzulässig. Der gezielte Test und die Laufzeitprüfung im echten workerd
-  liefen erfolgreich. Die erneute Prüfung aller App-Unit-Tests ergab 337
-  bestandene Tests und einen optionalen Skip. [GitHub-Lauf
-  52528689888](https://github.com/manuelk2607/Slop_Urself/actions/runs/52528689888)
-  prüft den exakten Kandidaten.
-- Das dedizierte HTTPS-Prüfgateway hat den vorliegenden Moderationsbeleg
-  für exakt ein Motiv und dessen Prompt akzeptiert. Authentifiziert HTTP
-  200, anonym HTTP 401. Die Gastrolle ist unverändert. Konfiguration und
-  Rückrollversion `1dfabd70` wurden geprüft. Der allgemeine KI-Zugang bleibt
-  gesperrt. Bis hier wurde kein GPU-Auftrag gestartet.
-- Nächster Schritt: den grünen Kandidaten befristet für diese zwei Profile
-  routen, den Auftrag einmal per Safari absenden und beide HF-Salden aus
-  den Gateway-Belegen vergleichen. Die veröffentlichte Sperre und den
-  Vorbereitungsmodus im Space anschließend erneut prüfen.
+- Beide Safari-Sitzungen hatten 300 Gratissekunden. Der Vergleich nutzt
+  Manuel260702 und dasselbe synthetische Bodenballmotiv, einmalig mit
+  höchstens 120 Gratissekunden. Manuel2607 ist Beobachter.
+- `f14f440` akzeptiert auch die von Cloudflare tatsächlich ausgegebene
+  Zone `z1.trycloudflare.com`, weiterhin unter HTTPS und dem exakten
+  Prüfgateway-Pfad. 337 Unit-Tests, Chromium mit PostgreSQL, WebKit und
+  Safety-CPU bestanden. [GitHub-Lauf 52528689888](https://github.com/manuelk2607/Slop_Urself/actions/runs/52528689888).
+- Worker `a96ffaec-595f-4605-bb7f-33d758a6be18` erhielt den befristeten
+  Test. Beide Profile traten Raum B18C bei und der klassische Zug startete.
+  Der native Safari-Dateidialog ließ das geprüfte PNG nicht bestätigen.
+  Gateway-Datenbank ohne Input, Ergebnis oder Kontingentbeleg. Kein
+  GPU-Auftrag. Cloudflare `1dfabd70` und HF-Vorbereitungsmodus wurden nach
+  Rückrollung extern erneut bestätigt.
+- `52c1cb6` fügt ausschließlich in einem ausdrücklich erzeugten Test-Build
+  eine Auswahl für das per SHA-256 gebundene Bild hinzu. Auswahl nur
+  nach serverseitiger Prüfung des ungenutzten Platzes, gleiche Bildvorschau,
+  gleicher moderierter Upload und separates Absenden. Chromium und WebKit
+  bestätigten lokal korrekte Pixel und Prompt, verweigerte Auswahl bei
+  HTTP 403 und keinen automatischen Upload. Standard-Build ohne Testschalter.
+  [GitHub-Lauf 52547835834](https://github.com/manuelk2607/Slop_Urself/actions/runs/52547835834).
+- Nächster Schritt: nach grünem GitHub-Lauf und aktivem geschütztem Gateway
+  exakt diese Testversion routen, den Ball in den vorhandenen zwei
+  Safari-Profilen auswählen, einmal absenden und Bewegung sowie beide
+  HF-Zähler prüfen. Allgemeine KI-Sperre bleibt wirksam.
 
 ## 29. Dezember 2026 – Bewegung relativ zum Boden geprüft
 
