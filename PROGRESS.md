@@ -34,7 +34,10 @@
   Beide vorhandenen Safari-Sitzungen waren zu diesem Zeitpunkt für die
   Browsersteuerung nicht erreichbar. Eine getrennte Browsersitzung
   erforderte einen neuen Worlds-Login. Der Worker blieb ungeroutet,
-  Gatewayspeicher ohne Auftrag oder Abbuchung. Die öffentliche Sperre ist aktiv.
+  Gatewayspeicher ohne Auftrag oder Abbuchung. Cloudflare `1dfabd70`
+  meldet die öffentliche Sperre. Der Space meldete nach dem Rücksetzen
+  wieder `preparationOnly: true` und `generationAvailable: false`.
+  Temporäre Gateways, Mock-Server und Tunnel sind beendet.
 - Nächster Schritt: die beiden angemeldeten Safari-Sitzungen zuerst auf
   Bedienbarkeit prüfen. Danach einen frischen, geschützten Testzeitraum
   mit `52c1cb6` einrichten und den Ball über die geprüfte Auswahl genau
