@@ -22,10 +22,24 @@
   bestätigten lokal korrekte Pixel und Prompt, verweigerte Auswahl bei
   HTTP 403 und keinen automatischen Upload. Standard-Build ohne Testschalter.
   [GitHub-Lauf 52547835834](https://github.com/manuelk2607/Slop_Urself/actions/runs/52547835834).
-- Nächster Schritt: nach grünem GitHub-Lauf und aktivem geschütztem Gateway
-  exakt diese Testversion routen, den Ball in den vorhandenen zwei
-  Safari-Profilen auswählen, einmal absenden und Bewegung sowie beide
-  HF-Zähler prüfen. Allgemeine KI-Sperre bleibt wirksam.
+- Chromium/PostgreSQL und Safety-CPU für `52c1cb6` bestanden auf GitHub.
+  Der macOS-Job wurde in der Warteschlange ohne ausgeführte Schritte
+  abgebrochen, der Wiederholungslauf steht an. Die vollständige WebKit-Suite
+  für denselben Commit und der separate WebKit-Test des Test-Builds
+  bestanden lokal.
+- Cloudflare veröffentlichte den DNS-Eintrag verzögert. Anschließend
+  bestätigten der geschützte Gateway HTTP 200, die anonyme Probe HTTP 401
+  und der 36-Schritte-Space seine Bereitschaft. Worker
+  `258a10f5-ab7f-467d-b815-92b8394d9e4b` wurde inaktiv hochgeladen.
+  Beide vorhandenen Safari-Sitzungen waren zu diesem Zeitpunkt für die
+  Browsersteuerung nicht erreichbar. Eine getrennte Browsersitzung
+  erforderte einen neuen Worlds-Login. Der Worker blieb ungeroutet,
+  Gatewayspeicher ohne Auftrag oder Abbuchung. Die öffentliche Sperre ist aktiv.
+- Nächster Schritt: die beiden angemeldeten Safari-Sitzungen zuerst auf
+  Bedienbarkeit prüfen. Danach einen frischen, geschützten Testzeitraum
+  mit `52c1cb6` einrichten und den Ball über die geprüfte Auswahl genau
+  einmal absenden. Prompttreue und HF-Abbuchung des zweiten Kontos sind
+  weiterhin offen.
 
 ## 29. Dezember 2026 – Bewegung relativ zum Boden geprüft
 
