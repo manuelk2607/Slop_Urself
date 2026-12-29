@@ -1,5 +1,34 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Kamera und Ball im nächsten Vergleich getrennt messen
+
+- `a0caa83` auf `codex/wan-floor-motion-evidence` erfasst im bereits
+  geschützten Ergebnisbeleg zusätzlich die Ballbewegung relativ zur Boden-
+  kante und die Bewegung der Kante selbst. Die Kante muss auf beiden Seiten
+  in allen 121 Frames erkennbar sein, damit die Diagnose Hüpfer bewertet.
+  Die Sichtfreigabe und alle Zulassungs- und Moderationsprüfungen bleiben
+  eigenständig wirksam. Der vorhandene Worker- und Wan-Code ist unverändert.
+- Lokale Prüfvideos weisen zwei echte Hüpfer nach und zeigen, dass dieselbe
+  Bildbewegung bei einer mitbewegten Bodenkante keine Hüpfer zählt. Eine
+  fehlende Kante liefert keinen Bewegungsbefund. Das exakte synthetische
+  Ausgangsbild wurde zusätzlich als unbewegter H.264-Clip geprüft. Alle 121
+  Frames wurden erkannt und null Hüpfer gemessen. 52 Moderations- und 337
+  App-Tests bestanden, ein optionaler Skip. Beide Builds bestanden.
+- Die Offline-Prüfung akzeptierte den vorhandenen echten Moderationsbeleg
+  für genau dieses Motiv und dessen Prompt. Geänderte Prüfsumme, falscher
+  oder doppelter Prüfumfang wurden abgewiesen. Die Prüfung brauchte weder
+  API-Schlüssel noch öffentliche Gateway-Verbindung oder GPU.
+- [CI für `a0caa83`](https://github.com/manuelk2607/Slop_Urself/actions/runs/52553990545)
+  läuft. Der GitHub-macOS-Wiederholungslauf für `52c1cb6` wurde erneut ohne
+  Testschritte abgebrochen. Die vollständige lokale WebKit-Suite für
+  `52c1cb6` und die gezielte Prüfung des Test-Builds waren grün.
+- Safari kann weiterhin keine der angemeldeten Testsitzungen an die
+  Browsersteuerung übergeben. Live bestätigt: Produktion `1dfabd70` mit
+  KI-Sperre, Wan mit 36 Schritten im Vorbereitungsmodus. Null neue Aufträge
+  und null GPU-Sekunden. Sobald die vorhandenen Sitzungen erreichbar sind,
+  den einzelnen offenen Auftrag über Manuel260702 im geschützten Raum
+  absenden und Kosten, tatsächliche Bewegung sowie Output-Moderation messen.
+
 ## 29. Dezember 2026 – Freigegebener 36-Schritte-Live-Vergleich
 
 - Beide Safari-Sitzungen hatten 300 Gratissekunden. Der Vergleich nutzt
