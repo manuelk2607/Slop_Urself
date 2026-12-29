@@ -1,5 +1,29 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Freigegebener 36-Schritte-Live-Vergleich
+
+- Freigabe für die nötigen Tests liegt vor. Beide vorhandenen Safari-Sitzungen
+  wurden geprüft. Manuel260702 und Manuel2607 hatten je 300 Gratissekunden.
+  Der einzige Vergleichsauftrag nutzt Manuel260702 und das unveränderte
+  synthetische Bodenballmotiv, mit höchstens 120 Gratissekunden.
+- Cloudflare vergab dem temporären Prüfgateway diesmal eine Adresse unter
+  `z1.trycloudflare.com`. `f14f440` akzeptiert zusätzlich genau diese Form.
+  Fremde Hostnamen, weitere Unterebenen, andere Ports und Pfade bleiben
+  unzulässig. Der gezielte Test und die Laufzeitprüfung im echten workerd
+  liefen erfolgreich. Die erneute Prüfung aller App-Unit-Tests ergab 337
+  bestandene Tests und einen optionalen Skip. [GitHub-Lauf
+  52528689888](https://github.com/manuelk2607/Slop_Urself/actions/runs/52528689888)
+  prüft den exakten Kandidaten.
+- Das dedizierte HTTPS-Prüfgateway hat den vorliegenden Moderationsbeleg
+  für exakt ein Motiv und dessen Prompt akzeptiert. Authentifiziert HTTP
+  200, anonym HTTP 401. Die Gastrolle ist unverändert. Konfiguration und
+  Rückrollversion `1dfabd70` wurden geprüft. Der allgemeine KI-Zugang bleibt
+  gesperrt. Bis hier wurde kein GPU-Auftrag gestartet.
+- Nächster Schritt: den grünen Kandidaten befristet für diese zwei Profile
+  routen, den Auftrag einmal per Safari absenden und beide HF-Salden aus
+  den Gateway-Belegen vergleichen. Die veröffentlichte Sperre und den
+  Vorbereitungsmodus im Space anschließend erneut prüfen.
+
 ## 29. Dezember 2026 – Bewegung relativ zum Boden geprüft
 
 - Der Kontaktabzug des echten Auftrags in Raum 44F1 enthält 16
