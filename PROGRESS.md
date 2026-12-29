@@ -19,15 +19,18 @@
   oder doppelter Prüfumfang wurden abgewiesen. Die Prüfung brauchte weder
   API-Schlüssel noch öffentliche Gateway-Verbindung oder GPU.
 - [CI für `a0caa83`](https://github.com/manuelk2607/Slop_Urself/actions/runs/52553990545)
-  läuft. Der GitHub-macOS-Wiederholungslauf für `52c1cb6` wurde erneut ohne
-  Testschritte abgebrochen. Die vollständige lokale WebKit-Suite für
-  `52c1cb6` und die gezielte Prüfung des Test-Builds waren grün.
-- Safari kann weiterhin keine der angemeldeten Testsitzungen an die
-  Browsersteuerung übergeben. Live bestätigt: Produktion `1dfabd70` mit
-  KI-Sperre, Wan mit 36 Schritten im Vorbereitungsmodus. Null neue Aufträge
-  und null GPU-Sekunden. Sobald die vorhandenen Sitzungen erreichbar sind,
-  den einzelnen offenen Auftrag über Manuel260702 im geschützten Raum
-  absenden und Kosten, tatsächliche Bewegung sowie Output-Moderation messen.
+  bestand in Chromium mit PostgreSQL und Safety-CPU. Der macOS-Job wurde
+  ohne ausgeführte Schritte abgebrochen. Die vollständige lokale WebKit-Suite
+  für den identischen App-Stand `52c1cb6` und die gezielte Prüfung des
+  Test-Builds waren grün.
+- 22:22 UTC: Beide bestehenden Safari-Sitzungen wieder erreichbar. Manuel
+  war mit Manuel2607 und Manuel_Test mit Manuel260702 verbunden. Beide
+  zeigten 300 Gratissekunden. Der geprüfte 36-Schritte-Space meldete das
+  gepinnte Modell auf kostenloser Hardware im Vorbereitungsmodus. Der neue
+  Moderationsdienst bestätigte lokal den exakten Testumfang mit HTTP 200
+  und wies anonyme Anfragen mit 401 ab. Als Nächstes muss der temporäre
+  HTTPS-Zugang die gleichen Antworten liefern. Produktion `1dfabd70`
+  bleibt bis dahin gesperrt. Kein neuer Auftrag und keine GPU-Sekunden.
 
 ## 29. Dezember 2026 – Freigegebener 36-Schritte-Live-Vergleich
 
