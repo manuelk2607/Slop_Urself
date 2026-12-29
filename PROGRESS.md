@@ -1,5 +1,34 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Bewegung relativ zum Boden geprüft
+
+- Der Kontaktabzug des echten Auftrags in Raum 44F1 enthält 16
+  Stichproben. Pro Kachel (154 × 154 Pixel) wurde der gelbe Schwerpunkt
+  und die Boden-Wand-Kante links und rechts des Balls gemessen. Die
+  Ballposition schwankte vertikal um 11,1 Pixel, die Kante um 8,0 Pixel.
+  Relativ zur Kante blieben 3,4 Pixel übrig, etwa 0,07 Balldurchmesser.
+  Beide Kantenmessungen lagen je Stichprobe höchstens einen Pixel
+  auseinander. Der Ball bleibt auch in der Sichtprüfung am Boden.
+- Die Bewegung im Ausgabebild folgt überwiegend dem Hintergrund. Die
+  Stichprobe erklärt das sichtbare Zittern und stützt die vorherige
+  Auswertung aller 121 Frames mit null Hüpfern. Der Test belegt keine
+  Ursache in einem einzelnen Modellparameter. Ein Motiv mit sichtbarem
+  Boden und Schatten hat die Bewegungsanforderung hier ebenfalls verfehlt.
+- `4a6af43` auf `codex/wan-floor-36-steps` erhöht ausschließlich die
+  Schrittzahl des Producers von 28 auf 36. Modell-Lock, Permit-Vertrag
+  und HTTP-Versionstest prüfen das feste Profil; der frühere 28-Schritte-
+  Wert wird vom Kandidaten abgewiesen. 46 Producer-/Gradio-CPU-Tests
+  bestanden. Die neun Hashes des lokalen Pakets stimmen. Es bleibt
+  unqualifiziert und wurde nicht bereitgestellt. [GitHub-CI 52478610456](https://github.com/manuelk2607/Slop_Urself/actions/runs/52478610456).
+- Nächster Vergleich: dasselbe synthetische Bild, derselbe Prompt, Seed,
+  Solver und 5-Sekunden-Ausgabe, einmal über das zweite HF-Konto mit
+  höchstens 120 Gratissekunden. Nach Freigabe neue Producer-Revision,
+  Webapp und Prüffall an die 36 Schritte binden. Die bestehende Freigabe
+  und der alte Producer-Pin gelten nur für das 28-Schritte-Rezept.
+  Rechenzeit und Bewegung mit 36 Schritten bleiben offen. Produktion
+  meldet `1dfabd70` und `generationBlocked: true`. Kein neuer GPU-Auftrag.
+  Die Qualifikation der Moderation für Spielermedien bleibt separat offen.
+
 ## 29. Dezember 2026 – Echter Bodenball-Auftrag und getrennte HF-Abbuchung
 
 - In Safari lief Raum 44F1 mit zwei getrennten Worlds-/HF-Profilen.
