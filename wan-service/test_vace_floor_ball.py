@@ -1,0 +1,109 @@
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+import vace_floor_ball as comparison
+
+try:
+    from PIL import Image, ImageDraw
+except ImportError:
+    Image = None
+
+
+class VaceContractTest(unittest.TestCase):
+    def test_pinned_inventory_and_fail_closed_local_loading(self):
+        lock = comparison.model_lock()
+        self.assertEqual(lock["revision"], "ec4d2cb062b548996b179d493fdd05340de702a1")
+        self.assertEqual(sum(item["bytes"] for item in lock["files"]), 19_037_105_642)
+        with TemporaryDirectory() as directory:
+            with self.assertRaisesRegex(ValueError, "Missing or truncated artifact"):
+                comparison.load_local_model(directory)
+            (Path(directory) / "unreviewed.py").write_text("raise AssertionError()")
+            with self.assertRaisesRegex(ValueError, "Unlisted snapshot file"):
+                comparison.load_local_model(directory)
+
+    def test_output_preserves_anchor_times_and_existing_mp4_contract(self):
+        frames = [SimpleNamespace(mode="RGB", size=comparison.SIZE, index=i) for i in range(81)]
+        with patch("producer.write_video") as writer:
+            comparison.encode_frames(frames, "comparison.mp4")
+            (samples, path, count, fps), kwargs = writer.call_args
+            self.assertEqual((len(samples), path, count, fps), (121, "comparison.mp4", 121, 24))
+            self.assertEqual(kwargs, {"expected_size": (512, 512)})
+            self.assertEqual([samples[i].index for i in (0, 18, 36, 60, 78, 120)], [0, 12, 24, 40, 52, 80])
+            with self.assertRaisesRegex(ValueError, "Incomplete VACE output"):
+                comparison.encode_frames(frames[:-1], "comparison.mp4")
+            self.assertEqual(writer.call_count, 1)
+
+    def test_inference_has_one_seeded_call_and_rejects_multiple_results(self):
+        generator = Mock()
+        generator.manual_seed.return_value = generator
+        torch = SimpleNamespace(Generator=Mock(return_value=generator))
+        pipeline = Mock(return_value=SimpleNamespace(frames=[["one-clip"]]))
+        pipeline.device = SimpleNamespace(type="cuda")
+        with patch.dict(sys.modules, {"torch": torch}), patch.object(
+            comparison, "fixture_arguments", return_value=({"prompt": comparison.PROMPT, "mask": []}, 76)
+        ) as arguments, patch.object(comparison, "encode_frames") as export:
+            comparison.run_fixture(pipeline, "reviewed.png", "result.mp4")
+            arguments.assert_called_once_with("reviewed.png")
+            torch.Generator.assert_called_once_with(device="cuda")
+            generator.manual_seed.assert_called_once_with(1)
+            pipeline.to.assert_not_called()
+            pipeline.assert_called_once_with(generator=generator, prompt=comparison.PROMPT, mask=[])
+            export.assert_called_once_with(["one-clip"], "result.mp4")
+            pipeline.return_value.frames = [["one-clip"], ["other-clip"]]
+            with self.assertRaisesRegex(ValueError, "exactly one VACE clip"):
+                comparison.run_fixture(pipeline, "reviewed.png", "result.mp4")
+            self.assertEqual(export.call_count, 1)
+            pipeline.device = SimpleNamespace(type="cpu")
+            with self.assertRaisesRegex(ValueError, "not initialized"):
+                comparison.run_fixture(pipeline, "reviewed.png", "result.mp4")
+            self.assertEqual(pipeline.call_count, 2)
+
+
+@unittest.skipIf(Image is None, "Pillow is installed in the adapter CPU test job")
+class VaceConditioningTest(unittest.TestCase):
+    def test_conditioning_keeps_scene_and_inpaints_old_ball_area(self):
+        scene = Image.new("RGB", comparison.SIZE, (100, 120, 143))
+        ImageDraw.Draw(scene).ellipse((188, 275, 324, 411), fill=(240, 190, 39))
+        with patch.object(comparison, "_read_fixture", return_value=scene):
+            args, lift = comparison.fixture_arguments("offline-synthetic-fixture")
+        frames, masks = args["video"], args["mask"]
+        self.assertEqual((len(frames), len(masks), args["num_inference_steps"], args["output_type"]), (81, 81, 30, "pil"))
+        self.assertEqual(lift, 68)
+        for index in (0, 24, 52, 80):
+            self.assertEqual(frames[index].tobytes(), scene.tobytes())
+            self.assertEqual(masks[index].getextrema(), (0, 0))
+        for index in (12, 40):
+            self.assertEqual(frames[index].getpixel((256, 343 - lift)), (240, 190, 39))
+            self.assertEqual(masks[index].getpixel((256, 343 - lift)), 0)
+            self.assertEqual(frames[index].getpixel((256, 390)), (128, 128, 128))
+            self.assertEqual(masks[index].getpixel((256, 390)), 255)
+            self.assertEqual(frames[index].getpixel((30, 390)), scene.getpixel((30, 390)))
+            self.assertEqual(masks[index].getpixel((30, 390)), 0)
+        self.assertEqual(masks[13].getextrema(), (255, 255))
+        self.assertEqual(frames[13].getpixel((256, 343)), (128, 128, 128))
+
+    def test_rejects_replaced_fixture_before_writing_files(self):
+        with TemporaryDirectory() as directory:
+            alternate = Path(directory) / "alternate.png"
+            Image.new("RGB", (640, 640), "yellow").save(alternate)
+            output = Path(directory) / "new"
+            with self.assertRaisesRegex(ValueError, "exact reviewed synthetic"):
+                comparison.review_inputs(alternate, output)
+            self.assertFalse(output.exists())
+
+    @unittest.skipUnless(os.environ.get("SLOP_VACE_REVIEWED_FIXTURE"), "Exact operator fixture remains local")
+    def test_real_reviewed_fixture(self):
+        with TemporaryDirectory() as directory:
+            output = Path(directory) / "new"
+            evidence = comparison.review_inputs(os.environ["SLOP_VACE_REVIEWED_FIXTURE"], output)
+            self.assertEqual(evidence["liftPixels"], 76)
+            self.assertEqual(evidence["promptSha256"], "6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd")
+            self.assertEqual(evidence["inferenceCalls"], 0)
+            self.assertEqual(len(list(output.glob("*.png"))), 12)
+            with self.assertRaises(FileExistsError):
+                comparison.review_inputs(os.environ["SLOP_VACE_REVIEWED_FIXTURE"], output)

@@ -1,0 +1,182 @@
+"""Local, fixed-input VACE comparison. No web endpoint or Hub downloads."""
+import argparse
+from hashlib import sha256
+from io import BytesIO
+import json
+from pathlib import Path
+import re
+
+from official import NEGATIVE_PROMPT, verify_snapshot_files
+
+ROOT = Path(__file__).resolve().parent
+MODEL = "Wan-AI/Wan2.1-VACE-1.3B-diffusers"
+REVISION = "ec4d2cb062b548996b179d493fdd05340de702a1"
+FIXTURE_HASH = "cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d"
+PROMPT = (
+    "The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed. "
+    "Animate the requested action clearly. Preserve details the request does not change. Use continuous natural "
+    "movement unless the request specifies a different effect. Do not add unrelated actions or scene changes."
+)
+SIZE = (512, 512)
+FRAMES = 81
+FPS = 16
+STEPS = 30
+GUIDANCE = 5.0
+GROUND = (0, 24, 52, 80)
+APEX = (12, 40)
+
+
+def _read_fixture(path):
+    from PIL import Image
+
+    with Path(path).open("rb") as stream:
+        content = stream.read(128 * 1024 + 1)
+    if sha256(content).hexdigest() != FIXTURE_HASH:
+        raise ValueError("Only the exact reviewed synthetic floor-ball image is supported")
+    with Image.open(BytesIO(content)) as image:
+        if image.format != "PNG" or image.size != (640, 640):
+            raise ValueError("Unexpected floor-ball format")
+        return image.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
+
+
+def _lift_ball(image):
+    from PIL import Image, ImageChops, ImageDraw
+
+    # This color mask is specific to the fixed, yellow synthetic ball.
+    selection = Image.new("L", SIZE)
+    selection.putdata([
+        255 if red >= 160 and green >= 130 and red - blue >= 52 and green - blue >= 32
+        and abs(red - green) <= 68 else 0 for red, green, blue in image.getdata()
+    ])
+    bounds = selection.getbbox()
+    if bounds is None:
+        raise ValueError("Reference ball is absent")
+    left, top, right, bottom = bounds
+    diameter = bottom - top
+    lift = round(diameter / 2)
+    if not (64 <= diameter <= 224 and 64 <= right - left <= 224 and top > lift):
+        raise ValueError("Unexpected reference ball bounds")
+
+    # Ask VACE to regenerate the old contact area. Preserve the environment
+    # elsewhere and fix the lifted ball pixels at the two apex frames.
+    unknown = Image.new("L", SIZE, 0)
+    ImageDraw.Draw(unknown).rectangle((left - 12, top - 8, right + 12, bottom + 16), fill=255)
+    frame = Image.composite(Image.new("RGB", SIZE, (128, 128, 128)), image, unknown)
+    subject = selection.crop(bounds)
+    target = (left, top - lift)
+    frame.paste(image.crop(bounds), target, subject)
+    preserved = Image.new("L", SIZE, 0)
+    preserved.paste(subject, target)
+    return frame, ImageChops.subtract(unknown, preserved), lift
+
+
+def fixture_arguments(path):
+    from PIL import Image
+
+    ground = _read_fixture(path)
+    apex, apex_mask, lift = _lift_ball(ground)
+    empty = Image.new("RGB", SIZE, (128, 128, 128))
+    generate = Image.new("L", SIZE, 255)
+    preserve = Image.new("L", SIZE, 0)
+    frames, masks = [], []
+    for frame in range(FRAMES):
+        if frame in GROUND:
+            image, mask = ground, preserve
+        elif frame in APEX:
+            image, mask = apex, apex_mask
+        else:
+            image, mask = empty, generate
+        frames.append(image)
+        masks.append(mask)
+    return {
+        "video": frames, "mask": masks, "prompt": PROMPT, "negative_prompt": NEGATIVE_PROMPT,
+        "num_frames": FRAMES, "width": SIZE[0], "height": SIZE[1], "num_inference_steps": STEPS,
+        "guidance_scale": GUIDANCE, "conditioning_scale": 1.0, "output_type": "pil",
+    }, lift
+
+
+def model_lock():
+    lock = json.loads((ROOT / "vace-model-lock.json").read_text())
+    if (lock["id"], lock["revision"], lock["declaredLicense"]) != (MODEL, REVISION, "apache-2.0"):
+        raise ValueError("Unexpected VACE checkpoint")
+    files = lock["files"]
+    names = {entry["path"] for entry in files}
+    if len(files) != 17 or len(names) != 17:
+        raise ValueError("Incomplete VACE artifact inventory")
+    for entry in files:
+        if not re.fullmatch(r"(?:[a-z_]+/)?[a-z0-9._-]+\.(?:json|safetensors|model)", entry["path"]):
+            raise ValueError("Unsafe VACE artifact path")
+        if not re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]) or type(entry["bytes"]) is not int or entry["bytes"] <= 0:
+            raise ValueError("Incomplete VACE artifact fingerprint")
+    return lock
+
+
+def load_local_model(snapshot, *, device="cpu"):
+    """Prepare verified weights at startup, before reserving a ZeroGPU slot."""
+    if device not in ("cpu", "cuda"):
+        raise ValueError("Unreviewed VACE startup device")
+    verified = verify_snapshot_files(snapshot, model_lock())
+    import torch
+    from diffusers import AutoencoderKLWan, WanVACEPipeline
+
+    options = dict(local_files_only=True, use_safetensors=True, token=False)
+    vae = AutoencoderKLWan.from_pretrained(str(verified), subfolder="vae", torch_dtype=torch.float32, **options)
+    pipeline = WanVACEPipeline.from_pretrained(str(verified), vae=vae, torch_dtype=torch.bfloat16, **options)
+    if type(pipeline.scheduler).__name__ != "UniPCMultistepScheduler" or pipeline.scheduler.config.flow_shift != 3.0:
+        raise ValueError("Unexpected VACE scheduler")
+    if pipeline.vae is not vae or vae.dtype != torch.float32 or pipeline.transformer.dtype != torch.bfloat16:
+        raise ValueError("Unexpected VACE component precision")
+    pipeline.vae.enable_tiling()
+    pipeline.to(device)
+    return pipeline
+
+
+def encode_frames(frames, output):
+    from producer import write_video
+
+    if len(frames) != FRAMES or any(frame.mode != "RGB" or frame.size != SIZE for frame in frames):
+        raise ValueError("Incomplete VACE output")
+    # Map 16 fps samples onto the existing 24 fps output contract. Preserve
+    # the first and last samples and avoid synthesizing any motion in export.
+    samples = [frames[(index * 2 + 1) // 3] for index in range(121)]
+    write_video(samples, output, 121, 24, expected_size=SIZE)
+
+
+def run_fixture(pipeline, fixture, output):
+    """Called only inside a bounded GPU job after the application's gates."""
+    args, _ = fixture_arguments(fixture)
+    if pipeline.device.type != "cuda":
+        raise ValueError("VACE was not initialized on the approved device")
+    import torch
+
+    generator = torch.Generator(device="cuda").manual_seed(1)
+    batch = pipeline(generator=generator, **args).frames
+    if len(batch) != 1:
+        raise ValueError("Expected exactly one VACE clip")
+    encode_frames(batch[0], output)
+
+
+def review_inputs(path, output_directory):
+    args, lift = fixture_arguments(path)
+    inventory = model_lock()
+    output = Path(output_directory)
+    output.mkdir(mode=0o700)
+    for index in sorted((*GROUND, *APEX)):
+        for field in ("video", "mask"):
+            args[field][index].save(output / f"{index:02d}-{field}.png")
+    evidence = {
+        "sourceSha256": FIXTURE_HASH, "promptSha256": sha256(PROMPT.encode()).hexdigest(),
+        "model": MODEL, "revision": REVISION, "snapshotBytes": sum(entry["bytes"] for entry in inventory["files"]),
+        "frames": FRAMES, "fps": FPS, "steps": STEPS, "guidance": GUIDANCE,
+        "groundFrames": GROUND, "apexFrames": APEX, "liftPixels": lift, "inferenceCalls": 0,
+    }
+    (output / "conditioning.json").write_text(json.dumps(evidence, indent=2) + "\n")
+    return evidence
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Preview the reviewed VACE ball conditioning on CPU")
+    parser.add_argument("fixture")
+    parser.add_argument("new_output_directory")
+    cli = parser.parse_args()
+    print(json.dumps(review_inputs(cli.fixture, cli.new_output_directory)))

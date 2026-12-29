@@ -45,7 +45,7 @@ def manifest(path=ROOT / "official-model-lock.json"):
     return lock
 
 
-def verify_directory(directory, lock):
+def verify_snapshot_files(directory, lock):
     candidate = Path(directory)
     if candidate.is_symlink():
         raise ValueError("Symlink snapshot root")
@@ -74,6 +74,11 @@ def verify_directory(directory, lock):
                 digest.update(chunk)
         if digest.hexdigest() != entry["sha256"]:
             raise ValueError("Artifact drift")
+    return root
+
+
+def verify_directory(directory, lock):
+    root = verify_snapshot_files(directory, lock)
     index = json.loads((root / "model_index.json").read_text())
     components = {"scheduler": ["diffusers", "UniPCMultistepScheduler"], "text_encoder": ["transformers", "UMT5EncoderModel"],
         "tokenizer": ["transformers", "T5TokenizerFast"], "transformer": ["diffusers", "WanTransformer3DModel"],

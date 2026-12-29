@@ -191,3 +191,29 @@ antwortet mit Vergleichswerten. Temporäre Prüfsummen verbleiben im RAM
 des Spaces und werden nach Abschluss oder Ablauf verworfen. Ein
 unterschiedlicher Proxy-Kontext allein weist keine Zuordnung einer
 GPU-Zuteilung oder persönliche Kontingentabbuchung nach.
+
+### VACE-Vergleich mit dem freigegebenen Bodenball
+
+`vace_floor_ball.py` bereitet vier Bodenanker und zwei Sprunganker aus dem
+bereits geprüften synthetischen Ausgangsbild vor. Die Eingabe bindet die
+exakte Bildprüfsumme und den unveränderten Prompt. Schwarze Maskenbereiche
+sind Bildvorgaben. Der weiße Bereich am früheren Kontaktpunkt soll vom
+Modell ergänzt werden. Alle Zwischenbilder bleiben dem Modell überlassen.
+
+```bash
+python wan-service/vace_floor_ball.py "$REVIEWED_FLOOR_BALL" "$NEW_PRIVATE_PREVIEW_DIR"
+```
+
+Der Befehl erzeugt nur die sechs Bild- und Maskenpaare sowie einen
+Prüfbeleg. Das Ausgabeformat für einen späteren echten Auftrag übernimmt
+die bestehenden 121 H.264-Frames bei 24 Bildern pro Sekunde. Die zeitliche
+Umrechnung wiederholt vorhandene Frames und erzeugt keine neue Bewegung.
+
+Die VACE-Revision und alle 17 erforderlichen Dateien sind im Modell-Lock
+gebunden. Der spätere private Lauf benötigt ungefähr 19,04 GB flüchtigen
+Platz für diese Dateien, zusätzlich zu Laufzeit und Reserve. Die tatsächliche
+ZeroGPU-Laufzeit und die Kontingentzuordnung für diese Variante sind offen.
+Der Adapter besitzt keinen HTTP-Einstieg. Ein künftiger befristeter
+Prüfpfad muss weiterhin die identischen Eingaben moderieren, ein persönliches
+Gratis-Kontingent für genau einen Auftrag bestätigen und die Ausgabe vor
+der Wiedergabe prüfen. Die vorbereiteten Anker belegen keine Modellqualität.
