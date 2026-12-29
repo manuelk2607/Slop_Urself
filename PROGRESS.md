@@ -25,8 +25,11 @@
   an den 36-Schritte-Vergleich. Die bisherige Bodenball-Freigabe
   wird dabei abgewiesen. 336 Unit-Tests (ein optionaler Skip), Build,
   Werkzeug-Typprüfung, Cloudflare-Trockenlauf, exakte Bildprüfung und
-  workerd mit simulierten Anbietern bestanden. Neuer [GitHub-Lauf
-  52479553296](https://github.com/manuelk2607/Slop_Urself/actions/runs/52479553296).
+  workerd mit simulierten Anbietern bestanden. Die vollständigen lokalen
+  Chromium- und WebKit-Suiten sind grün. [GitHub-Lauf
+  52479553296](https://github.com/manuelk2607/Slop_Urself/actions/runs/52479553296)
+  für `c99d84f` bestand Chromium mit isoliertem PostgreSQL, WebKit
+  auf macOS und Safety-CPU.
 - Der kostenlose HF-Test-Space läuft mit `e8a9814099e2bd366085d54c179a2400a86c9079`.
   Alle neun Dateien wurden extern gegen das Paket geprüft. Live meldet
   der Space den gepinnten Modellstand geladen, 36 Schritte, 121 Frames
