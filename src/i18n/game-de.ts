@@ -358,6 +358,7 @@ export const gameDe = {
     restoreFailed: "Wiederherstellen fehlgeschlagen.",
     videoDecodeFailed: "Das Video konnte nicht decodiert werden. Die Datei kann beschädigt sein.",
     videoLoadDetail: "Das Video konnte nicht geladen werden. Der Link ist nicht erreichbar oder das Format wird nicht unterstützt.",
+    videoPlaybackTimedOut: "Die Wiedergabe dauert zu lange. Du kannst das Video erneut laden.",
     videoSessionExpired: "Deine Sitzung ist abgelaufen. Bitte melde dich erneut an.",
     videoGone: "Dieses Video ist nicht mehr im Archiv vorhanden.",
     videoArchiveUnavailable: "Das Videoarchiv ist gerade nicht erreichbar. Versuche es erneut.",

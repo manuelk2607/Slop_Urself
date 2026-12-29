@@ -9,6 +9,20 @@ interface PlaybackElements {
 export function videoPlayback({ video, notice, retry }: PlaybackElements) {
     let revision = 0;
     let loaded = false;
+    let playbackTimeout: number | undefined;
+
+    function stopPlaybackTimeout() {
+        window.clearTimeout(playbackTimeout);
+        playbackTimeout = undefined;
+    }
+
+    function watchPlayback() {
+        if (playbackTimeout !== undefined || video.paused || video.ended) return;
+        playbackTimeout = window.setTimeout(() => {
+            playbackTimeout = undefined;
+            if (video.isConnected && !video.paused && !video.ended) report('videoPlaybackTimedOut');
+        }, 15_000);
+    }
 
     function clear() {
         notice.hidden = true;
@@ -45,6 +59,7 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
         try { await video.play(); }
         catch (error) {
             if (revision !== current || (error instanceof DOMException && error.name === 'AbortError')) return;
+            stopPlaybackTimeout();
             if (error instanceof DOMException && error.name === 'NotAllowedError') report('playVideoManually');
             else { report('videoPlayFailed'); void diagnose(); }
         }
@@ -53,6 +68,7 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
     function load(url: string, autoplay = false) {
         revision++;
         loaded = false;
+        stopPlaybackTimeout();
         clear();
         video.src = url;
         video.load();
@@ -60,9 +76,14 @@ export function videoPlayback({ video, notice, retry }: PlaybackElements) {
         if (autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) void play();
     }
 
-    video.addEventListener('loadeddata', () => { loaded = true; clear(); });
-    video.addEventListener('playing', clear);
+    video.addEventListener('play', watchPlayback);
+    video.addEventListener('waiting', watchPlayback);
+    video.addEventListener('pause', stopPlaybackTimeout);
+    video.addEventListener('ended', stopPlaybackTimeout);
+    video.addEventListener('loadeddata', () => { loaded = true; if (video.paused) clear(); });
+    video.addEventListener('playing', () => { stopPlaybackTimeout(); clear(); });
     video.addEventListener('error', () => {
+        stopPlaybackTimeout();
         loaded = false;
         report('videoLoadFailed');
         void diagnose();
