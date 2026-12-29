@@ -35,6 +35,14 @@
   50 Schritten im offiziellen Beispiel. Welchen Anteil Auflösung,
   Schrittzahl, Seed und Modell an dieser Ausgabe haben, ist ohne
   kontrollierten Vergleich offen. Die allgemeine KI-Sperre bleibt aktiv.
+- Produktion zurück auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`. Alle
+  20 öffentlichen Prüfungen bestanden, der GPU-Claim wird abgewiesen.
+  HF bestätigte anschließend im laufenden Space das gepinnte Modell im
+  Vorbereitungsmodus mit deaktivierter Generierung. Tunnel und Gateway
+  sind beendet. Die technische End-to-End-Abnahme dieses Einzelauftrags
+  ist vollständig. Öffentliche Freigabe erfordert weiterhin geeignete
+  Spielermedienmoderation, zuverlässige Bewegung und die getrennte
+  Kontingentmessung mit dem zweiten Konto als Ersteller.
 
 ## 29. Dezember 2026 – Browser-Alternative für den freigegebenen Bodenball-Test
 
