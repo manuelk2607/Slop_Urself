@@ -1,5 +1,35 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – Wiederholen bei hängender Videowiedergabe
+
+- Vor der Korrektur wartete ein Archivvideo bei offenem Medienabruf ohne
+  Browserfehler unbegrenzt. `74b9170` bietet im Spiel und im Archiv nach
+  15 Sekunden ohne laufende Wiedergabe verständlichen Status und einen
+  neuen Ladeversuch. Pausieren und Lazy Loading starten keine Fehlermeldung.
+  Der Browser-Test belegt Stillstand, Hinweis, erneutes Laden und Wiedergabe.
+- 315 App-Tests bestanden, ein optionaler Skip. Beide Builds, lokale
+  Chromium-/WebKit-Wiedergabetests, vollständige lokale WebKit-Suite,
+  workerd-Integration und Cloudflare-Trockenlauf bestanden. Die
+  [GitHub-CI 52631461417](https://github.com/manuelk2607/Slop_Urself/actions/runs/52631461417)
+  bestand vollständig in Chromium mit PostgreSQL, macOS-WebKit und
+  Safety-CPU.
+- Eine mit dem echten Wan-Encoder auf der CPU erzeugte synthetische MP4
+  (512 × 512, H.264, 121 Frames bei 24 fps) spielte in Chromium und
+  macOS-WebKit über HTTP-Range. Der abgelaufene echte 36-Schritte-Clip
+  wurde für diesen Test nicht rekonstruiert. Keine neuen GPU-Aufträge.
+- `74b9170` liegt auf `main` und läuft auf Cloudflare zu 100 Prozent als
+  `d0bced1e-15df-42a5-b411-5fa978919127`. Alle 20 öffentlichen Prüfungen
+  bestanden. Das ausgelieferte Browserpaket ist bytegleich mit dem Build.
+  Anonyme private Zugriffe und der Test-GPU-Claim wurden abgewiesen. Die
+  KI-Sperre ist aktiv, Rollback-Version ist `1dfabd70`. Das angemeldete
+  Safari-Fenster war für die zusätzliche Live-Archivprobe nicht erreichbar.
+- Für den nächsten Qualitätstest ist Wan2.1 VACE 1.3B mit zeitlich
+  vorgegebenen Bildankern ein Kandidat. HF-Revision `ec4d2cb062b548996b179d493fdd05340de702a1`,
+  19,02 GB veröffentlichte Gewichte. Übertragbarkeit, tatsächlicher
+  ZeroGPU-Verbrauch und Qualität sind offen. Keine Gewichte geladen.
+  [Modellkarte](https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers)
+  [Diffusers-API](https://huggingface.co/docs/diffusers/en/api/pipelines/wan#diffusers.WanVACEPipeline)
+
 ## 29. Dezember 2026 – 36-Schritte-Live-Vergleich tatsächlich ausgeführt
 
 - Temporärer Worker `a2006ee8-e6b9-42e1-b772-fd2000345ae1` hielt die
