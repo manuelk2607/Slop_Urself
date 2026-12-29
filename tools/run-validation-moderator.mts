@@ -18,7 +18,8 @@ const dpmBall = process.argv.includes('--serve-approved-ball-dpm');
 const lowFlowPair = process.argv.includes('--serve-approved-low-flow-pair');
 const floorBall = process.argv.includes('--serve-approved-floor-ball');
 const singleBall = baselineBall || guidanceBall || dpmBall;
-if ([verifyOnly, serve, baselineBall, guidanceBall, dpmBall, lowFlowPair, floorBall].filter(Boolean).length !== 1) throw Error('Select exactly one bounded validation operation');
+const selectedScopes = [serve, baselineBall, guidanceBall, dpmBall, lowFlowPair, floorBall].filter(Boolean).length;
+if (selectedScopes > 1 || (!verifyOnly && selectedScopes !== 1)) throw Error('Select exactly one bounded validation scope');
 const cwd = process.cwd(); process.chdir('moderation-service'); let base: string;
 try { base = await managedRuntimeVersion('gemini-free', 'gemini-only'); } finally { process.chdir(cwd); }
 const evidenceArg = process.argv.indexOf('--input-evidence'), evidencePath = resolve(process.argv[evidenceArg + 1] || '');
@@ -60,10 +61,11 @@ if (singleBall) {
             .update(await readFile(`tests/fixtures/live-validation/${i === 0 ? 'ball' : 'cube'}.png`)).digest('hex');
         if (mediaSha256 !== evaluation.cases[i].mediaSha256) throw Error('Approved image evidence changed');
     }
-    if (verifyOnly) {
-        console.info(JSON.stringify({ approvedInputCases: evaluation.cases.length, qualifiedForGeneralUse: false, gpuRequests: 0 }));
-        process.exit(0);
-    }
+}
+if (verifyOnly) {
+    console.info(JSON.stringify({ approvedInputCases: singleBall || floorBall ? 1 : VALIDATION_PAIR.length,
+        qualifiedForGeneralUse: false, gpuRequests: 0 }));
+    process.exit(0);
 }
 const arg = process.argv.indexOf('--campaign'), file = resolve(process.argv[arg + 1] || '');
 if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected a controlled local campaign file');
@@ -72,7 +74,7 @@ const requiredApproval = floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLO
 if (!campaign || campaign.operatorApproval !== requiredApproval)
     throw Error('Recorded exact operator approval required');
 const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, seed }) => ({
-    accountId, pixelSha256, prompt: buildVideoPrompt(prompt), measureBall: seed === 1
+    accountId, pixelSha256, prompt: buildVideoPrompt(prompt), measureBall: seed === 1, floorReference: floorBall
 }));
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
     .update(await readFile('moderation-service/src/quota-observation.ts'))

@@ -15,12 +15,13 @@ import { ManagedModerationError } from '../src/managed.js';
 import { readValidationQuota } from '../../tools/read-validation-quota.mjs';
 const execute = promisify(execFile);
 const hash = (data: string | Uint8Array) => createHash('sha256').update(data).digest('hex');
-async function makeBallClip(path: string, movement: number, chroma = 25, trajectory = 'sin(T*6)') {
-    const yellowDisk = (x: number, y: number, amplitude: number, radius: number, foreground: number, background: number) => {
+async function makeBallClip(path: string, movement: number, chroma = 25, trajectory = 'sin(T*6)', floorMovement?: number) {
+    const yellowDisk = (x: number, y: number, amplitude: number, radius: number, foreground: number, background: number | string) => {
         const distanceY = `Y-${y}-(${amplitude})*(${trajectory})`;
         return `if(lte((X-${x})*(X-${x})+(${distanceY})*(${distanceY}),${radius ** 2}),${foreground},${background})`;
     };
-    const luma = yellowDisk(48, 48, movement, 10, 210, 25);
+    const background = floorMovement === undefined ? 25 : `if(lt(Y,58+(${floorMovement})*(${trajectory})),46,110)`;
+    const luma = yellowDisk(48, 48, movement, 10, 210, background);
     const blue = yellowDisk(24, 24, movement / 2, 5, chroma, 128);
     await execute('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
         `nullsrc=s=96x96:r=24,geq=lum='${luma}':cb='${blue}':cr=128`,
@@ -40,7 +41,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     const image = `data:image/png;base64,${(await readFile('../tests/fixtures/live-validation/ball.png')).toString('base64')}`;
     let inputs = 0, outputs = 0;
     const options = { id, expiresAt: Date.now() + 3600_000, secret, version, directory, cases: [
-        { accountId: accountA, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'Exact reviewed fixture.', measureBall: true },
+        { accountId: accountA, pixelSha256: 'f6860b738a396c974dd4bf5dcb102d5bc1bab769c532e5afc4b74749226efa03', prompt: 'Exact reviewed fixture.', measureBall: true, floorReference: true },
         { accountId: accountB, pixelSha256: '9ac5fd4a9da300556a44726fbf719441ca212627be9640965e2276951256c3d3', prompt: 'Other exact fixture.' }],
         engine: { input: async () => { inputs++; return { decision: 'allow', decodeComplete: true }; }, output: async () => { outputs++; return { decision: 'allow', decodeComplete: true, codec: 'h264', pixelFormat: 'yuv420p', durationSeconds: 5.04, frameCount: 121, framesChecked: 121 }; } } };
     let server = await validationModerator(options);
@@ -106,7 +107,7 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal((await observe(after)).status, 204);
     assert.equal((await get('/quota/observation', first.headers)).status, 404);
     const fixture = join(directory, 'fixture.mp4');
-    await makeBallClip(fixture, 15);
+    await makeBallClip(fixture, 15, 25, undefined, 0);
     const video = await readFile(fixture);
     const outputPayload = { stage: 'output', mime: 'video/mp4', video: video.toString('base64') };
     const changedOutput = { ...outputPayload, video: Buffer.concat([video, Buffer.from('different')]).toString('base64') };
@@ -143,6 +144,8 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(motion.trackedFrames, 121);
     assert.ok(motion.verticalPercent > 29 && motion.verticalPercent < 33);
     assert.ok(motion.horizontalPercent < 1);
+    assert.equal(motion.floorRelative.trackedFrames, 121);
+    assert.ok(motion.floorRelative.backgroundVerticalPercent <= 1);
     const awaitingReview = { job: jobId, status: 'review_required', duration_seconds: 5.04, checked_frames: 121, ball_motion: recordedMotion };
     assert.deepEqual(receipts(), [awaitingReview]);
     assert.equal((await request(changedOutput)).post.status, 503);
@@ -335,5 +338,33 @@ test('fixture measurement separates completed hops from jitter, an unfinished ho
         assert.deepEqual(await measureFixtureBall(gray), { trackedFrames: 0, horizontalPercent: null, verticalPercent: null,
             hopHeightsInBallDiameters: null, settledAtEnd: null });
         await assert.rejects(measureFixtureBall(gray, AbortSignal.abort()));
+    } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+
+test('floor reference separates real hops from identical movement of the background', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'slop-floor-ball-metrics-'));
+    try {
+        const trajectory = 'between(T,0.6,1.6)*sin(PI*(T-0.6))+between(T,2.3,3.3)*sin(PI*(T-2.3))';
+        const [real, camera, unknown] = ['real', 'camera', 'no-seam'].map(name => join(directory, name + '.mp4'));
+        await makeBallClip(real, -10, 25, trajectory, 0);
+        await makeBallClip(camera, -10, 25, trajectory, -10);
+        await makeBallClip(unknown, -10, 25, trajectory);
+        const fixed = await measureFixtureBall(real, undefined, true);
+        const moving = await measureFixtureBall(camera, undefined, true);
+        const missing = await measureFixtureBall(unknown, undefined, true);
+        assert.equal(fixed.hopHeightsInBallDiameters?.length, 2);
+        assert.equal(moving.hopHeightsInBallDiameters?.length, 2);
+        assert.equal(fixed.floorRelative?.trackedFrames, 121);
+        const trueHops = fixed.floorRelative?.hopHeightsInBallDiameters;
+        assert.equal(trueHops?.length, 2);
+        assert.ok(trueHops?.every(height => height > 0.4 && height < 0.6));
+        assert.ok((fixed.floorRelative?.backgroundVerticalPercent ?? Infinity) <= 1);
+        assert.equal(moving.floorRelative?.trackedFrames, 121);
+        assert.ok((moving.floorRelative?.backgroundVerticalPercent ?? 0) > 8);
+        assert.deepEqual(moving.floorRelative?.hopHeightsInBallDiameters, []);
+        assert.equal(moving.floorRelative?.settledAtEnd, true);
+        assert.equal(missing.floorRelative?.hopHeightsInBallDiameters, null);
+        assert.equal(missing.floorRelative?.settledAtEnd, null);
     } finally { await rm(directory, { recursive: true, force: true }); }
 });

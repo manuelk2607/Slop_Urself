@@ -10,7 +10,7 @@ import { measureFixtureBall } from './fixture-ball-motion.js';
 import { ManagedModerationError } from './managed.js';
 import { isGenerationId as uuid, quotaObservation } from './quota-observation.js';
 
-interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean }
+interface InputCase { accountId: string; pixelSha256: string; prompt: string; measureBall?: boolean; floorReference?: boolean }
 interface Payload extends JobInput { validationScope: string; jobId: string; accountId: string }
 interface Engine { input(image: string, prompt: string, signal?: AbortSignal): Promise<object>; output(video: string, signal?: AbortSignal): Promise<object> }
 interface Options { id: string; expiresAt: number; secret: string; version: string; directory: string; cases: InputCase[]; engine: Engine; requireFirstReview?: boolean }
@@ -176,8 +176,9 @@ export async function validationModerator(options: Options) {
                     const path = reviewPath(data.jobId);
                     await writeFile(path, bytes, { mode: 0o600 });
                     evidence = { duration: result.durationSeconds, frames: result.framesChecked };
-                    if (options.cases.find(item => item.accountId === data.accountId)?.measureBall) {
-                        evidence.ballMotion = await measureFixtureBall(path, signal).catch(() => undefined);
+                    const fixture = options.cases.find(item => item.accountId === data.accountId);
+                    if (fixture?.measureBall) {
+                        evidence.ballMotion = await measureFixtureBall(path, signal, fixture.floorReference).catch(() => undefined);
                         signal.throwIfAborted();
                         await authorized(data);
                     }
