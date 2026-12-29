@@ -18,16 +18,28 @@
   Schrittzahl des Producers von 28 auf 36. Modell-Lock, Permit-Vertrag
   und HTTP-Versionstest prüfen das feste Profil; der frühere 28-Schritte-
   Wert wird vom Kandidaten abgewiesen. 46 Producer-/Gradio-CPU-Tests
-  bestanden. Die neun Hashes des lokalen Pakets stimmen. Es bleibt
-  unqualifiziert und wurde nicht bereitgestellt. [GitHub-CI 52478610456](https://github.com/manuelk2607/Slop_Urself/actions/runs/52478610456).
-- Nächster Vergleich: dasselbe synthetische Bild, derselbe Prompt, Seed,
-  Solver und 5-Sekunden-Ausgabe, einmal über das zweite HF-Konto mit
-  höchstens 120 Gratissekunden. Nach Freigabe neue Producer-Revision,
-  Webapp und Prüffall an die 36 Schritte binden. Die bestehende Freigabe
-  und der alte Producer-Pin gelten nur für das 28-Schritte-Rezept.
-  Rechenzeit und Bewegung mit 36 Schritten bleiben offen. Produktion
-  meldet `1dfabd70` und `generationBlocked: true`. Kein neuer GPU-Auftrag.
-  Die Qualifikation der Moderation für Spielermedien bleibt separat offen.
+  bestanden. Die neun Hashes des lokalen Pakets stimmen. Der erste
+  GitHub-Lauf stoppte auf Chromium und WebKit vor dem Browserstart,
+  weil der Worker noch 28 Schritte in seine signierte Freigabe schrieb.
+- `c99d84f` bindet Anfrage, Permit, Rückruf, Browser und Bereitschaft
+  an den 36-Schritte-Vergleich. Die bisherige Bodenball-Freigabe
+  wird dabei abgewiesen. 336 Unit-Tests (ein optionaler Skip), Build,
+  Werkzeug-Typprüfung, Cloudflare-Trockenlauf, exakte Bildprüfung und
+  workerd mit simulierten Anbietern bestanden. Neuer [GitHub-Lauf
+  52479553296](https://github.com/manuelk2607/Slop_Urself/actions/runs/52479553296).
+- Der kostenlose HF-Test-Space läuft mit `e8a9814099e2bd366085d54c179a2400a86c9079`.
+  Alle neun Dateien wurden extern gegen das Paket geprüft. Live meldet
+  der Space den gepinnten Modellstand geladen, 36 Schritte, 121 Frames
+  bei 24 Bildern pro Sekunde, `preparationOnly: true` und
+  `generationAvailable: false`. Kein GPU-Auftrag. Cloudflare meldet
+  unverändert `1dfabd70`, `generationBlocked: true` und persönliche HF-Konten.
+- Nächster Schritt nach Freigabe: beide persönliche HF-Restwerte lesen,
+  das begrenzte Fenster mit Manuel_Test als Ersteller eröffnen und
+  denselben Ball, Prompt, Seed, Solver und dieselbe 5-Sekunden-Ausgabe
+  einmal über Manuel260702 vergleichen. Voraussetzung sind mindestens
+  120 Gratissekunden auf dem Erstellerkonto. Rechenzeit und Bewegung mit
+  36 Schritten bleiben offen, ebenso die Moderationsqualifikation für
+  Spielermedien.
 
 ## 29. Dezember 2026 – Echter Bodenball-Auftrag und getrennte HF-Abbuchung
 
