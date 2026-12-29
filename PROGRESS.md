@@ -1,5 +1,50 @@
 # Slop Urself – Worlds-Integration
 
+## 29. Dezember 2026 – 36-Schritte-Live-Vergleich tatsächlich ausgeführt
+
+- Temporärer Worker `a2006ee8-e6b9-42e1-b772-fd2000345ae1` hielt die
+  öffentliche Generierung gesperrt und erlaubte genau einen fest gebundenen
+  Testauftrag. Der öffentliche HTTPS-Prüfzugang antwortete authentifiziert
+  mit 200 und anonym mit 401. Manuel_Test und Manuel traten in getrennten
+  Safari-Profilen derselben klassischen Partie bei. Genau ein Upload über
+  die normale Spielverbindung. Bild und Prompt wurden vor dem GPU-Auftrag
+  geprüft und erlaubt. Keine Wiederholung.
+- Der festgelegte Producer `e8a9814099e2bd366085d54c179a2400a86c9079` mit dem
+  Modell `b8fff7315c768468a5333511427288870b2e9635` lieferte 5,041667 Sekunden
+  H.264 (512 × 512, 121 Frames bei 24 fps). Die automatische Ausgabeprüfung
+  prüfte alle 121 Frames und erreichte `review_required`. Beide Safari-
+  Fenster zeigten denselben Prüfstatus. Das Beobachterfenster fand die
+  Partie nach dem Neuladen und zeigte denselben Job.
+- Jobbezogener HF-Vorher-Nachher-Beleg: Manuel260702 **300 → 196,579544**
+  Sekunden, **103,420456** Gratissekunden und ein Lauf. Manuel2607
+  **300 → 300**, kein Lauf. Der frühere 28-Schritte-Auftrag hatte die
+  Zuordnung mit vertauschten Konten belegt. Beide Konten sind damit für
+  die beobachteten Einzelaufträge geprüft. Keine Geldkosten veranlasst.
+- Keine zwei klaren Hüpfer in der Sichtprüfung. Die Wand und der Boden
+  flackern und verformen sich. Der Ball ließ sich in 118/121 Frames per
+  Farbmaske erfassen. In 117 davon blieb sein Schwerpunkt vertikal innerhalb
+  eines Viertels des typischen Durchmessers um die mittlere Position. Die
+  mittleren 90 % streuten um 0,104 Balldurchmesser. Die Bodenkante war nur
+  in 75/121 Frames verlässlich, daher ist die automatische bodenrelative
+  Hüpferzählung unbestimmt. Das Ergebnis belegt keine Qualitätsverbesserung
+  gegenüber 28 Schritten. Der zweite Testaufwand lag rund 18 Gratissekunden
+  höher als beim vorherigen Vergleich. Die Ursache ist damit keinem
+  einzelnen Modellparameter zuweisbar.
+- Das Ausgabeprüffenster lief ohne Betreiberfreigabe ab (`review_expired`).
+  Safari meldete den Ablauf. Die temporäre MP4 wurde vom Prüfdienst entfernt.
+  Die private Direktprobe in Safari bestätigte die Wiedergabe weder mit
+  Dateiaufruf noch über Loopback mit HTTP 206. FFmpeg dekodierte alle 121
+  Frames. Eine Auslieferung in der Partie, Wertung, Partiefinale und
+  Archivierung wurden für diesen Vergleich nicht ausgeführt. Kontingent-
+  und Formatbelege liegen privat vor. Der stabile Worker `1dfabd70` ist
+  wieder öffentlich aktiv und hält die KI-Sperre. Der Space bestätigt
+  nach dem Neustart den 36-Schritte-Vorbereitungsmodus ohne Generierung.
+  Beide temporären Zugänge und die lokale Prüfung wurden beendet.
+- Ein weiterer unveränderter Lauf ist für die Freigabe kein Nachweis.
+  Nächster Schritt: zuverlässigere Bewegungssteuerung am gleichen Motiv
+  gegen die jetzigen Befunde vergleichen und die Moderation für
+  Spielermedien qualifizieren.
+
 ## 29. Dezember 2026 – Kamera und Ball im nächsten Vergleich getrennt messen
 
 - `a0caa83` auf `codex/wan-floor-motion-evidence` erfasst im bereits
