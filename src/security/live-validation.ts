@@ -53,7 +53,7 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
             || ((c.operatorApproval === LOW_FLOW_PAIR_APPROVAL || c.operatorApproval === FLOOR_BALL_APPROVAL) && c.room !== 'approved-pair')
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
-            || url.protocol !== 'https:' || !/^[a-z0-9-]+\.trycloudflare\.com$/.test(url.hostname)
+            || url.protocol !== 'https:' || !/^[a-z0-9-]+(?:\.z1)?\.trycloudflare\.com$/.test(url.hostname)
             || url.pathname !== '/jobs/validate' || url.port || url.username || url.password || url.search || url.hash
             || !/^[a-f0-9]{64}$/.test(c.moderatorVersion) || !Array.isArray(c.members) || c.members.length !== 2
             || c.members.some(m => !m || !uuid(m.accountId) || !/^[A-Za-z0-9_-]{1,128}$/.test(m.subject))

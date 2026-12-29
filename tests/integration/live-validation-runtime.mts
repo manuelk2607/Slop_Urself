@@ -16,7 +16,7 @@ const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = cry
 const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
     operatorApproval: floorImagePath ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
     members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
-    moderatorUrl: 'https://isolated-fixture.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
+    moderatorUrl: 'https://isolated-fixture.z1.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
 if (floorImagePath) {
     const bytes = await readFile(floorImagePath);
@@ -79,7 +79,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     env: { ...Object.fromEntries(Object.entries(binding).map(([k, value]) => [k, { type: 'text' as const, value }])), SERVICES: { type: 'durable-object', worker: 'bounded-generation-test', exportName: 'TestServices' } }
 }, dev: { outboundService: { type: 'fetcher', handler: async request => {
     const url = new URL(request.url);
-    if (url.hostname === 'isolated-fixture.trycloudflare.com') {
+    if (url.hostname === 'isolated-fixture.z1.trycloudflare.com') {
         assert.equal(request.headers.get('authorization'), `Bearer ${secret}`); assert.equal(request.headers.get('x-live-validation'), campaign.id);
         if (url.pathname === '/health') {
             assert.equal(request.method, 'GET');

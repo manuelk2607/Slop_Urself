@@ -42,6 +42,18 @@ test('only the exact server-configured room receives an expiring branded scope; 
         { operatorApproval: 'not-reviewed' }, { moderatorUrl: 'https://evil.test/jobs/validate' }, { moderatorUrl: c.moderatorUrl + '?token=bad' }])
         assert.equal(parseValidationCampaign(JSON.stringify({ ...c, ...change })), undefined);
 });
+test('accepts Cloudflare Quick Tunnels in the observed zone and rejects other destinations', () => {
+    const c = campaign();
+    const target = 'https://isolated-fixture.z1.trycloudflare.com/jobs/validate';
+    const parse = (moderatorUrl: string) => parseValidationCampaign(JSON.stringify({ ...c, moderatorUrl }));
+    assert.equal(parse(target)?.moderatorUrl, target);
+    for (const invalid of [target.replace('.z1.', '.z2.'), target.replace('.z1.', '.preview.z1.'),
+        target.replace('trycloudflare.com', 'trycloudflare.com.example.org'), target.replace('https:', 'http:'),
+        target.replace('/jobs/validate', ':444/jobs/validate'), target.replace('/jobs/validate', '/health'),
+        target.replace('https://', 'https://operator@'), target + '#section']) {
+        assert.equal(parse(invalid), undefined, invalid);
+    }
+});
 test('the exact decoded synthetic pixels, submitted prompt and profile are independently bound', async () => {
     const c = campaign(), config = validationConfig(env(c), c.room);
     const a = `data:image/png;base64,${(await readFile('tests/fixtures/live-validation/ball.png')).toString('base64')}`;
