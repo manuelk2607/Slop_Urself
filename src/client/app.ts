@@ -1,4 +1,5 @@
 import { initializeAccount, refreshAccount } from './auth';
+import { installFloorBallFixture } from './validation-fixture';
 import { roomInvitation } from './room-invitation';
 import { copy, count, initializeLanguage, label, number, systemText, t } from './language';
 import { ranked } from '../shared/ranking';
@@ -834,6 +835,8 @@ imageInput.addEventListener('change', async (event: Event) => {
         clearImagePreview();
     }
 });
+
+installFloorBallFixture(imageInput, promptInput, () => draftScope);
 
 uploadButton.addEventListener('click', async () => {
     const file = imageInput.files?.[0];
