@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { OFFICIAL_WAN_MODEL } from '../../src/ai/official-producer.js';
-import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, LOW_FLOW_PAIR_APPROVAL } from '../../src/security/live-validation.js';
+import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, FLOOR_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL } from '../../src/security/live-validation.js';
 import { acknowledgedWanActivation, WAN_STARTUP_WAIT_MS, wanHealthReady, wanRuntimeReady, waitForWanActivation } from '../../tools/wan-validation-readiness.js';
 
 const revision = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
@@ -62,4 +62,12 @@ test('the two-account comparison rejects missing or previous sampling settings',
     assert.throws(() => wanHealthReady(active, LOW_FLOW_PAIR_APPROVAL, false), /flow shift/);
     assert.throws(() => wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 5 } }, LOW_FLOW_PAIR_APPROVAL, false), /flow shift/);
     assert.equal(wanHealthReady({ ...active, recipe: { ...recipe, inferenceFlowShift: 3 } }, LOW_FLOW_PAIR_APPROVAL, false), true);
+});
+
+test('the 36-step floor-ball comparison rejects the former runtime recipe', () => {
+    const former = { ...active, recipe: { ...recipe, inferenceFlowShift: 3 } };
+    const comparison = { ...former, recipe: { ...former.recipe, steps: 36 } };
+    assert.throws(() => wanHealthReady(former, FLOOR_BALL_APPROVAL, false), /recipe/);
+    assert.throws(() => wanHealthReady(comparison, LOW_FLOW_PAIR_APPROVAL, false), /recipe/);
+    assert.equal(wanHealthReady(comparison, FLOOR_BALL_APPROVAL, false), true);
 });

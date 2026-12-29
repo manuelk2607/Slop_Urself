@@ -11,8 +11,8 @@ import { releaseId } from '../src/security/release.js';
 import type { GameStats } from '../src/database/types.js';
 
 class CheckFailed extends Error {}
-const creator = { profile: 'Manuel', hf: 'Manuel2607' };
-const observer = { profile: 'Manuel_Test', hf: 'Manuel260702' };
+const firstProfile = { profile: 'Manuel', hf: 'Manuel2607' };
+const secondProfile = { profile: 'Manuel_Test', hf: 'Manuel260702' };
 const probePhases = ['scope', 'membership', 'credential', 'ownership', 'admission'];
 const report = (stage: string, extra = {}) => console.log(JSON.stringify({ stage, ...extra }));
 
@@ -73,6 +73,9 @@ async function run() {
         throw new CheckFailed('Expected a controlled private campaign file.');
     const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
     if (!campaign) throw new CheckFailed('Expected an active reviewed campaign.');
+    const [creator, observer] = campaign.operatorApproval === FLOOR_BALL_APPROVAL
+        ? [secondProfile, firstProfile]
+        : [firstProfile, secondProfile];
     const directory = dirname(file);
     const submitReceipt = resolve(directory, 'browser-submission.json');
     const ball = await reviewedBall(campaign, options[1]);

@@ -13,7 +13,7 @@ export const SINGLE_BALL_APPROVAL = 'fixed-ball-hops-approved-2026-12-22';
 export const GUIDANCE_BALL_APPROVAL = 'fixed-ball-hops-guidance6p5-approved-2026-12-22';
 export const DPM_BALL_APPROVAL = 'fixed-ball-hops-dpm-approved-2026-12-24';
 export const LOW_FLOW_PAIR_APPROVAL = 'fixed-ball-cube-dpm-flow3-pair-v1';
-export const FLOOR_BALL_APPROVAL = 'fixed-floor-ball-dpm-flow3-approved-2026-12-28';
+export const FLOOR_BALL_APPROVAL = 'fixed-floor-ball-dpm-flow3-36-step-v1';
 export const DPM_BALL_SCHEDULER = 'DPMSolverMultistepScheduler';
 export const SINGLE_BALL = {
     ...VALIDATION_PAIR[0],
@@ -26,6 +26,7 @@ export const VALIDATION_PRODUCER_REVISION = '90e90dbf7a9e3282472b71619496375b5b0
 const GUIDANCE_PRODUCER_REVISION = '5ead193aa761252e012c2ce3d0e76bb10dacacaf';
 const DPM_PRODUCER_REVISION = '33ab07b4fc6f975a94a84c65ad0570966347bd16';
 const LOW_FLOW_PRODUCER_REVISION = '2efa97b36a4e9824934eb7b751e0d5e8eb970f07';
+const FLOOR_BALL_PRODUCER_REVISION = 'e8a9814099e2bd366085d54c179a2400a86c9079';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
@@ -68,7 +69,8 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
 export function validationProducerRevision(campaign: ValidationCampaign) {
-    if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL || campaign.operatorApproval === FLOOR_BALL_APPROVAL) return LOW_FLOW_PRODUCER_REVISION;
+    if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) return FLOOR_BALL_PRODUCER_REVISION;
+    if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL) return LOW_FLOW_PRODUCER_REVISION;
     if (campaign.operatorApproval === DPM_BALL_APPROVAL) return DPM_PRODUCER_REVISION;
     return campaign.operatorApproval === GUIDANCE_BALL_APPROVAL ? GUIDANCE_PRODUCER_REVISION : VALIDATION_PRODUCER_REVISION;
 }

@@ -141,13 +141,14 @@ test('the new two-account comparison pins the hosted revision and binds exact fi
     assert.equal(config.WAN_SPACE_REVISION, '2efa97b36a4e9824934eb7b751e0d5e8eb970f07');
     assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...SINGLE_BALL }, { ...c.members[1], ...VALIDATION_PAIR[1] }]);
 });
-test('the floor-ball test uses the same pinned runtime and reserves exactly one new image for the first account', async () => {
+test('the 36-step comparison has a new approval and pinned runtime with one exact creator fixture', async () => {
     const c: ValidationCampaign = { ...campaign(), room: 'approved-pair', operatorApproval: FLOOR_BALL_APPROVAL };
     assert.ok(parseValidationCampaign(JSON.stringify(c)));
     assert.equal(parseValidationCampaign(JSON.stringify({ ...c, room: 'AB12' })), undefined);
     const config = validationConfig(env(c), 'AB12', undefined, c.members);
     assert.ok('WAN_SPACE_REVISION' in config);
-    assert.equal(config.WAN_SPACE_REVISION, '2efa97b36a4e9824934eb7b751e0d5e8eb970f07');
+    assert.equal(config.WAN_SPACE_REVISION, 'e8a9814099e2bd366085d54c179a2400a86c9079');
+    assert.equal(parseValidationCampaign(JSON.stringify({ ...c, operatorApproval: 'fixed-floor-ball-dpm-flow3-approved-2026-12-28' })), undefined);
     assert.deepEqual(validationJobs(c), [{ ...c.members[0], ...FLOOR_BALL }]);
     const previousImage = `data:image/png;base64,${(await readFile('tests/fixtures/live-validation/ball.png')).toString('base64')}`;
     await assert.rejects(validationInput(config, c.members[0].accountId, previousImage, FLOOR_BALL.prompt), /bestätigten Bilder/);

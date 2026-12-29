@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { OFFICIAL_WAN_MODEL } from '../src/ai/official-producer.js';
+import { OFFICIAL_WAN_STEPS } from '../src/ai/providers.js';
 import { DPM_BALL_APPROVAL, DPM_BALL_SCHEDULER, GUIDANCE_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL, type ValidationCampaign } from '../src/security/live-validation.js';
 
 export interface WanRuntime {
@@ -51,11 +52,13 @@ export function wanRuntimeReady(runtime: WanRuntime | undefined, revision: strin
 export function wanHealthReady(health: WanHealth | null, approval: ValidationCampaign['operatorApproval'], preparation: boolean) {
     if (health?.modelLoaded !== true) return false;
     if (health.revision !== OFFICIAL_WAN_MODEL.revision) throw new Error('The active runtime does not use the fixed Wan model');
-    const lowFlow = approval === LOW_FLOW_PAIR_APPROVAL || approval === FLOOR_BALL_APPROVAL;
+    const floorBall = approval === FLOOR_BALL_APPROVAL;
+    const lowFlow = floorBall || approval === LOW_FLOW_PAIR_APPROVAL;
     const dpm = lowFlow || approval === DPM_BALL_APPROVAL;
     if (dpm || approval === GUIDANCE_BALL_APPROVAL) {
         const recipe = health.recipe;
-        if (recipe?.guidanceScale !== 6.5 || recipe.steps !== 28 || recipe.frames !== 121 || recipe.fps !== 24)
+        const steps = floorBall ? OFFICIAL_WAN_STEPS : 28;
+        if (recipe?.guidanceScale !== 6.5 || recipe.steps !== steps || recipe.frames !== 121 || recipe.fps !== 24)
             throw new Error('The active runtime does not use the fixed higher-guidance recipe');
         if (dpm && recipe.inferenceScheduler !== DPM_BALL_SCHEDULER)
             throw new Error('The active runtime does not use the fixed DPM++ scheduler');
