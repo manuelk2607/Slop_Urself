@@ -7,7 +7,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parent
 MODEL_ID = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 MODEL_REVISION = "b8fff7315c768468a5333511427288870b2e9635"
-INFERENCE_STEPS = 28
+INFERENCE_STEPS = 36
 GUIDANCE_SCALE = 6.5
 INFERENCE_SCHEDULER = "DPMSolverMultistepScheduler"
 CHECKPOINT_FLOW_SHIFT = 5.0

@@ -13,7 +13,7 @@
   "inferenceFlowShift": 3,
   "frames": 121,
   "fps": 24,
-  "steps": 28,
+  "steps": 36,
   "inferenceSizes": [[640, 480], [480, 640], [512, 512]],
   "negativePrompt": "blurry, distorted, frozen subject, still image, flickering, extra limbs, deformed face, watermark",
   "guidanceScale": 6.5,
