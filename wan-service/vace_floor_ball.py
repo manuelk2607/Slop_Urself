@@ -1,5 +1,6 @@
 """Fixed-input VACE comparison. No standalone web endpoint or Hub downloads."""
 import argparse
+import time
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -21,13 +22,14 @@ PROMPT = (
 SIZE = (512, 512)
 FRAMES = 81
 FPS = 16
-STEPS = 30
+STEPS = 10
+RESERVATION = 90
 GUIDANCE = 5.0
 GROUND = (0, 24, 52, 80)
 APEX = (12, 40)
 ANCHOR_PADDING = 1
 SEED = 1
-REVIEWED_DIGEST = "adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204"
+REVIEWED_DIGEST = "6214690cc0186c39b3b8ad8ad68fdcdb6f7286d577f0980040db9aafa1da800d"
 
 
 def _read_fixture(path):
@@ -202,7 +204,23 @@ def run_fixture(pipeline, fixture, output):
     encode_frames(infer_conditioned(pipeline, args), output)
 
 
-def infer_conditioned(pipeline, args):
+def infer_conditioned(pipeline, args, *, runtime_seconds=RESERVATION):
+    if runtime_seconds not in (60, 90):
+        raise ValueError("Unexpected VACE reservation")
+    deadline = time.monotonic() + runtime_seconds - 15
+
+    def check_time():
+        if time.monotonic() >= deadline:
+            raise TimeoutError("VACE denoising budget exhausted")
+
+    def guard_step(_pipe, _step, _timestep, tensors):
+        # GPU kernels are asynchronous. Check completed work, particularly
+        # on the last step before Diffusers begins the memory-heavy decode.
+        torch.cuda.synchronize()
+        check_time()
+        return tensors
+
+
     if conditioning_digest(args) != REVIEWED_DIGEST:
         raise ValueError("Unreviewed VACE conditioning")
     if pipeline.device.type != "cuda":
@@ -210,7 +228,8 @@ def infer_conditioned(pipeline, args):
     import torch
 
     generator = torch.Generator(device="cuda").manual_seed(SEED)
-    batch = pipeline(generator=generator, **args).frames
+    check_time()
+    batch = pipeline(generator=generator, callback_on_step_end=guard_step, **args).frames
     if len(batch) != 1:
         raise ValueError("Expected exactly one VACE clip")
     return batch[0]

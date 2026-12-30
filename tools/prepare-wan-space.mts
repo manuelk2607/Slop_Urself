@@ -40,7 +40,7 @@ if(!game.ok)throw new Error('Public release guard could not be read');
 const config=await game.json() as {generationBlocked?:boolean;mockAi?:boolean;hfRequired?:boolean};
 // Match the actual public API, not a local flag or a guessed private variable.
 if(config.generationBlocked!==true||config.mockAi!==false||config.hfRequired!==true)throw new Error('Public personal generation must remain blocked');
-for(const [key,value] of Object.entries({...(vace?{WAN_VACE_PREPARE_DIGEST:'adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204'}:{}),WAN_PREPARATION_ONLY:'yes',WAN_PREPARE_PUBLIC_WEIGHTS:'yes',WAN_ENABLE_MODEL_LOADING:'yes',HF_HUB_DISABLE_XET:'1',HF_XET_CHUNK_CACHE_SIZE_BYTES:'0',HF_HUB_DISABLE_TELEMETRY:'1'})){
+for(const [key,value] of Object.entries({...(vace?{WAN_VACE_PREPARE_DIGEST:'6214690cc0186c39b3b8ad8ad68fdcdb6f7286d577f0980040db9aafa1da800d'}:{}),WAN_PREPARATION_ONLY:'yes',WAN_PREPARE_PUBLIC_WEIGHTS:'yes',WAN_ENABLE_MODEL_LOADING:'yes',HF_HUB_DISABLE_XET:'1',HF_XET_CHUNK_CACHE_SIZE_BYTES:'0',HF_HUB_DISABLE_TELEMETRY:'1'})){
     await(await api('/variables',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key,value})})).body?.cancel();
 }
 assertPaused(await(await api('')).json() as Metadata);

@@ -4,7 +4,7 @@ import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
 
 import vace_floor_ball as comparison
 
@@ -38,6 +38,23 @@ class VaceContractTest(unittest.TestCase):
                 comparison.encode_frames(frames[:-1], "comparison.mp4")
             self.assertEqual(writer.call_count, 1)
 
+    def test_denoising_deadline_prevents_decode(self):
+        for runtime in (60, 90):
+            torch = Mock()
+            def inference(callback_on_step_end, **kwargs):
+                tensors = {"latents": object()}
+                self.assertIs(callback_on_step_end(None, 0, None, tensors), tensors)
+                callback_on_step_end(None, 9, None, tensors)
+                self.fail("decode should not be reached")
+            pipeline = Mock(side_effect=inference)
+            pipeline.device.type = "cuda"
+            with patch.dict(sys.modules, {"torch": torch}), patch.object(
+                comparison, "conditioning_digest", return_value=comparison.REVIEWED_DIGEST
+            ), patch.object(comparison.time, "monotonic", side_effect=[0, 1, 2, runtime-15]):
+                with self.assertRaisesRegex(TimeoutError, "budget exhausted"):
+                    comparison.infer_conditioned(pipeline, {}, runtime_seconds=runtime)
+            self.assertEqual(torch.cuda.synchronize.call_count, 2)
+
     def test_inference_has_one_seeded_call_and_rejects_multiple_results(self):
         generator = Mock()
         generator.manual_seed.return_value = generator
@@ -52,7 +69,7 @@ class VaceContractTest(unittest.TestCase):
             torch.Generator.assert_called_once_with(device="cuda")
             generator.manual_seed.assert_called_once_with(1)
             pipeline.to.assert_not_called()
-            pipeline.assert_called_once_with(generator=generator, prompt=comparison.PROMPT, mask=[])
+            pipeline.assert_called_once_with(generator=generator, callback_on_step_end=ANY, prompt=comparison.PROMPT, mask=[])
             export.assert_called_once_with(["one-clip"], "result.mp4")
             pipeline.return_value.frames = [["one-clip"], ["other-clip"]]
             with self.assertRaisesRegex(ValueError, "exactly one VACE clip"):
@@ -72,7 +89,7 @@ class VaceConditioningTest(unittest.TestCase):
         with patch.object(comparison, "_read_fixture", return_value=scene):
             args, lift = comparison.fixture_arguments("offline-synthetic-fixture")
         frames, masks = args["video"], args["mask"]
-        self.assertEqual((len(frames), len(masks), args["num_inference_steps"], args["output_type"]), (81, 81, 30, "pil"))
+        self.assertEqual((len(frames), len(masks), args["num_inference_steps"], args["output_type"]), (81, 81, 10, "pil"))
         self.assertEqual(lift, 68)
         for index in (0, 24, 52, 80):
             self.assertEqual(frames[index].tobytes(), scene.tobytes())
@@ -166,7 +183,7 @@ class ComparisonPermitTest(unittest.TestCase):
 
         job, campaign = str(uuid4()), str(uuid4())
         body = dict(id=job, campaign=campaign, modelId=comparison.MODEL, modelRevision=comparison.REVISION,
-                    conditioningSha256=comparison.REVIEWED_DIGEST, seed=1, steps=30,
+                    conditioningSha256=comparison.REVIEWED_DIGEST, seed=1, steps=10,
                     pixelSha256=comparison.PIXEL_HASH, imageSha256=comparison.FIXTURE_HASH, promptSha256=sha256(comparison.PROMPT.encode()).hexdigest())
         args = (SECRET, 'account-a', campaign, job, comparison.FIXTURE_HASH, comparison.PROMPT, 1)
         token = permit(**body)[0]

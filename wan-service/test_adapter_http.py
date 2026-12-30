@@ -623,7 +623,7 @@ class PrivatePreparationTests(unittest.TestCase):
             with TestClient(api) as client:
                 body = client.get('/healthz').json()
                 self.assertEqual(body['revision'], vace.REVISION)
-                self.assertEqual(body['recipe']['steps'], 30)
+                self.assertEqual(body['recipe']['steps'], 10)
                 self.assertTrue(body['modelLoaded'] and body['preparationOnly'])
                 self.assertFalse(body['generationAvailable'])
             os.environ['WAN_PREPARATION_ONLY'] = 'no'
@@ -643,11 +643,12 @@ class PrivatePreparationTests(unittest.TestCase):
 
         campaign, job = str(uuid4()), str(uuid4())
         signed = dict(id=job, campaign=campaign, modelId=vace.MODEL, modelRevision=vace.REVISION,
-                      conditioningSha256=vace.REVIEWED_DIGEST, seed=1, steps=30,
+                      conditioningSha256=vace.REVIEWED_DIGEST, seed=1, steps=10,
                       pixelSha256=vace.PIXEL_HASH, imageSha256=vace.FIXTURE_HASH, promptSha256=hashlib.sha256(vace.PROMPT.encode()).hexdigest())
         token = permit(**signed)[0]
         events = []
-        def simulate(pipe, args):
+        def simulate(pipe, args, *, runtime_seconds):
+            self.assertEqual(runtime_seconds, 90)
             self.assertEqual(vace.conditioning_digest(args), vace.REVIEWED_DIGEST)
             events.append("allocate")
             return [Image.new("RGB", vace.SIZE, "yellow")] * 81
@@ -674,7 +675,7 @@ class PrivatePreparationTests(unittest.TestCase):
             def submit(key):
                 file = Path(root)/"uploads"/"input.png"
                 file.write_bytes(Path(os.environ["SLOP_VACE_REVIEWED_FIXTURE"]).read_bytes())
-                return generate({"path":str(file),"mime_type":"image/png"}, vace.PROMPT, 1, 30, 5, key,
+                return generate({"path":str(file),"mime_type":"image/png"}, vace.PROMPT, 1, 10, 5, key,
                                 gr.Request(headers={"x-slop-hf-authorization":"Bearer personal-fixture"}))
             with self.assertRaises(gr.Error):
                 submit(permit(**{**signed, "campaign":str(uuid4())})[0])

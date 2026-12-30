@@ -405,7 +405,8 @@ def build_app():
         if not re.fullmatch(r'[a-z0-9-]+\.hf\.space',os.environ.get('SPACE_HOST','')):
             raise ValueError('Expected explicit HF Space host before model loading')
         import spaces
-        gpu_budget=runtime_gpu_budget()
+        reservation = vace.RESERVATION if vace_public else GPU_QUOTA_LIMIT_SECONDS
+        gpu_budget=runtime_gpu_budget(reservation)
         directory=os.environ.get('WAN_MODEL_DIRECTORY','models/official')
         if vace_prepare or vace_public:
             from prepare_official import prepare_vace_on_space, prepare_vace_comparison
@@ -431,7 +432,7 @@ def build_app():
             if vace_public:
                 if preparation_only or not validation_window():
                     raise ValueError('Expired VACE comparison')
-                return vace.infer_conditioned(pipe,image)
+                return vace.infer_conditioned(pipe,image,runtime_seconds=gpu_budget[0])
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
         if not preparation_only:gpu=allocate
@@ -449,7 +450,7 @@ def build_app():
             quota_probe=QuotaProbe(secret,probe_budget,measure_allocation)
     def verified_gpu_budget():
         try:
-            if gpu_budget is not None and runtime_gpu_budget()==gpu_budget:
+            if gpu_budget is not None and runtime_gpu_budget(reservation)==gpu_budget:
                 return gpu_budget
         except (ValueError,TypeError,ImportError,ArithmeticError):
             pass
@@ -499,7 +500,7 @@ def build_app():
                 # The Worker checked before queueing. The caller's budget may
                 # have changed while waiting for this Gradio function to run.
                 stage='free_quota'
-                require_free_gpu_quota(authorization,gpu_budget[1])
+                require_free_gpu_quota(authorization,GPU_QUOTA_LIMIT_SECONDS)
                 if not validation_window():raise ValueError('Validation window expired before claiming')
             stage='local_claim'
             ledger.prune(output_root);ledger.reserve(job_id,subject)

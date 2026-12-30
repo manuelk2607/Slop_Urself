@@ -498,7 +498,7 @@ test('VACE requires branded two-profile scope and selects a single creator', () 
     assert.doesNotThrow(() => requireControlledWan(config));
     assert.throws(() => requireControlledWan({...config, WAN_SPACE_REVISION:'f'.repeat(40)}));
     assert.throws(() => requireControlledWan(JSON.parse(JSON.stringify(config))));
-    assert.equal(buildProviderValues('wan22-official', FLOOR_BALL.prompt, null, config).steps, 30);
+    assert.equal(buildProviderValues('wan22-official', FLOOR_BALL.prompt, null, config).steps, 10);
     assert.equal(validationScope(validationConfig(env(c),'AB12',undefined,c.members.slice(1))), undefined);
 });
 test('VACE normalized PNG permit binds the campaign and survives exactly one Services claim', {skip:!process.env.SLOP_VACE_REVIEWED_FIXTURE}, async t => {
