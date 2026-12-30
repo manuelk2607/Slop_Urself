@@ -1,4 +1,28 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Folgearbeit zum gemessenen Mehrverbrauch
+
+- main e601013, Vergleichszweig codex/wan-vace-floor-anchors 8241a10
+  und 9a57885 auf GitHub geprüft. CI 52837189654 und 52837757344 beim
+  letzten Abruf noch in der Warteschlange. Nach der Rückkehr zur regulären
+  Version d0bced1e bestanden die Produktionsproben einschließlich
+  abgewiesener GPU-Anforderung und bestätigter öffentlicher Sperre.
+- Die HF-Statusantwort nach Wiederherstellung meldet auf large 80 Sekunden
+  für 120 angeforderte Quotensekunden. Keine Erklärung für den höheren
+  realen Abzug. Neue Vergleichsfassung lokal mit 10 statt 30 Schritten,
+  90 statt 120 angeforderten Quotensekunden, Mindestguthaben unverändert
+  120. Synchronisierte Zeitprüfung nach jedem Schritt, Abbruch mit 15 s
+  Reserve vor der Dekodierung. Keine Garantie für reale HF-Abrechnung.
+- 59 Producer-Tests inkl. nativer CPU-Vorverarbeitung und Zeitabbruch,
+  343 App-Tests (1 Skip), 57 Moderationstests, Build, Typprüfung und
+  workerd mit simulierten Anbietern bestanden. Kein zweiter GPU-Auftrag.
+- Nächster Schritt nach CI: neue Producer-Dateien ausschließlich im
+  Vorbereitungsmodus prüfen und die zurückgelesene HF-Revision binden.
+  Der bisherige Space-Pin gehört noch zu 30 Schritten. Alte Kampagne,
+  Prüfbericht, Startskripte und Freigabe nicht für 10 Schritte verwenden.
+  Vor einem weiteren Live-Auftrag müssen das persönliche Guthaben und
+  der akzeptierte mögliche Mehrverbrauch geklärt sein. Allgemeine
+  Moderation und vollständige KI-Partie weiter offen.
+
 ## 30. Dezember – Live-VACE, Abbruch der Ausgabeprüfung
 
 - Worlds und HF in beiden Safari-Profilen wieder angemeldet. In B1E1
