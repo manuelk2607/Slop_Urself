@@ -1,4 +1,29 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – VACE an Worker und Vergleichs-Space angeschlossen
+
+- Branch `codex/wan-vace-floor-anchors`, `a9ed7db` (Producer),
+  `04a5cda` (Worker), `e278491` (aktuelle Worlds-, Moderations- und
+  Wiedergabeänderungen aus main übernommen). Die neue Freigabe
+  `fixed-floor-ball-vace-30-step-v1` erlaubt einen Job des ersten Profils.
+  Der Server normalisiert PNGs. Der alte Vergleich gegen die ursprünglichen
+  Dateibytes hätte abgebrochen. Jetzt sind die exakten RGBA-Pixel, die
+  normalisierte Datei, der Prompt und die Anker separat gebunden.
+- HF-Test-Space SlopUrself-Wan22-Validated, alle 12 veröffentlichten Dateien
+  zurückgelesen und geprüft. Git und aktiver Prozess auf
+  `2fae615a8d82b9038ee84dbc2c8b131782f4b6a4`. /healthz bestätigt VACE
+  ec4d2cb0, UniPC 30 Schritte, 81 Frames bei 16 fps, Vorbereitung,
+  Generierung gesperrt. Kein echter VACE-Auftrag. Reguläre Cloudflare-Version
+  weiterhin `d0bced1e-15df-42a5-b411-5fa978919127`.
+- 58 Producer-, 343 App- (ein Skip), 52 Moderationstests, Typprüfung,
+  Build und lokaler workerd-Vergleich bestanden. Kontowechsel, falsche
+  Kampagne, fremder Permit und erneuter Claim abgewiesen. Lokaler GPU-Pfad
+  simuliert. Chromium und WebKit haben beim optionalen Fixture-Build die
+  korrekten Pixel und den Prompt ohne automatischen Versand geprüft.
+- [CI 52711900057](https://github.com/manuelk2607/Slop_Urself/actions/runs/52711900057)
+  noch prüfen. Arbeitsverzeichnis /private/tmp/slop-wan-vace-floor.
+  Safari-Profile Nebenprojekte und Slop Urself Test wieder erreichbar.
+  Erst nach grüner CI und aktuellen Kontingenten befristeten Vergleich
+  mit Manuel_Test als Ersteller durchführen. Produktiv keine neuen Freigaben.
 ## 30. Dezember – Privater VACE-Start
 
 - `codex/wan-vace-floor-anchors` remote bestätigt. `47dd74f` bindet das
