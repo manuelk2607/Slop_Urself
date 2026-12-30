@@ -4,7 +4,7 @@ import { hash, type AuthStore, type Session } from './store.ts';
 export type WorldsLocale = 'de' | 'en';
 export interface WorldsLocaleService { getLocale(issuer: string, subject: string): Promise<WorldsLocale | null> }
 export const WORLDS_LOCALE_COOKIE = '__Host-worlds-locale';
-export interface AuthConfig { origin:string; issuer:string; clientId:string; clientSecret?:string; reauthEnabled?:boolean; resource?:string; tokenAuthMethod?:'client_secret_basic'|'client_secret_post'; algorithm:string; store:AuthStore; returnPaths?:readonly string[]; signedOutPaths?:{de:string;en:string}; localePreference?: { service: WorldsLocaleService; returnPath(locale: WorldsLocale, next: string): string } }
+export interface AuthConfig { origin:string; issuer:string; clientId:string; clientSecret?:string; reauthEnabled?:boolean; resource?:string; tokenAuthMethod?:'client_secret_basic'|'client_secret_post'; algorithm:string; store:AuthStore; linkedSessionSeconds?:number; returnPaths?:readonly string[]; signedOutPaths?:{de:string;en:string}; localePreference?: { service: WorldsLocaleService; returnPath(locale: WorldsLocale, next: string): string } }
 export const SESSION_COOKIE='__Host-worlds-session';
 const TX_COOKIE='__Host-worlds-transaction';
 export const token = () => oauth.generateRandomState();
@@ -85,14 +85,19 @@ export async function callback(request:Request,config:AuthConfig) {
     user=await oauth.processUserInfoResponse(as,cl,claims.sub,info);
   }
   if(user.email_verified!==true||typeof user.email!=='string')throw new Error('Verified email required');
-  const expires=Math.min(claims.exp*1000,Date.now()+1800_000);
-  if (expires<=Date.now()) throw new Error('Expired identity');
+  const now=Date.now();
+  const expires=Math.min(claims.exp*1000,now+1800_000);
+  if (expires<=now) throw new Error('Expired identity');
+  const authenticatedAt=typeof claims.auth_time==='number'?claims.auth_time*1000:undefined;
+  const linkedExpiry=!tx.reauth&&config.linkedSessionSeconds&&authenticatedAt!==undefined
+    && authenticatedAt>=now-300_000&&authenticatedAt<=now+5000
+    ? Math.max(expires,Math.min(authenticatedAt,now)+config.linkedSessionSeconds*1000):undefined;
   const raw=token();
   const old=readCookie(request,SESSION_COOKIE);
   if(old) await config.store.deleteSession(await hash(old));
-  await config.store.putSession(await hash(raw),{issuer:config.issuer,sub:claims.sub,email:typeof user.email==='string'?user.email:undefined,name:typeof user.name==='string'?user.name:undefined,sid:typeof claims.sid==='string'?claims.sid:undefined,csrf:token(),expires,authenticatedAt:typeof claims.auth_time==='number'?claims.auth_time*1000:undefined});
+  const storedExpiry=await config.store.putSession(await hash(raw),{issuer:config.issuer,sub:claims.sub,email:typeof user.email==='string'?user.email:undefined,name:typeof user.name==='string'?user.name:undefined,sid:typeof claims.sid==='string'?claims.sid:undefined,csrf:token(),expires,authenticatedAt},linkedExpiry);
   // OAuth access/refresh/ID tokens never enter browser storage, cookies, URLs or the session database.
-  const cookies = [cookie(TX_COOKIE,'',0),cookie(SESSION_COOKIE,raw,Math.floor((expires-Date.now())/1000))];
+  const cookies = [cookie(TX_COOKIE,'',0),cookie(SESSION_COOKIE,raw,Math.floor(((storedExpiry??expires)-Date.now())/1000))];
   const preference = config.localePreference;
   if (preference) {
     try {

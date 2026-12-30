@@ -4,7 +4,7 @@ export interface Transaction { verifier:string; nonce:string; state:string; next
 export interface AuthStore {
   putTransaction(key:string,value:Transaction):Promise<void>;
   takeTransaction(key:string):Promise<Transaction|null>;
-  putSession(key:string,value:Session):Promise<void>;
+  putSession(key:string,value:Session,linkedExpiry?:number):Promise<number|void>;
   getSession(key:string):Promise<Session|null>;
   deleteSession(key:string):Promise<void>;
   revokeIdentity(issuer:string,sub?:string,sid?:string):Promise<void>;

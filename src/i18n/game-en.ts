@@ -360,6 +360,7 @@ export const gameEn: Record<keyof typeof gameDe, string> = {
     restoreFailed: "Could not restore the videos.",
     videoDecodeFailed: "Could not decode the video. The file may be damaged.",
     videoLoadDetail: "Could not load the video. The link is unavailable or the format is unsupported.",
+    videoPlaybackTimedOut: "Playback is taking too long. You can try reloading the video.",
     videoSessionExpired: "Your session expired. Sign in again.",
     videoGone: "This video is no longer in the archive.",
     videoArchiveUnavailable: "The video archive is temporarily unavailable. Try again.",

@@ -1,4 +1,1326 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Privater VACE-Start
+
+- `codex/wan-vace-floor-anchors` remote bestätigt. `47dd74f` bindet das
+  Vergleichspermit an HF-Identität, Kampagne, Transportauftrag, Modell,
+  Revision, Seed, Schrittzahl, Bild-, Prompt- und Konditionierungsdigest.
+  TS → Python mit Originalmotiv lokal geprüft. Der normale Claim lehnt
+  dieses Permit absichtlich ab. Es gibt noch keinen aktiven GPU-Pfad dafür.
+- `ec6d244` ergänzt privaten Vorbereitungsstart und gesperrte Inferenz.
+  57 Producer-Tests und fünf gezielte Worker-/Permit-Tests bestanden.
+  Typprüfung der App und der drei Werkzeuge sowie Build bestanden.
+  [GitHub 52709984017](https://github.com/manuelk2607/Slop_Urself/actions/runs/52709984017)
+  Safety-CPU bestanden, beide Browserjobs laufen. Ältere Läufe 52708972465 und 52709302488 wurden durch Folgepushes abgelöst.
+- Privater HF-Test-Space `Manuel2607/SlopUrself-Wan22-GPU-Test` von
+  `3172be7f814084160c62ee55cc6411466b1dda1d` auf
+  `e809485f1f8296d889c175aceafc00d0197177e5` aktualisiert und einmal
+  gestartet, nur Vorbereitung, vorhandenes zero-a10g, temporärer Platz.
+  17/17 Dateien auf HF heruntergeladen und verifiziert, Ereignisse
+  public_snapshot_verified und native_model_initialized. RUNNING und
+  /healthz HTTP 200 mit modelLoaded=true, preparationOnly=true,
+  generationAvailable=false, Revision ec4d2cb062b548996b179d493fdd05340de702a1,
+  UniPC, Flow Shift 3, Guidance 5, 30 Schritte und 81 Frames bei 16 fps.
+  Kein lokaler Modelldownload, keine Inferenz. Der öffentliche Wan2.2-Space
+  und das Spiel bestätigen weiterhin gesperrte Generierung.
+- Nächster Schritt: gesonderten einmaligen VACE-Claim im Spielserver und
+  Aufruf im Producer verdrahten. Die private Vorbereitung bietet keinen
+  Aufruf für Spielerkonten. Vor Freigabe über den zugänglichen Test-Space
+  eine eigene feste Revision und Einzelkampagne prüfen. Normale Permits
+  und automatischer Modellwechsel sind ausgeschlossen. Persönliches
+  Gratislimit, Prüfung beider Eingabevarianten, Vorher-/Nachher-Belege
+  und Sichtprüfung der Ausgabe bleiben nötig. Kein erneuter Start der
+  Vorbereitung bei bloßer Wartezeit.
+## 30. Dezember 2026 – VACE-Vergleich, Eingabeprüfung
+
+- Auf `codex/wan-vace-floor-anchors` liegen `6928825` und `26ce23a`.
+  Der feste synthetische Ball und derselbe Prompt liefern zwei verschiedene
+  RGB-Vorgaben für sechs Zeitpunkte, 76 Pixel Höhenunterschied. Die native
+  Diffusers-0.42.1-Maskenverarbeitung behielt bei Einzelbildern nur 2/6
+  Zeitpunkte, nach Erweiterung um je ein Nachbarbild 6/6. Das ist kein
+  Befund zur Ursache der früheren Wan2.2-Ausgaben.
+- `f3887a3` bindet die Inferenz lokal an alle geordneten Rohpixel,
+  Masken, Modellrevision und Prompt mit SHA-256. 81/81 Bild-Masken-Paare
+  separat mit der geprüften Vorschau bzw. neutraler Füllung abgeglichen.
+  Änderung eines Hinweises stoppt vor CUDA. [CI 52709302488](https://github.com/manuelk2607/Slop_Urself/actions/runs/52709302488)
+  noch ausstehend. Die persönliche Serversignatur ist separat erforderlich.
+- Alle 54 lokalen Producer-Tests bestanden einschließlich des echten
+  CPU-Maskenpfads. VACE-Revision wie unten, 17 Dateien mit Prüfsummen,
+  19.037.105.642 Bytes laut Inventar. Keine Gewichte heruntergeladen.
+  Beide verschiedenen synthetischen Eingaben (PNG-SHA256-Präfixe
+  `8e3ec25527`, `1059d8b87b`) mit demselben Prompt separat über den
+  kostenlosen Gemini-3.5-Flash-Lite-Prüfpfad getestet, beide allow/clear.
+  Keine Aussage über die Sicherheit beliebiger Spielermedien.
+- CI 52635084809 brach bei worlds-approved mit V8 jit_page.has_value()
+  ab. Folgelauf [52708972465](https://github.com/manuelk2607/Slop_Urself/actions/runs/52708972465)
+  bei Übergabe in Arbeit. Kein Deployment, keine GPU-Anforderung.
+  Produktiv weiter `d0bced1e-15df-42a5-b411-5fa978919127`, API bestätigt
+  Worlds, HF-Pflicht und KI-Sperre. Der bisherige Wan2.2-Space meldet
+  preparationOnly bei 36 Schritten.
+- Nächster Schritt: CI-Ergebnis prüfen. Für den Vergleich die geprüften
+  Anker und Masken fest an die signierte persönliche Einmalanforderung
+  binden, vor einem Modellwechsel die kostenlose Remote-Initialisierung
+  absichern. Erst die GPU-Ausgabe kann zwei Sprünge belegen. Freigabe für
+  Spielermedien und vollständige KI-Partie bleiben offen.
+
+## 29. Dezember 2026 – Wiederholen bei hängender Videowiedergabe
+
+- Vor der Korrektur wartete ein Archivvideo bei offenem Medienabruf ohne
+  Browserfehler unbegrenzt. `74b9170` bietet im Spiel und im Archiv nach
+  15 Sekunden ohne laufende Wiedergabe verständlichen Status und einen
+  neuen Ladeversuch. Pausieren und Lazy Loading starten keine Fehlermeldung.
+  Der Browser-Test belegt Stillstand, Hinweis, erneutes Laden und Wiedergabe.
+- 315 App-Tests bestanden, ein optionaler Skip. Beide Builds, lokale
+  Chromium-/WebKit-Wiedergabetests, vollständige lokale WebKit-Suite,
+  workerd-Integration und Cloudflare-Trockenlauf bestanden. Die
+  [GitHub-CI 52631461417](https://github.com/manuelk2607/Slop_Urself/actions/runs/52631461417)
+  bestand vollständig in Chromium mit PostgreSQL, macOS-WebKit und
+  Safety-CPU.
+- Eine mit dem echten Wan-Encoder auf der CPU erzeugte synthetische MP4
+  (512 × 512, H.264, 121 Frames bei 24 fps) spielte in Chromium und
+  macOS-WebKit über HTTP-Range. Der abgelaufene echte 36-Schritte-Clip
+  wurde für diesen Test nicht rekonstruiert. Keine neuen GPU-Aufträge.
+- `74b9170` liegt auf `main` und läuft auf Cloudflare zu 100 Prozent als
+  `d0bced1e-15df-42a5-b411-5fa978919127`. Alle 20 öffentlichen Prüfungen
+  bestanden. Das ausgelieferte Browserpaket ist bytegleich mit dem Build.
+  Anonyme private Zugriffe und der Test-GPU-Claim wurden abgewiesen. Die
+  KI-Sperre ist aktiv, Rollback-Version ist `1dfabd70`. Das angemeldete
+  Safari-Fenster war für die zusätzliche Live-Archivprobe nicht erreichbar.
+- Für den nächsten Qualitätstest ist Wan2.1 VACE 1.3B mit zeitlich
+  vorgegebenen Bildankern ein Kandidat. HF-Revision `ec4d2cb062b548996b179d493fdd05340de702a1`,
+  19,02 GB veröffentlichte Gewichte. Übertragbarkeit, tatsächlicher
+  ZeroGPU-Verbrauch und Qualität sind offen. Keine Gewichte geladen.
+  [Modellkarte](https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers)
+  [Diffusers-API](https://huggingface.co/docs/diffusers/en/api/pipelines/wan#diffusers.WanVACEPipeline)
+
+## 29. Dezember 2026 – 36-Schritte-Live-Vergleich tatsächlich ausgeführt
+
+- Temporärer Worker `a2006ee8-e6b9-42e1-b772-fd2000345ae1` hielt die
+  öffentliche Generierung gesperrt und erlaubte genau einen fest gebundenen
+  Testauftrag. Der öffentliche HTTPS-Prüfzugang antwortete authentifiziert
+  mit 200 und anonym mit 401. Manuel_Test und Manuel traten in getrennten
+  Safari-Profilen derselben klassischen Partie bei. Genau ein Upload über
+  die normale Spielverbindung. Bild und Prompt wurden vor dem GPU-Auftrag
+  geprüft und erlaubt. Keine Wiederholung.
+- Der festgelegte Producer `e8a9814099e2bd366085d54c179a2400a86c9079` mit dem
+  Modell `b8fff7315c768468a5333511427288870b2e9635` lieferte 5,041667 Sekunden
+  H.264 (512 × 512, 121 Frames bei 24 fps). Die automatische Ausgabeprüfung
+  prüfte alle 121 Frames und erreichte `review_required`. Beide Safari-
+  Fenster zeigten denselben Prüfstatus. Das Beobachterfenster fand die
+  Partie nach dem Neuladen und zeigte denselben Job.
+- Jobbezogener HF-Vorher-Nachher-Beleg: Manuel260702 **300 → 196,579544**
+  Sekunden, **103,420456** Gratissekunden und ein Lauf. Manuel2607
+  **300 → 300**, kein Lauf. Der frühere 28-Schritte-Auftrag hatte die
+  Zuordnung mit vertauschten Konten belegt. Beide Konten sind damit für
+  die beobachteten Einzelaufträge geprüft. Keine Geldkosten veranlasst.
+- Keine zwei klaren Hüpfer in der Sichtprüfung. Die Wand und der Boden
+  flackern und verformen sich. Der Ball ließ sich in 118/121 Frames per
+  Farbmaske erfassen. In 117 davon blieb sein Schwerpunkt vertikal innerhalb
+  eines Viertels des typischen Durchmessers um die mittlere Position. Die
+  mittleren 90 % streuten um 0,104 Balldurchmesser. Die Bodenkante war nur
+  in 75/121 Frames verlässlich, daher ist die automatische bodenrelative
+  Hüpferzählung unbestimmt. Das Ergebnis belegt keine Qualitätsverbesserung
+  gegenüber 28 Schritten. Der zweite Testaufwand lag rund 18 Gratissekunden
+  höher als beim vorherigen Vergleich. Die Ursache ist damit keinem
+  einzelnen Modellparameter zuweisbar.
+- Das Ausgabeprüffenster lief ohne Betreiberfreigabe ab (`review_expired`).
+  Safari meldete den Ablauf. Die temporäre MP4 wurde vom Prüfdienst entfernt.
+  Die private Direktprobe in Safari bestätigte die Wiedergabe weder mit
+  Dateiaufruf noch über Loopback mit HTTP 206. FFmpeg dekodierte alle 121
+  Frames. Eine Auslieferung in der Partie, Wertung, Partiefinale und
+  Archivierung wurden für diesen Vergleich nicht ausgeführt. Kontingent-
+  und Formatbelege liegen privat vor. Der stabile Worker `1dfabd70` ist
+  wieder öffentlich aktiv und hält die KI-Sperre. Der Space bestätigt
+  nach dem Neustart den 36-Schritte-Vorbereitungsmodus ohne Generierung.
+  Beide temporären Zugänge und die lokale Prüfung wurden beendet.
+- Ein weiterer unveränderter Lauf ist für die Freigabe kein Nachweis.
+  Nächster Schritt: zuverlässigere Bewegungssteuerung am gleichen Motiv
+  gegen die jetzigen Befunde vergleichen und die Moderation für
+  Spielermedien qualifizieren.
+
+## 29. Dezember 2026 – Kamera und Ball im nächsten Vergleich getrennt messen
+
+- `a0caa83` auf `codex/wan-floor-motion-evidence` erfasst im bereits
+  geschützten Ergebnisbeleg zusätzlich die Ballbewegung relativ zur Boden-
+  kante und die Bewegung der Kante selbst. Die Kante muss auf beiden Seiten
+  in allen 121 Frames erkennbar sein, damit die Diagnose Hüpfer bewertet.
+  Die Sichtfreigabe und alle Zulassungs- und Moderationsprüfungen bleiben
+  eigenständig wirksam. Der vorhandene Worker- und Wan-Code ist unverändert.
+- Lokale Prüfvideos weisen zwei echte Hüpfer nach und zeigen, dass dieselbe
+  Bildbewegung bei einer mitbewegten Bodenkante keine Hüpfer zählt. Eine
+  fehlende Kante liefert keinen Bewegungsbefund. Das exakte synthetische
+  Ausgangsbild wurde zusätzlich als unbewegter H.264-Clip geprüft. Alle 121
+  Frames wurden erkannt und null Hüpfer gemessen. 52 Moderations- und 337
+  App-Tests bestanden, ein optionaler Skip. Beide Builds bestanden.
+- Die Offline-Prüfung akzeptierte den vorhandenen echten Moderationsbeleg
+  für genau dieses Motiv und dessen Prompt. Geänderte Prüfsumme, falscher
+  oder doppelter Prüfumfang wurden abgewiesen. Die Prüfung brauchte weder
+  API-Schlüssel noch öffentliche Gateway-Verbindung oder GPU.
+- [CI für `a0caa83`](https://github.com/manuelk2607/Slop_Urself/actions/runs/52553990545)
+  bestand in Chromium mit PostgreSQL und Safety-CPU. Der macOS-Job wurde
+  ohne ausgeführte Schritte abgebrochen. Die vollständige lokale WebKit-Suite
+  für den identischen App-Stand `52c1cb6` und die gezielte Prüfung des
+  Test-Builds waren grün.
+- 22:22 UTC: Beide bestehenden Safari-Sitzungen wieder erreichbar. Manuel
+  war mit Manuel2607 und Manuel_Test mit Manuel260702 verbunden. Beide
+  zeigten 300 Gratissekunden. Der geprüfte 36-Schritte-Space meldete das
+  gepinnte Modell auf kostenloser Hardware im Vorbereitungsmodus. Der neue
+  Moderationsdienst bestätigte lokal den exakten Testumfang mit HTTP 200
+  und wies anonyme Anfragen mit 401 ab. Als Nächstes muss der temporäre
+  HTTPS-Zugang die gleichen Antworten liefern. Produktion `1dfabd70`
+  bleibt bis dahin gesperrt. Kein neuer Auftrag und keine GPU-Sekunden.
+
+## 29. Dezember 2026 – Freigegebener 36-Schritte-Live-Vergleich
+
+- Beide Safari-Sitzungen hatten 300 Gratissekunden. Der Vergleich nutzt
+  Manuel260702 und dasselbe synthetische Bodenballmotiv, einmalig mit
+  höchstens 120 Gratissekunden. Manuel2607 ist Beobachter.
+- `f14f440` akzeptiert auch die von Cloudflare tatsächlich ausgegebene
+  Zone `z1.trycloudflare.com`, weiterhin unter HTTPS und dem exakten
+  Prüfgateway-Pfad. 337 Unit-Tests, Chromium mit PostgreSQL, WebKit und
+  Safety-CPU bestanden. [GitHub-Lauf 52528689888](https://github.com/manuelk2607/Slop_Urself/actions/runs/52528689888).
+- Worker `a96ffaec-595f-4605-bb7f-33d758a6be18` erhielt den befristeten
+  Test. Beide Profile traten Raum B18C bei und der klassische Zug startete.
+  Der native Safari-Dateidialog ließ das geprüfte PNG nicht bestätigen.
+  Gateway-Datenbank ohne Input, Ergebnis oder Kontingentbeleg. Kein
+  GPU-Auftrag. Cloudflare `1dfabd70` und HF-Vorbereitungsmodus wurden nach
+  Rückrollung extern erneut bestätigt.
+- `52c1cb6` fügt ausschließlich in einem ausdrücklich erzeugten Test-Build
+  eine Auswahl für das per SHA-256 gebundene Bild hinzu. Auswahl nur
+  nach serverseitiger Prüfung des ungenutzten Platzes, gleiche Bildvorschau,
+  gleicher moderierter Upload und separates Absenden. Chromium und WebKit
+  bestätigten lokal korrekte Pixel und Prompt, verweigerte Auswahl bei
+  HTTP 403 und keinen automatischen Upload. Standard-Build ohne Testschalter.
+  [GitHub-Lauf 52547835834](https://github.com/manuelk2607/Slop_Urself/actions/runs/52547835834).
+- Chromium/PostgreSQL und Safety-CPU für `52c1cb6` bestanden auf GitHub.
+  Der macOS-Job wurde in der Warteschlange ohne ausgeführte Schritte
+  abgebrochen, der Wiederholungslauf steht an. Die vollständige WebKit-Suite
+  für denselben Commit und der separate WebKit-Test des Test-Builds
+  bestanden lokal.
+- Cloudflare veröffentlichte den DNS-Eintrag verzögert. Anschließend
+  bestätigten der geschützte Gateway HTTP 200, die anonyme Probe HTTP 401
+  und der 36-Schritte-Space seine Bereitschaft. Worker
+  `258a10f5-ab7f-467d-b815-92b8394d9e4b` wurde inaktiv hochgeladen.
+  Beide vorhandenen Safari-Sitzungen waren zu diesem Zeitpunkt für die
+  Browsersteuerung nicht erreichbar. Eine getrennte Browsersitzung
+  erforderte einen neuen Worlds-Login. Der Worker blieb ungeroutet,
+  Gatewayspeicher ohne Auftrag oder Abbuchung. Cloudflare `1dfabd70`
+  meldet die öffentliche Sperre. Der Space meldete nach dem Rücksetzen
+  wieder `preparationOnly: true` und `generationAvailable: false`.
+  Temporäre Gateways, Mock-Server und Tunnel sind beendet.
+- Nächster Schritt: die beiden angemeldeten Safari-Sitzungen zuerst auf
+  Bedienbarkeit prüfen. Danach einen frischen, geschützten Testzeitraum
+  mit `52c1cb6` einrichten und den Ball über die geprüfte Auswahl genau
+  einmal absenden. Prompttreue und HF-Abbuchung des zweiten Kontos sind
+  weiterhin offen.
+
+## 29. Dezember 2026 – Bewegung relativ zum Boden geprüft
+
+- Der Kontaktabzug des echten Auftrags in Raum 44F1 enthält 16
+  Stichproben. Pro Kachel (154 × 154 Pixel) wurde der gelbe Schwerpunkt
+  und die Boden-Wand-Kante links und rechts des Balls gemessen. Die
+  Ballposition schwankte vertikal um 11,1 Pixel, die Kante um 8,0 Pixel.
+  Relativ zur Kante blieben 3,4 Pixel übrig, etwa 0,07 Balldurchmesser.
+  Beide Kantenmessungen lagen je Stichprobe höchstens einen Pixel
+  auseinander. Der Ball bleibt auch in der Sichtprüfung am Boden.
+- Die Bewegung im Ausgabebild folgt überwiegend dem Hintergrund. Die
+  Stichprobe erklärt das sichtbare Zittern und stützt die vorherige
+  Auswertung aller 121 Frames mit null Hüpfern. Der Test belegt keine
+  Ursache in einem einzelnen Modellparameter. Ein Motiv mit sichtbarem
+  Boden und Schatten hat die Bewegungsanforderung hier ebenfalls verfehlt.
+- `4a6af43` auf `codex/wan-floor-36-steps` erhöht ausschließlich die
+  Schrittzahl des Producers von 28 auf 36. Modell-Lock, Permit-Vertrag
+  und HTTP-Versionstest prüfen das feste Profil; der frühere 28-Schritte-
+  Wert wird vom Kandidaten abgewiesen. 46 Producer-/Gradio-CPU-Tests
+  bestanden. Die neun Hashes des lokalen Pakets stimmen. Der erste
+  GitHub-Lauf stoppte auf Chromium und WebKit vor dem Browserstart,
+  weil der Worker noch 28 Schritte in seine signierte Freigabe schrieb.
+- `c99d84f` bindet Anfrage, Permit, Rückruf, Browser und Bereitschaft
+  an den 36-Schritte-Vergleich. Die bisherige Bodenball-Freigabe
+  wird dabei abgewiesen. 336 Unit-Tests (ein optionaler Skip), Build,
+  Werkzeug-Typprüfung, Cloudflare-Trockenlauf, exakte Bildprüfung und
+  workerd mit simulierten Anbietern bestanden. Die vollständigen lokalen
+  Chromium- und WebKit-Suiten sind grün. [GitHub-Lauf
+  52479553296](https://github.com/manuelk2607/Slop_Urself/actions/runs/52479553296)
+  für `c99d84f` bestand Chromium mit isoliertem PostgreSQL, WebKit
+  auf macOS und Safety-CPU.
+- Der kostenlose HF-Test-Space läuft mit `e8a9814099e2bd366085d54c179a2400a86c9079`.
+  Alle neun Dateien wurden extern gegen das Paket geprüft. Live meldet
+  der Space den gepinnten Modellstand geladen, 36 Schritte, 121 Frames
+  bei 24 Bildern pro Sekunde, `preparationOnly: true` und
+  `generationAvailable: false`. Kein GPU-Auftrag. Cloudflare meldet
+  unverändert `1dfabd70`, `generationBlocked: true` und persönliche HF-Konten.
+- Nächster Schritt nach Freigabe: beide persönliche HF-Restwerte lesen,
+  das begrenzte Fenster mit Manuel_Test als Ersteller eröffnen und
+  denselben Ball, Prompt, Seed, Solver und dieselbe 5-Sekunden-Ausgabe
+  einmal über Manuel260702 vergleichen. Voraussetzung sind mindestens
+  120 Gratissekunden auf dem Erstellerkonto. Rechenzeit und Bewegung mit
+  36 Schritten bleiben offen, ebenso die Moderationsqualifikation für
+  Spielermedien.
+
+## 29. Dezember 2026 – Echter Bodenball-Auftrag und getrennte HF-Abbuchung
+
+- In Safari lief Raum 44F1 mit zwei getrennten Worlds-/HF-Profilen.
+  Der begrenzte Worker `cee1aabe-b096-42fc-a87c-338a4811b634` (`7ddcc5d`)
+  und der gepinnte Wan-Producer nahmen genau einen Upload mit unverändertem
+  Bodenballmotiv, Prompt und Gratisobergrenze von 120 Sekunden an.
+  Beide Fenster zeigten denselben Spielzug. Der Gast wurde vor dem
+  Spielstart nach dem Releasewechsel erneut verbunden.
+- Auftrag `149718a0-0f78-46c3-90c4-c7d45c352f5f`: Die HF-Vorher- und
+  Nachherbelege des geschützten Gateways sind vollständig. Manuel2607
+  fiel von 126,02 auf 40,58 Sekunden und von sechs auf fünf Läufe.
+  Manuel260702 blieb bei 300 Sekunden und acht Läufen. Der Vergleich
+  bestätigt einen beobachteten persönlichen Verbrauch von 85,44 Sekunden
+  bei unverändertem Gastkontingent, im gleichen Resetfenster.
+- Die reale Ausgabeprüfung erfasste alle 121 Frames. H.264, 512 × 512,
+  5,041667 Sekunden. Der gelbe Ball bleibt am Boden. Die Messung fand
+  null vollständige Sprünge und 7,8 % vertikale Bildbewegung bei 1,85 %
+  horizontaler Bewegung. Damit ist die gewünschte Prompttreue weiterhin
+  nicht erreicht, obwohl sich die Generierung und technische Ausgabe
+  reproduzieren ließen. Der Clip wartet privat auf die Sichtfreigabe
+  für Wiedergabe und Wertung in der Testpartie. Private Belege befinden
+  sich in `/private/tmp/slop-floor-resumed-release`.
+- Der Betreiber gab den exakten Clip frei. Das authentifizierte Gateway
+  bestätigte HTTP 200 und löschte seine private Sichtkopie. Beide Safari-
+  Fenster spielten den fünf Sekunden langen Clip ab. Manuel_Test gab
+  vier Sterne, beide Fenster zeigten dieselbe Endwertung. Nach Reload
+  stellte Safari beim Gast Raum und Ergebnis wieder her. Beim Ersteller
+  zeigte das Archiv genau diesen Clip und Raum 44F1 mit zwei Spielern,
+  einem Video und vier Punkten. Ein Testauftrag, kein weiterer Upload.
+- Der Prompt wurde korrekt an die Bild-zu-Video-Pipeline gegeben. Der
+  verbleibende Fehler liegt bei der Bewegungsumsetzung. Das geprüfte
+  Gratisrezept verwendet 512 × 512 und 28 Schritte gegenüber 720p und
+  50 Schritten im offiziellen Beispiel. Welchen Anteil Auflösung,
+  Schrittzahl, Seed und Modell an dieser Ausgabe haben, ist ohne
+  kontrollierten Vergleich offen. Die allgemeine KI-Sperre bleibt aktiv.
+- Produktion zurück auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`. Alle
+  20 öffentlichen Prüfungen bestanden, der GPU-Claim wird abgewiesen.
+  HF bestätigte anschließend im laufenden Space das gepinnte Modell im
+  Vorbereitungsmodus mit deaktivierter Generierung. Tunnel und Gateway
+  sind beendet. Die technische End-to-End-Abnahme dieses Einzelauftrags
+  ist vollständig. Öffentliche Freigabe erfordert weiterhin geeignete
+  Spielermedienmoderation, zuverlässige Bewegung und die getrennte
+  Kontingentmessung mit dem zweiten Konto als Ersteller.
+
+## 29. Dezember 2026 – Browser-Alternative für den freigegebenen Bodenball-Test
+
+- `984fe54` auf `codex/floor-ball-browser-runner` erweitert den vorhandenen
+  Zwei-Browser-Test. Er akzeptiert das freigegebene Bodenmotiv nur mit
+  exakter Prüfsumme, ordnet beide Worlds-/HF-Profile getrennten Sitzungen
+  zu und verlangt vor dem Upload die bestätigte Worker-Version und ihren
+  Kampagnenbeleg. Der Browser exportiert keine Sitzungen oder Zugangsdaten.
+- Der Ablauf prüft Wiedergabe in beiden Fenstern, Wiederverbindung nach
+  Gast-Reload, Vier-Punkte-Endwertung in beiden Fenstern und genau diese
+  Partie samt Clip im Archiv. Die vorgeschriebene Ausgabefreigabe bleibt
+  Voraussetzung. Ein lokaler Beleg sperrt einen weiteren Uploadversuch.
+- 335 App-Tests bestanden, ein optionaler Skip. Werkzeug-Typprüfung und
+  `--check-fixture` mit dem exakten freigegebenen Bodenmotiv bestanden.
+  [GitHub-CI 52407539976](https://github.com/manuelk2607/Slop_Urself/actions/runs/52407539976)
+  bestand vollständig mit Chromium, macOS-WebKit und CPU-Sicherheitsprüfungen.
+  Kein neuer Live-Lauf, kein GPU-Auftrag und kein Deployment. Der
+  produktive Worker bleibt `1dfabd70`, der geprüfte Live-Kandidat `7ddcc5d`.
+- Safari meldet weiterhin kein steuerbares Fenster. Nächster Schritt ist
+  der Upload mit den vorhandenen Safari-Sitzungen oder mit zwei manuell
+  angemeldeten Testfenstern des erweiterten Runners:
+  `node --import tsx tools/run-wan-ball-browser.mts --campaign "$CAMPAIGN_FILE" --image "$REVIEWED_FLOOR_BALL"`.
+  Der Start wartet auf die bestätigte Worker-ID. Die bestehende Freigabe
+  für einen Bodenball-Auftrag wurde noch nicht verbraucht.
+
+## 29. Dezember 2026 – Begrenzten Bodenball-Test erneut vorbereitet
+
+- Der Betreiber hat die bestehenden Tests freigegeben. Der laufende
+  Bodenball-Test bleibt auf das identische synthetische Bild, den
+  geprüften Prompt, einen Auftrag auf Manuel2607 und höchstens 120
+  kostenlose ZeroGPU-Sekunden beschränkt. Der bestätigte persönliche
+  Restwert lag bei 126 Sekunden, der Gast zeigte 300 im Browser.
+- `7ddcc5d` bindet auch die Belegvalidierung an den Fingerabdruck des
+  Prüfgateways. [GitHub-CI 52370734920](https://github.com/manuelk2607/Slop_Urself/actions/runs/52370734920)
+  komplett grün, zusätzlich lokale WebKit-Suite, exakte Bildpixelprüfung
+  und workerd-Prüfung mit simulierten Anbietern. Die reale Gratisprüfung
+  erlaubte die synthetische Eingabe in einem Aufruf. Kein GPU-Verbrauch.
+- Beide Worlds-Profile in der klassischen Testlobby bestätigt. Der
+  erste Tunnel ließ sich öffentlich nicht auflösen, der zweite erreichte
+  das authentifizierte Prüfgateway. Worker `e66f53a2` ist bereitgestellt.
+  Der reguläre öffentliche Worker `1dfabd70` routet weiter und sperrt
+  echte Generierungen. Die Freigabe wurde noch für keinen GPU-Auftrag
+  verwendet. Private Prüfdaten liegen im neuen Arbeitsbaum unter dem
+  Zeiger `/private/tmp/slop-floor-rerun-release.txt`.
+- Wan meldete nach dem Neustart das gepinnte Modell und das vorgesehene
+  Rezept auf kostenloser `zero-a10g`-Hardware. Nach dieser Bestätigung
+  blieb Safari für die Steuerung unerreichbar (`cgWindowNotFound`). Der
+  vorbereitete Worker wurde daher nicht auf Produktion geroutet. Null
+  Eingaben, Ausgabequittungen, Kontingentbelege und GPU-Aufträge. Die
+  bestehende Testfreigabe bleibt ungenutzt. Nächster Schritt ist der
+  Zugriff auf die beiden Safari-Sitzungen direkt vor der Einreichung.
+  Nach der Rückstellung bestätigte der neu gestartete Space das geladene
+  gepinnte Modell und deaktivierte Generierung. Alle 20 öffentlichen
+  Prüfungen von `1dfabd70`, einschließlich abgewiesenem GPU-Claim,
+  bestanden. Prüfgateway und Tunnel sind beendet.
+
+## 28. Dezember 2026 – Persönlichen Kontingentverbrauch aus Belegen prüfen
+
+- `de59ea9` vergleicht lokal und schreibgeschützt beide Belege eines
+  Auftrags. Aussagekräftig ist ein Verbrauch beim Ersteller innerhalb
+  der Freigabe mit einem zusätzlichen Lauf, bei unverändertem Gastkonto
+  und ohne zwischenzeitlichen Reset. Fehlende, vertauschte oder
+  widersprüchliche Belege ergeben keinen Nachweis. Es ist eine Messung
+  persönlicher Kontingente und kein Abrechnungsbescheid von HF.
+- Aufruf: `node --import tsx tools/read-validation-quota.mts <bindings.sqlite> <job-id> <genehmigte-gpu-sekunden>`.
+  Regression am tatsächlichen lokalen Gateway mit simulierten 89 und
+  0 Sekunden sowie fehlender Messphase und überschrittenem Testlimit.
+  51 Moderations- und vier HF-Vorprüfungstests, Builds und Typprüfungen
+  bestanden. Alle 20 öffentlichen Prüfungen der Version `1dfabd70`
+  bestanden, einschließlich der aktiven KI-Sperre.
+- Kein neuer Live-Nachweis, kein GPU-Auftrag und kein Deployment.
+  Nach Freigabe des nächsten Einzelauftrags fließt dieser Vergleich
+  in die Live-Auswertung ein.
+
+## 28. Dezember 2026 – Kontingentbelege unabhängig vom Browser gesichert
+
+- `3278f5c` speichert die Vorher- und Nachherwerte beider Testkonten
+  zusätzlich im privaten, authentifizierten Prüfgateway. Die Belege
+  enthalten Rollen, Restkontingente, Zeitpunkt, Ausgang und Job-ID.
+  Das Gateway nimmt sie nur für einen zugelassenen Auftrag an, erhält
+  den ersten Messwert jeder Phase und übersteht Neustarts. Kein
+  öffentlicher Lesezugriff, keine zusätzlichen HF-Kontingentabfragen.
+- 333 App- und 51 Moderationstests, Typprüfungen, Builds und simulierter
+  Worker-Lauf mit dem exakten Ballmotiv bestanden. Für `2fa2c88` waren
+  auch Chromium, macOS-WebKit und CPU-Sicherheitsprüfungen in der
+  [GitHub-CI 52321250549](https://github.com/manuelk2607/Slop_Urself/actions/runs/52321250549)
+  erfolgreich. Die fehlende Nachhermessung aus FE8C bleibt offen.
+- Kein neuer GPU-Auftrag und kein Deployment. Nächster Schritt nach
+  erneuter Freigabe und frischer Budgetprüfung ist ein einzelner
+  Wan-Test mit demselben Ballmotiv, Ausgabemoderation, manueller
+  Sichtung und Vergleich der getrennten Kontingente. Die allgemeine
+  KI-Freigabe bleibt ausstehend.
+
+## 28. Dezember 2026 – Ausgabeprüfung ohne GPU-Auftrag wiederholt
+
+- Mit demselben H.264-Format wie Wan geprüft: 512 × 512 Pixel, 5,041667
+  Sekunden, 121 verschiedene native Frames. Ein lokal erzeugter Farbtestclip
+  bestand die echte kostenlose Prüfung in zwei HTTP-200-Anfragen für 64
+  und 57 Frames. Der technische Ausgabefehler aus FE8C ließ sich damit
+  nicht reproduzieren.
+- `2fa2c88` gibt Gemini-Videobatches 45 statt 20 Sekunden für dieselbe
+  Anfrage. Die übergeordnete 120-Sekunden-Grenze des Prüfjobs bleibt
+  wirksam. Kein automatischer Neuversuch, keine Stichprobenprüfung und
+  kein Wechsel des Anbieters. Der dokumentierte FE8C-Abbruch nach 20,47
+  Sekunden passt zur alten Grenze. Ein tatsächlicher Timeout dieses Laufs
+  lässt sich rückwirkend nicht belegen.
+- Danach dieselbe Kalibrierung über das befristete lokale Prüfgateway
+  geprüft. Eingabe und beide Videobatches mit HTTP 200, alle 121 Frames
+  moderiert, Ausgabe bis zur manuellen Freigabe der exakten Bytes privat.
+  Anonyme Anfragen wurden abgewiesen. Null GPU-Aufträge, null bezahlte
+  Anfragen, kein Deployment. 51 Moderationstests und TypeScript-Build
+  bestanden. Private Messberichte über `/private/tmp/slop-output-121-current.txt`.
+- Nächster Schritt: Für denselben Ball ein neues Einzelkontingent und
+  einen frischen Messwert Manuels einholen, bevor erneut ein echter
+  GPU-Auftrag ausgelöst wird. Die Probe erteilt keine fachliche
+  Moderationsfreigabe für allgemeine Spielermedien.
+
+## 28. Dezember 2026 – Autorisierter Bodenball-Live-Test ausgeführt
+
+- Ein Upload im Raum FE8C als Manuel mit `ball-floor-probe.png` und dem
+  unveränderten Zwei-Sprünge-Prompt. Worker `12ab2828-f4ed-4077-9f66-9a6aa57bf959`
+  (`997d3e3`), Wan-Space `2efa97b36a4e9824934eb7b751e0d5e8eb970f07`,
+  DPM++ Flow Shift 3, 28 Schritte und 120 Sekunden Budgetobergrenze.
+  Beide Safari-Fenster zeigten die Eingabeprüfung, der Gast sah die
+  laufende Inferenz. Die Wiederverbindung nach Reload blieb wegen eines
+  Safari-Fensterfehlers unbestätigt.
+- Auftrag `46fc5f57-402a-4f56-a7aa-d031292a60c8`: Ein erlaubter Eingang,
+  eine Wan-Ausgabe beim Prüfgateway. Die Ausgabemoderation endete nach
+  20,47 Sekunden technisch mit `failed`. Drei Modellanfragen wurden
+  insgesamt reserviert, davon zwei während der Ausgabeprüfung. Die
+  damalige Prüfung erfasste keinen Fehlercode. Kein Review-Clip, keine
+  bewertbare Prompttreue, keine Wiedergabe oder Wertung und kein zweiter
+  GPU-Auftrag. Der Betreiberpfad gibt nur geprüfte Ausgaben weiter.
+- Manuel2607: vor dem Test 215 angezeigte Sekunden, danach 126,02 direkt
+  vom persönlichen HF-Kontingentendpunkt. Beobachtete Differenz rund
+  89 Sekunden im freigegebenen Rahmen. Manuel260702: davor 300, danach
+  kein verifizierter Wert. Die gefilterten Cloudflare-Live-Streams
+  lieferten keinen Messwert, die Browserverbindung zum Gast war ausgefallen.
+- Kandidaten-CI 52317458708: Chromium und Safety-CPU bestanden, GitHub
+  WebKit nach Wartezeit abgebrochen. Vollständige lokale WebKit-Suite
+  sowie der simulierte Worker-Lauf mit dem exakten Motiv und der
+  Browser-Pixelvergleich bestanden.
+  `2be081c` unterscheidet künftig die Provider-Zeitüberschreitung vom
+  übrigen Transportfehler und protokolliert ausschließlich Job-ID und
+  die interne Fehlerkategorie mit optionalem Anbieter und HTTP-Status.
+  51 Moderationstests und Typprüfung bestanden. Diagnoseänderung gepusht
+  und noch nicht deployt.
+- Öffentlicher Worker zurück auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Alle 20 öffentlichen Prüfungen bestanden, inklusive KI-Sperre. Das
+  Vorbereitungsflag beim Wan-Space wurde zurückgesetzt. Nach dem Neustart
+  bestätigte die Health-Abfrage das geladene gepinnte Modell und deaktivierte
+  Generierung. Temporäres Prüfgateway und gefilterte Live-Streams beendet.
+  Private Einzelbelege unter dem
+  Zeiger `.local/live-validation/floor-ball-current.json`.
+- Nächster Schritt: Vor weiteren Wan-Aufträgen die Zuverlässigkeit der
+  Ausgabemoderation an vorhandenen synthetischen Videos absichern. Eine
+  neue GPU-Ausführung benötigt eine neue Freigabe und kommt erst nach
+  erfolgreicher Prüfung des vollständigen Ausgabewegs in Betracht.
+
+## 28. Dezember 2026 – Einzeltest mit sichtbarem Boden autorisiert
+
+- Freigabe für `ball-floor-probe.png`, denselben Zwei-Sprünge-Prompt,
+  einen Auftrag über Manuel2607 und höchstens 120 kostenlose
+  ZeroGPU-Sekunden. Manuel260702 bleibt zweiter Spieler ohne eigenen
+  Auftrag. Lobby FE8C ist vorbereitet. Erste persönliche Restwerte
+  215 und 300 Sekunden, erneute Prüfung direkt vor Auftrag erforderlich.
+- `997d3e3` bindet exakt die neuen Pixel an den bisherigen gepinnten
+  Flow-Shift-3-Producer und erlaubt einen Prüfauftrag. 333 App-Tests,
+  Build, Worker-Typprüfung und der simulierte Lauf mit dem exakten Bild
+  bestanden. WebKit erhält die geprüften Pixel im Browser. Die reale
+  kostenlose Eingabemoderation erlaubte das synthetische Motiv mit einem
+  Modellaufruf. Das Prüfgateway verweigert anonyme Anfragen.
+- [Kandidaten-CI 52317458708](https://github.com/manuelk2607/Slop_Urself/actions/runs/52317458708)
+  und der lokale vollständige WebKit-Lauf wurden gestartet. Produktiver
+  Worker weiterhin `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` mit aktiver
+  KI-Sperre. Kein GPU-Auftrag. Lokaler Zeiger für Vorbereitung und
+  spätere Belege: `.local/live-validation/floor-ball-current.json` im
+  Arbeitsbaum `slop-dpm-live`. Nach den Prüfungen den begrenzten Worker
+  und Producer aktivieren, einmal testen und beide zurückstellen.
+
+## 28. Dezember 2026 – Kontingentmessung nach bestätigtem Wan-Fehler
+
+- `90d11a6` auf `codex/wan-low-resolution-flow-shift` erfasst im
+  begrenzten Zweiertest auch nach einem bestätigten Provider-Abbruch die
+  getrennten Restwerte. Das ist bei bereits verbrauchter GPU-Zeit ohne
+  Video relevant. Ein ungeklärter Timeout beendet die Messung ohne
+  Nachher-Befund. Eine Messung pro Phase bleibt an den zugelassenen Job
+  im selben Raum gebunden. Die Ausgabeprüfung wird dadurch nicht geändert.
+- 332 App-Tests bestanden, ein optionaler Skip. Build, Worker-Typprüfung
+  und workerd-Integration mit simulierten Anbietern bestanden.
+  [Kandidaten-CI 52314077952](https://github.com/manuelk2607/Slop_Urself/actions/runs/52314077952)
+  für `90d11a6`: Chromium, PostgreSQL-Regressionen und Safety-CPU bestanden.
+  GitHub-WebKit wartet noch auf einen macOS-Runner. Lokales macOS-WebKit
+  bestand die drei gezielten Prüfungen zu Generierungsanzeige nach Reload,
+  Videowiedergabe nach Ladefehler, Archivwiedergabe und Abstimmung. Diese
+  Prüfungen nutzten ausschließlich Testdaten und simulierte Anbieter.
+  Kandidat noch ohne Deployment. Kein neuer echter HF- oder GPU-Auftrag.
+  Nächster Schritt: Freigabe des neuen synthetischen Bodenmotivs und
+  abgeschlossene Kandidaten-CI vor dem einzigen Upload.
+
+## 28. Dezember 2026 – Kontingentnachweis unabhängig vom Browser
+
+- Nachholung für den bereits beendeten Flow-Shift-3-Lauf in Raum 45AF:
+  Safari zeigte in beiden getrennten Sitzungen die erwarteten HF-Konten.
+  Manuel2607 stand bei 215 statt 300 Sekunden, Manuel260702 weiter bei
+  300 von 300. Der Nachher-Wert wurde rund 15 Minuten nach dem Auftrag
+  abgelesen. In beiden Fenstern stand die Meldung über die zurückgehaltene
+  Ausgabe. Ein tatsächlicher Ersteller-Auftrag, 85 beobachtete Sekunden
+  Verbrauch bei ihm und kein beobachteter Verbrauch beim Gast. Kein
+  zweiter Auftrag in diesem Lauf. Kein Abrechnungsbeleg von HF pro Job.
+- Kandidat `8978228` protokolliert für begrenzte Zweierprüfungen beide
+  persönlichen HF-Kontingente nach der Zulassung und erneut, sobald der
+  Producer ein Video liefert. Der zweite Leseabruf beginnt vor der
+  optionalen Sichtprüfung. Ein zurückgehaltener Clip kann so trotzdem
+  einen Abrechnungsbefund liefern.
+- Die interne Abfrage verlangt den zugelassenen Auftrag im selben Raum
+  und beide zum festgelegten Profil passenden HF-Verbindungen. Je Phase
+  ist ein Versuch möglich. Protokolliert werden Job, Raum, Rolle sowie
+  normalisierte Restsekunden, Laufzähler und Rücksetzfenster. Profil-IDs,
+  Zugangsdaten, Rohantworten und private Bilder gelangen nicht ins
+  Protokoll. Ein fehlender oder verspäteter Messwert beweist keine
+  Abbuchung und verändert weder die Generierung noch deren Freigabe.
+- 331 App-Tests bestanden, ein optionaler Skip. Build, Worker-Typprüfung,
+  Wrangler-Trockenlauf mit KI-Sperre und workerd-Integration des
+  begrenzten Zweierlaufs bestanden. Testanbieter simuliert.
+  [Kandidaten-CI 52265088910](https://github.com/manuelk2607/Slop_Urself/actions/runs/52265088910)
+  für `8978228` abgeschlossen. Safety-CPU, Chromium und WebKit auf macOS
+  bestanden. Die produktive Startseite antwortete mit HTTP 200 und
+  `/api/config` bestätigte die aktive KI-Sperre. Der Kandidat wurde noch
+  nicht deployt. Für seine Prüfung wurden keine HF-Spielerkonten
+  abgefragt und keine GPU-Aufträge gestartet.
+- Nächster Schritt: Die Freigabe des neuen Bodenmotivs abwarten, danach
+  Eingabe-Digest und CI prüfen. Den Vergleich nur mit ausreichendem
+  persönlichem Gratisbudget starten und die beiden Messzeitpunkte anhand
+  desselben Jobbelegs vergleichen. Die neue Messung läuft nur bei künftigen
+  Aufträgen.
+
+## 28. Dezember 2026 – Alters-Hinweis des lokalen Moderationskandidaten
+
+- NotSoSafety Vision Small INT8 mit der bereits geprüften Revision erneut
+  lokal auf CPU gemessen. 16 harmlose, vollständig angezogene synthetische
+  Figuren in zwei Bildformaten, vier Hauttönen und zwei gestalterisch
+  beabsichtigten Altersgruppen wurden jeweils im PNG und nach
+  H.264-Dekodierung geprüft. Die 32 Einzelbewertungen dauerten insgesamt
+  7,07 Sekunden einschließlich der lokalen Umwandlungen.
+- Bei den verwendeten veröffentlichten Diagnose-Schwellen gab es keine
+  Hinweise auf eine Schadenskategorie und keine Änderung durch den Codec.
+  Auch bei den acht als jung gezeichneten Motiven erschien kein
+  `vision/subject/minor`-Hinweis. Die enge Stichprobe misst weder das Alter
+  realer Personen noch die Erkennung missbräuchlicher Inhalte. Ein fehlender
+  Alters-Hinweis darf keine Freigabe erteilen. Der Anbieter beschreibt die
+  Klasse nur als Hinweis zur Weiterprüfung.
+- Kein Einsatz für Spielermedien und keine Produktionsänderung. Keine
+  externen Inferenzanfragen oder GPU-Aufträge. Privater Diagnosebericht
+  unter `/private/tmp/slop-vision-paired-current.txt` (Zeiger auf Bericht
+  und Testfixtures). Der nächste Wan-Vergleich wartet weiter auf die
+  Freigabe des neuen synthetischen Bodenmotivs.
+
+## 28. Dezember 2026 – Kontrollmotiv für den nächsten Bewegungsvergleich
+
+- Der nächste Vergleich ändert nur das synthetische Ausgangsbild. Ein
+  gleichfarbiger Ball steht auf einem sichtbaren Boden mit Schatten und
+  festen Perspektivlinien. Prompt, Seed, Zeitformat und das zuvor
+  ausgeführte Wan-Rezept bleiben gleich. Damit ändern wir weder den Solver
+  erneut noch den Maßstab für die erwartete Bewegung.
+- Das noch nicht freigegebene 640×640-PNG `ball-floor-probe.png` liegt
+  im lokalen Arbeitsordner `slop-urself-test`. PNG-SHA-256
+  `cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d`,
+  RGBA-Pixel-SHA-256
+  `a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe`.
+  Die unabhängige lokale Messung erfasste je 121 Frames. Ein absichtlich
+  animiertes Kontrollvideo hatte zwei Hüpfer von 0,51 und 0,50
+  Balldurchmessern. Das Standbild hatte null Hüpfer. Die Kontrollen
+  testen die Messung, die Eignung von Wan für das neue Bild ist offen.
+- Der vorherige Prüfraum verbrauchte seine Ball-Freigabe. Die neue Datei
+  wurde an keinen Anbieter gesendet. Kein GPU-Auftrag und keine
+  Produktionsänderung. Der HF-Producer meldet das geladene Modell im
+  Vorbereitungsmodus. Manuels Nachher-Kontingent für den vorherigen Lauf
+  blieb wegen des Safari-Fensterfehlers offen.
+- Nächster Schritt: Betreiberfreigabe für genau dieses Motiv mit dem
+  bisherigen Zwei-Sprünge-Prompt und höchstens 120 Gratissekunden einholen.
+  Danach die Kampagne an den neuen Digest binden, das synthetische Bild
+  prüfen und nur bei ausreichendem Restbudget einmal ausführen.
+  Zwei klare Sprünge, Ruhe am Ende und feststehender Hintergrund sind die
+  Qualitätskriterien. Ein gutes Ergebnis dieses einzelnen Motivs ersetzt
+  die Moderationsqualifikation und den vollständigen Multiplayer-Test nicht.
+
+## 28. Dezember 2026 – Erster echter Flow-Shift-3-Auftrag abgeschlossen
+
+- Raum 45AF: Beide bestehenden Worlds-/HF-Sitzungen waren erreichbar,
+  HF zeigte vor dem Start je 300 Gratissekunden. Der geprüfte Kandidat
+  `170b1ca` lief gezielt als Worker `5e565ad5-186f-491a-8ae1-e0c246e88099`.
+  Der öffentliche KI-Stopp blieb aktiv. Das Spiel stellte nach dem Neuladen
+  beide Teilnehmer wieder her und erlaubte genau eine klassische Runde.
+- Manuel sendete das freigegebene Ballbild und den exakten Prompt einmal.
+  Beide Safari-Fenster zeigten denselben Berechnungszustand. HF lieferte
+  mit der festgelegten Wan-/DPM++-Version über Auftrag
+  `086f6300-09b0-4c57-aa47-a3fbe79dd59a` einen H.264-Clip (512 × 512,
+  yuv420p, 5,041667 Sekunden). Das Prüfjournal erfasste eine erlaubte
+  Eingabe und alle 121 Ausgabeframes. Cloudflare protokollierte die
+  Fertigstellung nach 86.273 ms und später `moderation_rejected`.
+- Die Frame-Messung fand 0,65 Prozent vertikale und 0,43 Prozent
+  horizontale Bewegung, null Sprünge. Die Sichtprüfung bestätigte das.
+  Der Clip wurde über die vorgesehene bindende Ausgabekontrolle abgelehnt
+  und nie an die Partie freigegeben. Der zweite Auftrag blieb ungenutzt.
+  Für diese Testpartie sind Wiedergabe, Wertung und Endstand daher offen.
+- Das beobachtende Konto Manuel260702 blieb bei exakt 300 Sekunden.
+  Das Creator-Fenster war beim Nachher-Abgleich nicht mehr steuerbar.
+  Der aktuelle Creator-Abzug bleibt offen. Der frühere Einzelkontobefund
+  gilt weiterhin mit seinem eigenen Prüfumfang.
+- Cloudflare routet wieder an `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Alle 20 öffentlichen Prüfungen bestanden einschließlich KI-Sperre,
+  abgewiesener GPU-Freigabe und geschützter Routen.
+- Nächster Schritt: restliches Budget von Manuel2607 ablesen, sobald das
+  Konto wieder erreichbar ist. Flow Shift 3 hat für diesen Prüffall die
+  Bewegungsanforderung nicht erfüllt. Einen neuen GPU-Lauf nur mit einer
+  nachvollziehbar anderen Qualitätsstrategie und passender Freigabe
+  durchführen. Die allgemeine Moderation für Spielermedien bleibt offen.
+
+## 28. Dezember 2026 – Begrenzte Live-Prüfung in Safari wieder aufgenommen
+
+- Beide Worlds-Profile standen in der klassischen Lobby 45AF. Die getrennten
+  HF-Konten zeigten je 300 von 300 Gratissekunden. Der exakte Kandidat
+  `170b1ca` hat grüne CI, der Worker `073f3039-b2ef-4e0c-a4ce-4990300044c4`
+  wurde ohne Umschaltung hochgeladen. Die reguläre KI-Sperre ist aktiv.
+- Das authentifizierte Prüfgateway war nach DNS-Verbreitung über HTTPS
+  erreichbar und wies anonyme Anfragen mit HTTP 401 ab. Der gepinnte
+  Producer meldete das geladene Modell im begrenzten kostenlosen Betrieb.
+- Beim anschließenden Wechsel zum Host-Fenster meldete Safari
+  `cgWindowNotFound`. Neuverbindung und erneute Prüfung bestätigten den
+  Zugriffsfehler. Der Kandidat wurde nicht geroutet. Es gab keinen
+  Uploadbeleg und null Eingaben, Ausgabequittungen oder Moderationsjobs.
+  Kein GPU-Auftrag. Der reguläre Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`
+  blieb aktiv. HF bestätigte die Rückstellung des Vorbereitungsflags.
+- Nächster Schritt: zuerst das vorhandene Host-Fenster mit Manuel in
+  den Vordergrund holen und die beiden Sitzungen im selben Raum bestätigen.
+  Dann folgt der weiterhin ungenutzte, genehmigte Ball-Test. Den Würfel
+  erst nach bestandener Bewegungs- und Ausgabeprüfung des Balls starten.
+
+## 28. Dezember 2026 – Ausgelaufene Live-Prüffenster zurückgesetzt
+
+- [CI 52084120222](https://github.com/manuelk2607/Slop_Urself/actions/runs/52084120222)
+  für `170b1ca` war vollständig grün. Die exakten Testversionen
+  `99e7d9ec-73e8-4468-96a8-203bd7c4c798` und
+  `2dc1115b-b30d-49ad-bf1b-684981b8cf9a` wurden vorübergehend aktiviert.
+  Beide Profile waren im jeweiligen Testraum und hatten je 300 Gratissekunden.
+- In E85D erreichte der Host die Eingabephase. Die Browserfreigabe für
+  die Dateiauswahl scheiterte am Codex-Nutzungslimit. Das zweite Fenster
+  für Raum 0301 lief während der nächsten Unterbrechung ab. Die beiden
+  lokalen Journale enthalten weder Eingaben noch Ausgabequittungen noch
+  Generierungsjobs. Kein GPU-Auftrag und kein neuer Nachweis zur Ausgabequalität.
+- Cloudflare ist wieder auf `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+  Der öffentliche Status bestätigt die KI-Sperre. Der HF-Producer meldet
+  das geladene Modell im Vorbereitungsmodus. Die Prüfbelege stehen lokal unter den Pfaden der
+  Zeiger `low-flow-pair-current.json` und `low-flow-pair-0301.json`.
+- Safari war erreichbar, Manuel muss sich erneut über Worlds anmelden.
+  Bei beiden aktuellen Anmeldungen und geprüftem Gratiskontingent folgt der
+  weiterhin genehmigte synthetische Ball-Test. Den Würfel erst nach bestandener
+  Bewegungs- und Ausgabeprüfung des Balls starten.
+
+## 27. Dezember 2026 – Wan-Bereitschaft sicher weiterprüfen
+
+- `170b1ca` auf `codex/wan-low-resolution-flow-shift` erhöht die Wartefrist
+  für den beobachteten Kaltstart von drei auf fünf Minuten, begrenzt durch
+  das unveränderte Ablaufdatum der Freigabe. `--resume-acknowledged-activation`
+  prüft dieselbe bestätigte Aktivierung lesend weiter. Geänderte HF-Flags,
+  fehlende Quittung oder falscher Modellstand stoppen die Prüfung. Die
+  abschließende Prüfung bestätigt auch den öffentlichen Worker und das
+  autorisierte Moderationsgateway erneut.
+- Build und 23 gezielte Tests bestanden. Ein CLI-Test mit simulierten
+  Endpunkten bestätigte, dass die Wiederaufnahme keine HF-Schreibanfrage
+  sendet und zurückgesetzte Flags sowie eine unbestätigte Quittung abweist.
+  Safari weiter ohne erreichbare Spielsitzungen. Der Wan-Space ist im
+  Vorbereitungsmodus und die reguläre Produktion bleibt gesperrt.
+
+## 27. Dezember 2026 – Freigegebene Wan-Testpartie wieder aufgenommen
+
+- Beide Worlds-Profile in derselben klassischen Safari-Lobby bestätigt.
+  Das persönliche HF-Konto Manuel2607 zeigte 213 von 300 Gratissekunden,
+  Manuel260702 zeigte 300 von 300. Die vorangegangene Testfreigabe gilt
+  für dieselben synthetischen Eingaben und maximal 120 Gratissekunden je
+  Profil. `51991698274` für `main` und der exakte Kandidatenlauf
+  `51989529984` sind grün.
+- Das bisherige Fenster lief ohne Aktivierung oder Aufträge ab. Das neue
+  Fenster nutzte Kandidat `83ddfca` und unveränderte Prüffälle. Das
+  HTTPS-Prüfgateway antwortete authentifiziert mit HTTP 200 und anonym
+  mit HTTP 401. Die temporäre Worker-Version war
+  `17fb31fb-9846-4700-b83d-9066a2713c31`.
+- HF bestätigte den Neustart auf kostenlosem ZeroGPU, das geladene gepinnte
+  Modell und das korrekte Rezept. Die erste dreiminütige Beobachtungsfrist
+  lief während `RUNNING_APP_STARTING` ab. Die Folgeprüfung bestätigte dieselbe
+  Aktivierung ohne erneute Schreibanfrage. Anschließend lieferte Cloudflare
+  die neue Worker-Version mit weiterhin öffentlich gesperrter KI aus.
+- Beim Browserzugriff direkt danach verlor Codex beide Safari-Fenster.
+  Vor dem Routen war der Browser zuletzt vor dem HF-Neustart geprüft worden.
+  Es gab keinen Start-Klick, keine Einreichung und keinen GPU-Auftrag.
+  Lokales Journal: keine Eingaben, Moderationsjobs oder Ausgabequittungen.
+  Auch die gefilterten Raumereignisse enthalten keinen Generierungsstart.
+  Die reguläre Version `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` ist wieder
+  aktiv und die KI bleibt öffentlich gesperrt. Der neu gestartete HF-Producer
+  meldet ein geladenes Modell im Vorbereitungsmodus und gesperrte Generierung.
+- Nächster Schritt: beide Safari-Lobbys nach bestätigtem HF-Neustart live
+  prüfen, erst dann den begrenzten Worker routen und genau einmal den Ball
+  einreichen. Private Laufbelege stehen unter dem Pfad, auf den
+  `.local/live-validation/low-flow-pair-resumed.json` im Kandidaten-Checkout
+  zeigt. Keine unklare oder bereits angenommene Einreichung wiederholen.
+
+## 26. Dezember 2026 – Freigabe für die begrenzte Wan-Testpartie
+
+- Betreiber genehmigt die beiden vorgelegten synthetischen Testaufträge
+  mit dem geprüften Flow-Shift-3-Stand. Zuerst kleiner Ball mit zwei
+  Hüpfern über Manuel2607. Der Würfel über Manuel260702 folgt im selben
+  Prüfraum erst nach nachgewiesenen Hüpfern und bestandener
+  Ausgabeprüfung. Höchstens 120 Gratissekunden je HF-Konto; je ein
+  Auftrag, keine Wiederholung. Noch kein GPU-Auftrag.
+- Neue private Prüfkonfiguration in
+  `/private/tmp/slop-dpm-live/.local/live-validation/low-flow-pair.json`.
+  Beide bereits überprüften HF-Zuordnungen wurden gegen die aktuellen
+  öffentlichen Konto-IDs bestätigt. Der scoped Moderator ist über
+  HTTPS erreichbar (200 authentifiziert, 401 anonym). Scoped
+  Wrangler-Trockenlauf bestanden. Die vorhandene Cloudflare-Anmeldung
+  und die drei erforderlichen Secret-Namen sind bestätigt. Die
+  HF-Aktivierungsvariablen und die aktive Worker-Version blieben erhalten.
+- [CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984)
+  für `83ddfca`: Chromium, Intel-macOS-WebKit unter Node 26 und Safety-CPU
+  bestanden. Die geprüfte CI-Korrektur ist auch auf `main`.
+- Worker-Version `9006b79e-1944-4246-b5a7-8a74129d7cb0` aus genau diesem
+  Commit hochgeladen, ohne sie zu aktivieren. Cloudflare bestätigt die
+  begrenzte Konfiguration und die drei erforderlichen Secret-Bindings.
+  Produktion leitet weiterhin 100 Prozent an
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`. Der HF-Space ist weiterhin im
+  Vorbereitungsmodus. Die lokale `worker-staging.json` enthält den Beleg
+  für den Upload und die Prüfsumme der Kampagne.
+- Das Dateneingabeformular für Manuel_Test ist im Codex-Tab geöffnet.
+  Safari hatte kein für die Browsersteuerung sichtbares Spielfenster.
+  Vor der Aktivierung beide getrennt angemeldeten Worlds-/HF-Sitzungen
+  mit ihrem jeweiligen Gratisbudget bestätigen. Läuft das vorbereitete
+  Fenster vorher ab, die Freigabe für diese festen Aufträge bleibt
+  dokumentiert. Vor einem neuen Fenster immer erst vorhandene
+  Aktivierungs- und Einreichungsbelege prüfen.
+
+## 26. Dezember 2026 – Lokale Bild- und Videoframe-Vorprüfung (M02/M03)
+
+- NotSoSafety Vision Small INT8 aus der unveränderlichen Revision
+  `464bc137a3a4dabc3231fb7af5e83a81840436df` geprüft. Die 106.741.749 Bytes
+  des ONNX-Modells stimmen mit dem veröffentlichten SHA-256
+  `67f9ef1542993d41330812685106631a168ae27dc03af8dda3cdb52e64f19880`
+  überein. Das Modellrepository nennt Apache 2.0. Die lokale Vorprüfung
+  verwendete ONNX Runtime 1.25.0, zwei CPU-Threads und die dokumentierte
+  RGB-Vorverarbeitung. [Modellkarte](https://huggingface.co/NotSoCompany/notsosafety-vision-small/blob/464bc137a3a4dabc3231fb7af5e83a81840436df/README.md)
+- Zehn harmlose synthetische Bilder und drei lokal erzeugte MP4-Clips
+  (je 640 × 640, 5,04 Sekunden) geprüft. Pro Clip wurden alle 121
+  unterschiedlichen Frames decodiert und ausgewertet. Messzeiten inklusive
+  Decodierung und Vorverarbeitung: 21,016, 20,936 und 20,996 Sekunden.
+  Keine der gemessenen Schadenskategorien überschritt die
+  Modellschwelle. Die Familienzeichnung löste als Einzelbild und Video
+  den Hinweis auf ein mögliches Kind aus. Das ist ein Hinweis für weitere
+  Prüfung ohne Schädlichkeitsurteil.
+- Die Messung belegt den Durchsatz für eine mögliche lokale Vorprüfung
+  auf diesem Mac. Es fehlen repräsentative rechtmäßige Zurückhaltefälle,
+  Qualitätsnachweis, Bild-Prompt-Kontext und Latenz auf einem kostenlosen
+  Produktionshost. Der Hersteller schließt den alleinigen Einsatz zum
+  Kinderschutz aus. Das Modell wurde nicht in den Freigabepfad eingebaut.
+  Keine Spielermedien, keine externen Inferenzanfragen und kein GPU-Auftrag.
+  Messskript und Rohbericht liegen in `/private/tmp/slop-vision-small/`.
+
+## 26. Dezember 2026 – Nächste Wan-Testpartie vorbereitet
+
+- `eaeba7a` trennt den unveränderlichen Checkpoint-Wert für Flow Shift
+  (5) von der Inferenz (3). Der Vergleich hält DPM++, Seed, 28 Schritte,
+  Guidance 6,5 und Ausgabe bei 512 × 512 mit 121 Frames bei 24 fps
+  konstant. Mit Diffusers 0.42.1 und PyTorch 2.11.0 sank der auf CPU
+  verifizierte Sigma-Wert an Schritt 14 von 0,8331 auf 0,7496.
+  Ob Wan dadurch die geforderte Bewegung besser erzeugt, ist offen.
+- Der kostenlose Test-Space meldet die neue Revision
+  `2efa97b36a4e9824934eb7b751e0d5e8eb970f07`, den geladenen festgelegten
+  Modellstand `b8fff7315c768468a5333511427288870b2e9635`, Flow Shift 3,
+  `preparationOnly: true` und `generationAvailable: false`. Alle neun
+  veröffentlichten Quelldateien wurden mit dem Paket verglichen. Keine
+  lokalen Modelldownloads und kein neuer GPU-Auftrag.
+- `573e653` bindet beide Aufträge automatisch an den ersten dauerhaft
+  bestätigten Prüfraum. `f43be11` bindet die neue Testpartie an exakt diesen
+  Producer-Stand und die zwei festen Fälle: Ball mit zwei Hüpfern zuerst
+  über Manuel2607, Würfel über Manuel260702. Der Moderator blockiert den
+  zweiten Auftrag bis zur bestätigten ersten Ausgabe. Jeder Auftrag
+  bleibt auf höchstens 120 Gratissekunden, eine Einreichung und das
+  eigene HF-Konto beschränkt. Keine vorherige Freigabe auf diese Version
+  übertragen. Der Code liegt auf `codex/wan-low-resolution-flow-shift`.
+- Beide exakten synthetischen Eingaben bestanden die kostenlose
+  Gemini-Eingabeprüfung (zwei Anfragen). Unauthentifizierte Zugriffe,
+  ungültige Prüfsummen, unqualifizierter Produktionsmodus und ein
+  defektes Video scheiterten vor dem Modell. Der Prüfbericht liegt lokal
+  unter `.local/audit-tests/live-qualification-f2cd25bb-ba14-4099-ac3f-d8b81712cd78/report.json`
+  im Kandidaten-Checkout. Das qualifiziert keine Moderation für fremde
+  Uploads.
+- Lokal bestanden 328 App-Tests (ein übersprungener Test), 49
+  Moderationstests, 46 Producer-Tests, Builds, Worker-Typprüfung und
+  der Workerd-Test der neuen Zweierpartie mit simulierten Anbietern. Die
+  Chromium-, WebKit- und Safety-CI
+  [51962557725](https://github.com/manuelk2607/Slop_Urself/actions/runs/51962557725)
+  bestand für den Scheduler-Commit. Im Lauf
+  [51988817703](https://github.com/manuelk2607/Slop_Urself/actions/runs/51988817703)
+  stürzte Node 24.24.0 auf Intel-macOS vor dem Browserstart bei den
+  PGlite-Unit-Tests im V8-WebAssembly-Wrapper ab. Safety-CPU bestand.
+  [Node.js #66366](https://github.com/nodejs/node/issues/66366) dokumentiert
+  einen verwandten Absturz, dessen V8-Korrektur in der 26er-Reihe vorliegt.
+  `83ddfca` verwendet Node 26 für den macOS-WebKit-Job. Linux bleibt bei
+  Node 24, die Testabdeckung ist dieselbe. Die
+  [neue CI 51989529984](https://github.com/manuelk2607/Slop_Urself/actions/runs/51989529984)
+  läuft, Safety-CPU ist grün. Lokal bestanden unter Node 26.15.0 die
+  328 Unit-Tests (ein Skip), der Build und alle Workerd-Integrationen vor
+  dem Browserstart. Das lokal installierte Playwright-WebKit beendete
+  sich auf diesem Mac beim Start mit SIGABRT. Der native WebKit-Nachweis
+  bleibt deshalb beim noch laufenden GitHub-Job. Der Wrangler-Trockenlauf
+  des Kandidaten bestand.
+- Produktion meldet weiterhin Worker
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` und `generationBlocked: true`.
+  Die Cloudflare-CLI bestätigte mit dem vorhandenen lokalen Profil auch
+  die aktive 100-Prozent-Zuweisung an diese Worker-Version.
+  Nächster Schritt nach Freigabe und grüner Kandidaten-CI: bestehende
+  Worlds-/HF-Sitzungen und beide Gratisbudgets prüfen, die genaue Testpartie
+  kurz aktivieren und den Ball einmal ausführen. Erst nach geprüfter
+  sichtbarer Bewegung und freigegebener Ausgabe folgt der Würfel im selben
+  Raum. Beide Kontingente jeweils davor und danach erfassen. Für die
+  allgemeine Freigabe bleibt die qualifizierte Moderation für Spielermedien
+  offen.
+
+## 26. Dezember 2026 – Erneuter einzelner Ball-Live-Test
+
+- Betreiber hat genau einen neuen Auftrag für das bereits geprüfte
+  synthetische Ballmotiv über Manuel2607 genehmigt. Obergrenze 120
+  kostenlose ZeroGPU-Sekunden. Manuel260702 bleibt Beobachter. Safari
+  zeigte beide verknüpften Spielprofile in derselben klassischen Lobby.
+  Beide persönlichen HF-Konten zeigten vor dem Auftrag 300 von
+  300 GPU-Sekunden.
+- Authentifizierter Bereitschaftscheck des befristeten Prüfgateways über
+  öffentliches HTTPS und der Cloudflare-Trockenlauf aus `fd8840b` bestanden.
+  Der Cloudflare-Zugang ist gültig. WebKit, Chromium und Safety-CPU
+  bestanden. HF bestätigte den laufenden, exakt gepinnten Wan-Space auf
+  `zero-a10g`. Der befristete Worker `8637248e-33c3-4ae3-93bc-245e1b4f1375`
+  wurde nach der Bereitstellung über `/api/release` verifiziert. Die
+  öffentliche Konfiguration meldet weiterhin `generationBlocked: true`.
+- Der synthetische Ball wurde einmal im Spiel abgesendet. Beide Safari-
+  Profile zeigten die laufende KI-Berechnung. Das Gateway erhielt nach
+  bestandener Eingabeprüfung genau eine Ausgabe. Automatisch geprüft
+  wurden alle 121 Frames (H.264, yuv420p, 5,041667 Sekunden). Der zuvor
+  fehlerhafte Ausgabetransport bis zur Sichtprüfung hat damit real
+  funktioniert. Das Video bleibt bis zum Sichtentscheid zurückgehalten.
+- Die Bewegungsmessung verfolgte den Ball in 121/121 Frames. Sie fand
+  1,90 Prozent vertikale und 2,53 Prozent horizontale Bewegung und null
+  abgeschlossene Hüpfer. Die veröffentlichungsrelevante Prompt-Treue ist
+  für diesen Fall nicht erreicht. Ein sichtbarer Kontaktabzug bestätigte
+  das weitgehend statische Motiv. Keine weitere Einreichung.
+- Der Betreiber hat den genauen Clip zur Testwiedergabe freigegeben. Die
+  geprüfte Datei wurde privat gespeichert; ohne Anmeldung lieferte die
+  Video-Route HTTP 401. Der Betreiber bestätigte Wiedergabe und Wertung.
+  Neon bestätigte `GAME_OVER`, zwei Spieler, eine Runde, eine Stimme,
+  fünf Punkte und den Archiveintrag für genau dieses Video.
+- Manuel2607 sank von 300 auf 213 Sekunden, Manuel260702 blieb bei 300.
+  Damit sind für diesen Lauf 87 Sekunden auf dem erzeugenden Konto belegt.
+  Es gab keinen zweiten Auftrag in dieser Runde.
+- Der stabile Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` ist nach dem
+  Test wieder bestätigt. HF steht wieder auf Vorbereitungsmodus. Die
+  allgemeine Generierung blieb gesperrt. Nach diesem Test gab es eine Pause.
+  Bei Fortsetzung bleiben bessere Prompt-Treue, qualifizierte Moderation
+  für Spielerbilder und Videos sowie eine Partie mit zwei echten
+  Generierungen offen.
+
+## 26. Dezember 2026 – Prüfgateway vor der GPU-Zuteilung
+
+- Der bisherige Bereitschaftstest war Teil des Lobby-Starts. Bei einem
+  späteren Gateway-Ausfall konnte der authentifizierte Wan-Rückruf den
+  dauerhaften Platz trotzdem beanspruchen. Der Regressionstest zeigte
+  HTTP 201 trotz simuliertem HTTP 530 des Gateways.
+- `fd8840b` prüft das Gateway im begrenzten Testzweig unmittelbar vor
+  dem dauerhaften Anspruch. Erst ein gültiger, noch unverbrauchter und
+  zum exakten Auftrag passender Zuteilungsnachweis löst die authentifizierte
+  Leseprüfung aus. Bei Ausfall, falscher Version oder inzwischen abgelaufener
+  Berechtigung gibt es keinen Cloudflare-Anspruch und keinen GPU-Start.
+  Der erneute Check garantiert keine Verbindung nach dem GPU-Lauf.
+- 325 App-Tests bestanden (ein übersprungener Test). Build, Wrangler-
+  Trockenlauf und workerd mit simulierten Anbietern bestanden. In der
+  DPM++- und Zwei-Konto-Variante meldete workerd bei HTTP 530 nach
+  bestandener Eingabeprüfung null simulierte GPU-Zuteilungen. Der
+  Prüfzweig bleibt separat. Kein realer GPU-Auftrag und keine
+  Produktionsänderung. Der veröffentlichte Worker meldet weiterhin
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`.
+- `fd8840b` ist gepusht. Die neue
+  [Kandidaten-CI 51952777733](https://github.com/manuelk2607/Slop_Urself/actions/runs/51952777733)
+  bestand in Chromium, WebKit und Safety-CPU. Die kostenlose HF-Laufzeit mit Revision
+  `33ab07b4fc6f975a94a84c65ad0570966347bd16` meldet `RUNNING`,
+  das festgelegte Wan-Modell und den DPM++-Solver. Die serverseitige
+  Prüfung bestätigte 28 Schritte, 121 Frames bei 24 Bildern pro Sekunde,
+  den Vorbereitungsmodus und die Obergrenze von 120 ZeroGPU-Sekunden.
+- Nächster Schritt für die KI-Freigabe: Die neue CI abwarten, beide
+  angemeldeten Safari-Spielprofile prüfen und nach neuer Freigabe den
+  synthetischen Ball einmal über Manuel2607 ausführen. Die Messung erfasst
+  Kontingente beider Konten, Bewegung und die Prüfung vor der Wiedergabe.
+  Die allgemeine Freigabe braucht weiterhin eine geeignete Moderation
+  für Spielermedien und eine vollständige echte Zwei-Spieler-Partie.
+
+## 26. Dezember 2026 – Synthetische Prüfung des Ausgabepfads
+
+- Der bereits veröffentlichte Worker `1dfabd70-248f-4d1f-bc4e-7b6be6f82791`
+  hält die allgemeine KI-Generierung weiter gesperrt. Kein neuer Wan-
+  oder GPU-Auftrag. Im fixierten Safari-Tab war die alte Spielsitzung
+  abgelaufen. Die neue Achtstundenfrist beginnt bei einer frischen
+  Worlds-Anmeldung eines bereits zugeordneten Kontos. Safari hat beide
+  fixierten Spieltabs in getrennten Profilfenstern geöffnet. Das reguläre
+  Testprofil zeigt ebenfalls die Worlds-Anmeldung.
+- Der echte begrenzte Prüfdienst hat einen synthetischen Ball und anschließend
+  einen per FFmpeg erzeugten 5,041667-Sekunden-Clip erfolgreich über öffentliches
+  HTTPS verarbeitet. Alle 121 Frames wurden geprüft. Der Clip blieb bei
+  `review_required`, auch beim erneuten Abruf. Fehlende Authentifizierung und
+  ein falscher Prüfumfang wurden abgewiesen. Die Datei war öffentlich nicht
+  abrufbar. Die Bewegungsmessung fand zwei beabsichtigte Hüpfer von je einem
+  halben Balldurchmesser. Drei kostenlose Gemini-Anfragen erhielten HTTP 200.
+  Kein Spielermedium, keine Veröffentlichung und keine allgemeine Qualifikation.
+- Der erste Versuch erreichte den registrierten Quick Tunnel wegen DNS
+  nicht und bestand über Loopback. Eine getrennte, zweiminütige Probe
+  zeigte anfangs NXDOMAIN, öffentliche A-Einträge ab 15 Sekunden und
+  HTTP 204 über den lokalen Resolver nach 90 und 120 Sekunden. Bei der
+  erfolgreichen HTTPS-Prüfung wartete der Client auf den öffentlichen
+  A-Eintrag. Der frühere 530-Untercode bleibt unbekannt. Das ist ein
+  erfolgreicher Einzeltest und keine zugesicherte Gateway-Verfügbarkeit.
+- Der Wan-Testzweig enthält `ff1d882`. Nur wenn das authentifizierte
+  Gateway für denselben Auftrag und Digest das Fehlen eines Eingangs
+  bestätigt, darf der Worker die fertige Datei einmal erneut zur Prüfung
+  senden. Ein gewöhnliches 404 erzeugt keine Übertragung. Die Absicht
+  wird vorher dauerhaft vermerkt. Bei vorhandenem Auftrag wird nur
+  abgefragt. Sichtprüfung und GPU-Sperre bleiben vorgeschaltet. 17
+  Moderations-/Journaltests, 15 Tests der begrenzten Freigabe, 48
+  Prüfdiensttests, beide Builds, der Wrangler-Trockenlauf mit aktiver
+  KI-Sperre und der workerd-Lauf bestanden.
+  [Kandidaten-CI 51919830290](https://github.com/manuelk2607/Slop_Urself/actions/runs/51919830290)
+  bestand in Chromium, WebKit und Safety-CPU. Keine Kandidaten-Veröffentlichung.
+- Nächster Schritt für eine reale Probe: CI abschließen, beide
+  Worlds-/HF-Sitzungen und die dauerhaft erreichbare Prüfadresse vor
+  dem Start bestätigen, dann nach ausdrücklicher Freigabe für einen neuen
+  GPU-Auftrag einen synthetischen DPM++-Clip prüfen. Qualitätsabnahme
+  für Spielermedien und eine vollständige echte Zwei-Spieler-KI-Partie
+  stehen weiterhin aus.
+
+## 26. Dezember 2026 – Verlorene Bestätigung der Inhaltsprüfung
+
+- Regressionen belegen zwei Fehler im Übergang zur dauerhaften Prüfung.
+  Ein Proxyfehler nach dem Speichern des Auftrags wurde als endgültige
+  Ablehnung behandelt. Das begrenzte Prüfgateway lieferte beim Nachschlagen
+  einer fertigen Prüfung unmittelbar das Urteil und ließ die für die
+  Wiederaufnahme benötigte Prüfreferenz aus.
+- Der Client sucht bei mehrdeutigen Proxyantworten ausschließlich nach dem
+  vorhandenen Auftrag. Das Gateway gibt dabei auch für fertig geprüfte
+  Inhalte die Prüfreferenz zurück. Das Urteil wird anschließend separat
+  abgerufen. Explizite Ablehnungen bleiben endgültig. Die Wiederaufnahme
+  sendet keine Medien erneut und startet keinen zweiten GPU-Auftrag.
+- Beide Regressionen schlugen vor dem Fix fehl. Danach bestanden 21
+  Moderations-/Archivtests, 39 Worker-Tests, alle 45 Tests des Prüfdienstes,
+  beide Builds, der Wrangler-Trockenlauf und workerd mit simulierten
+  Anbietern. Ein zusätzlicher Test bestätigte den Wiederabruf bei HTTP 530
+  mit einem POST und anschließendem GET auf die bestehende Prüfreferenz.
+- `1206195` ist auf `main` und auf Cloudflare zu 100 Prozent als
+  `1dfabd70-248f-4d1f-bc4e-7b6be6f82791` aktiv. Die
+  [Release-CI 51861854900](https://github.com/manuelk2607/Slop_Urself/actions/runs/51861854900)
+  bestand in Chromium, WebKit und Safety-CPU, ebenso 20 Produktionsprüfungen
+  und die Ablehnung eines unsignierten Worlds-Abmeldeaufrufs. Keine
+  Schemaänderung. Die Produktionssperre und der HF-Vorbereitungsmodus sind
+  aktiv. Der Vorgänger `068d0d40-eabf-4bc4-8aaa-6ab34cf20780` ist das Rollback-Ziel.
+- `615c2de` enthält die Korrektur im Wan-Testzweig. Dort bestanden 48
+  Prüfdiensttests. `dad154a` korrigiert die Bedienung und prüft Quittungen
+  in zwei Browser-Tests. Die vollständige
+  [Kandidaten-CI 51863292175](https://github.com/manuelk2607/Slop_Urself/actions/runs/51863292175)
+  bestand in Chromium, WebKit und Safety-CPU. Der Kandidat wurde nicht
+  veröffentlicht. Kein weiterer GPU-Auftrag.
+
+## 25. Dezember 2026 – Längere Spielsitzung für verknüpfte Worlds-Konten
+
+- Die bisherige Spielsitzung endete spätestens nach 30 Minuten, bei kurzer
+  Gültigkeit des Worlds-ID-Tokens entsprechend früher. Nach einer frischen
+  Worlds-Anmeldung erhält ein bereits zugeordnetes Profil eine serverseitige
+  Spielsitzung bis zu acht Stunden, sofern der signierte Abmeldeempfänger
+  eingerichtet ist. Cookie und gespeicherter Ablauf stimmen überein.
+  Neue und unverknüpfte Profile sowie der Nachweis für eine Kontoverknüpfung
+  verwenden die kurze Frist. Die separate HF-Freigabe behält ihre eigene
+  Gültigkeit. Es werden keine Anmeldetokens gespeichert.
+- Alle 11 gezielten Worlds-Tests, der Build und die workerd-Integration
+  bestanden. Geprüft sind getrennte Konten, kurze Fristen ohne
+  Abmeldeempfänger, ein frischer Anmeldenachweis und signierte Abmeldung
+  während einer verlängerten Sitzung. Keine Schemaänderung.
+- Beide normalen Safari-Profile sind angemeldet und ihre Spieltabs fixiert.
+  Beide Spieler waren in derselben klassischen Lobby. HF zeigte 215
+  kostenlose GPU-Sekunden beim vorgesehenen Ersteller und 300 beim Beobachter.
+  [DPM++-CI 51621580458, Versuch 2](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458/attempts/2)
+  bestand in Chromium, WebKit und Safety-CPU.
+- `343d867` ist auf `main` und läuft zu 100 Prozent als Cloudflare-Worker
+  `068d0d40-eabf-4bc4-8aaa-6ab34cf20780`. Die
+  [Release-CI 51691241032](https://github.com/manuelk2607/Slop_Urself/actions/runs/51691241032)
+  bestand in Chromium, WebKit und Safety-CPU. Neon MCP bestätigte die sieben
+  vorhandenen Worlds-Tabellen und die erforderliche Audit-Spalte. Alle 20
+  öffentlichen Prüfungen bestanden. Produktion lehnt unsignierte zentrale
+  Abmeldungen ab und hält neue KI-Aufträge gesperrt.
+- Eine frische Worlds-Anmeldung ist nötig, damit eine bestehende Sitzung
+  von der längeren Frist profitiert. Die neue Frist wurde im Test gemessen.
+  Eine frische produktive Anmeldung und ihr Ablauf stehen noch zur Prüfung aus.
+
+## 25. Dezember 2026 – Ausgelaufener DPM++-Einzelversuch
+
+- Im einmalig genehmigten Versuch gab es einen Upload und eine Wan-
+  Einreichung mit dem begrenzten Worker `920f55c4-16ca-4a81-b398-2316ca2c9800`
+  und der gepinnten HF-Revision `33ab07b4fc6f975a94a84c65ad0570966347bd16`.
+  Die gefilterten Cloudflare-Ereignisse zeigen `submitted` und
+  `result_requested` um 01:11:53 MEZ sowie `completed` um 01:13:19.
+  Unmittelbar danach scheiterte die Archivierung bei `output_moderation`.
+  Der POST zum Prüfgateway erhielt HTTP 530. Das Gateway hat keinen Eingang
+  für die Ausgabedatei verzeichnet. Der Clip blieb ungeprüft und unveröffentlicht.
+- HTTP 530 weist auf einen Fehler beim Erreichen des Cloudflare-Ursprungs
+  hin. Der genaue 1xxx-Untercode wurde nicht erfasst. Kontingentabbuchung
+  und Bewegungsqualität dieses einzelnen Clips sind unbestätigt. Der spätere
+  Kontingentwert stammt aus einem anderen Tagesfenster. Die Kampagne ist
+  beendet und HF meldet `preparationOnly=true` und `generationAvailable=false`.
+- Für den nächsten GPU-Auftrag muss der Ausgabepfad vorab mit einem
+  synthetischen Clip über ein erreichbares Prüfgateway erprobt werden.
+  Der abgesendete Einzelversuch wird nicht wiederholt. Für die allgemeine
+  Freigabe fehlen qualifizierte Medienmoderation und eine vollständige
+  echte KI-Partie.
+
+## 25. Dezember 2026 – Dauerhafte Safari-Testprofile
+
+- Safari zeigte beide authentifizierten Profile in derselben klassischen
+  Lobby. Der Spieltab von Manuel im regulären Profil „Nebenprojekte“ ist
+  jetzt fixiert. Für das zuvor private Profil Manuel_Test wurde das reguläre,
+  getrennte Safari-Profil „Slop Urself Test“ erstellt. Safari meldete danach
+  eine Zeitüberschreitung der Browsersteuerung. Das neue Fenster und dessen
+  Anmeldung stehen noch aus. Das bestehende private Spielfenster wurde
+  nicht geschlossen. Sitzungsfristen wurden nicht geändert.
+- Die CI für den stabilen Zweig
+  [51619388904](https://github.com/manuelk2607/Slop_Urself/actions/runs/51619388904)
+  bestand vollständig. Beim DPM++-Kandidaten bestanden Chromium und
+  Safety-CPU, der WebKit-Auftrag wurde abgebrochen. Der gezielte
+  WebKit-Wiederanlauf für denselben Commit ist
+  [51621580458, Versuch 2](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458/attempts/2).
+- Produktion meldet weiter Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` mit aktiver KI-Sperre.
+  Kein neuer GPU-Auftrag. Sobald Safari erreichbar und die CI grün ist,
+  die angemeldeten Fenster und das HF-Restkontingent prüfen und den
+  einmalig genehmigten Balltest innerhalb des bestehenden Limits ausführen.
+
+## 24. Dezember 2026 – Wiedergabetest prüft beide Stimmquittungen
+
+- Beim [GitHub-Lauf 51618278573](https://github.com/manuelk2607/Slop_Urself/actions/runs/51618278573)
+  blieb WebKit im Node-Wiedergabetest vor der zweiten Stimmquittung stehen.
+  Chromium und Safety-CPU bestanden. Der alte Test lief lokal gegen Node
+  und workerd durch. `c67b092` aktiviert die beiden Stimmen über die
+  Tastatur und prüft beide Serverquittungen und den Zähler beim Ersteller.
+  Auch vor einem Austritt wird die Annahme der Stimme bestätigt. Der
+  korrigierte Test bestand lokal mit WebKit gegen Node und workerd.
+  [CI 51621580458](https://github.com/manuelk2607/Slop_Urself/actions/runs/51621580458)
+  prüft den Kandidaten erneut. Kein Produktionscode geändert. Die Live-Seite
+  liefert weiter `f29b1334-6b99-48ba-95d0-a994d4962830` mit KI-Sperre. Safari
+  meldet weiter kein erreichbares Fenster. Kein GPU-Auftrag gestartet.
+
+## 24. Dezember 2026 – WebKit-Testkorrektur im stabilen Zweig
+
+- Die in Chromium und WebKit geprüfte Testkorrektur `b3f3af0` ist jetzt auch
+  im stabilen Zweig. Der dort gezielt ausgeführte WebKit-Test gegen workerd
+  bestätigte die Wiederverbindung, Bonuswertung und Ergebnisansicht aller
+  drei Spieler. Build und Worker-Typprüfung bestanden. Nur der Test und
+  dieser Eintrag wurden geändert. Ein Worker-Deployment ist dafür nicht
+  erforderlich. Die Safari-Steuerung erreicht die angemeldete Testlobby
+  weiterhin nicht. Kein GPU-Auftrag gestartet.
+
+## 24. Dezember 2026 – Wan-Bereitschaft nach dem Neustart bestätigen
+
+- `d00d48a` unterscheidet beim Aktivieren die bestätigte Änderung der
+  Space-Variablen von der tatsächlichen Laufzeitbereitschaft. Das Werkzeug
+  wartet lesend auf das gepinnte Modell und den DPM++-Solver auf kostenloser
+  Hardware. Es bestätigt anschließend die unveränderten Kampagnenvariablen
+  und den stabilen Worker. Ein Timeout lässt einen Beleg ohne bestätigte
+  Bereitschaft zurück. Das Werkzeug wiederholt keinen Schreibaufruf.
+- 17 gezielte Unit-Tests, strikte Typprüfung und eine lesende Live-Prüfung
+  bestanden. Die neue Prüfung erkannte den tatsächlichen DPM++-Space im
+  Vorbereitungsmodus und meldete korrekt keine aktive Generierung. Safari
+  bleibt über die Browsersteuerung unerreichbar (`cgWindowNotFound`). Kein
+  neues Testfenster und kein GPU-Auftrag. Die einmalige Freigabe bleibt
+  gültig. Vor einer erneuten Aktivierung beide angemeldeten Safari-Fenster
+  prüfen. Produktion läuft weiter mit gesperrter Videoerstellung.
+
+## 24. Dezember 2026 – DPM++-Livevergleich freigegeben und vorbereitet
+
+- Der Betreiber genehmigte genau einen Lauf mit dem unveränderten
+  synthetischen Ballmotiv und dem präzisen Zwei-Sprünge-Prompt über
+  Manuel2607. Obergrenze 120 kostenlose ZeroGPU-Sekunden. Kein automatischer
+  Wiederholungsversuch. Manuel260702 bleibt Beobachter.
+- [CI 51569478186](https://github.com/manuelk2607/Slop_Urself/actions/runs/51569478186)
+  für den Producer aus `13f8720` ist grün (Chromium, WebKit und Safety-CPU).
+  Die neun bytegenau geprüften Dateien laufen in der kostenlosen HF-Revision
+  `33ab07b4fc6f975a94a84c65ad0570966347bd16`. Die tatsächlich ausgeführte
+  Revision meldet das geladene Modell, `DPMSolverMultistepScheduler`, 28
+  Schritte, Guidance 6,5 und 121 Frames bei 24 Bildern pro Sekunde. Der Space
+  ist im Vorbereitungsmodus, echte Videoaufträge sind deaktiviert.
+- Die wirkliche Eingabemoderation erlaubte das exakte Motiv erneut. Der
+  allgemeine Moderationsendpunkt verweigerte die Freigabe mit HTTP 503.
+  `e96de09` bindet diese separate Einmalfreigabe an die konkrete HF-Revision
+  und prüft beim Aktivieren den Solver. Build, Worker-Typprüfung, 14 gezielte
+  Unit-Tests, der isolierte DPM++-workerd-Ablauf und Wrangler-Trockenlauf
+  bestanden. [CI 51611989580](https://github.com/manuelk2607/Slop_Urself/actions/runs/51611989580)
+  bestand in Chromium und Safety-CPU, scheiterte in WebKit beim Übergang
+  der Ratebewertung zur Ergebnisansicht. Die Screenshots zeigten weiterhin
+  die markierte Rateantwort. `b3f3af0` aktiviert den Bestätigungsknopf im Test
+  nach dem Vollseitenbild per Tastatur und prüft weiter das Ergebnis aller
+  drei Spieler. Der gezielte WebKit-Test gegen workerd bestand vollständig.
+  [CI 51615126641](https://github.com/manuelk2607/Slop_Urself/actions/runs/51615126641)
+  bestand vollständig in Chromium, WebKit und Safety-CPU.
+- Die erneuerte Cloudflare-Anmeldung funktioniert. Der stabile Worker
+  `f29b1334-6b99-48ba-95d0-a994d4962830` läuft zu 100 Prozent und bestand alle
+  20 öffentlichen Prüfungen. Safari zeigt beide Testprofile in derselben
+  klassischen Lobby und 215 beziehungsweise 300 verbleibende GPU-Sekunden
+  für Manuel2607 und Manuel260702.
+- Nach grüner CI wurde der begrenzte Worker
+  `a5fbd70d-5e7a-4f27-86ee-30413a20fe25` veröffentlicht. Er bestand alle 20
+  öffentlichen Prüfungen einschließlich der KI-Sperre. Beim Zugriff auf
+  die angemeldeten Safari-Fenster meldete die Browsersteuerung mehrfach
+  `cgWindowNotFound`. Eine frische Sitzung hat keinen persönlichen
+  Zugang zu diesen Konten. Der Test stoppte vor dem Upload. Das Gateway
+  verzeichnete null Eingaben und null Ausgaben und die Freigabe wurde
+  nicht verbraucht.
+- Rückkehr zu Worker `f29b1334-6b99-48ba-95d0-a994d4962830` bestätigt und
+  20 öffentliche Prüfungen erneut bestanden. HF bestätigte den
+  Vorbereitungsmodus für die DPM++-Revision. Gateway und Tunnel sind
+  beendet. Nächster Schritt: beide angemeldeten Safari-Fenster über die
+  Browsersteuerung bestätigen, neues befristetes Fenster mit unverändertem
+  genehmigtem Umfang einrichten und den Einzelauftrag ausführen. Die
+  DPM++-Bewegungsqualität bleibt ungeprüft. Die allgemeine Medienmoderation
+  bleibt unqualifiziert und die öffentliche KI-Generierung gesperrt.
+
+## 24. Dezember 2026 – Alternative Abtastung und getrennte Prüfgateway-Schlüssel
+
+- Wan verwendet für TI2V im Original 121 Frames bei 24 Bildern pro
+  Sekunde, Shift 5, Guidance 5 und 50 Schritte in der Modellkonfiguration.
+  Der abgeschlossene Test lief mit 28 Schritten, Guidance 6,5 und 512×512.
+  Der ältere 50-Schritte-Lauf brach bei Schritt 36 ab. Die unterschiedlichen
+  Einstellungen erklären den Bewegungsfehler noch nicht. Quellen:
+  [Wan-Konfiguration](https://github.com/Wan-Video/Wan2.2/blob/main/wan/configs/wan_ti2v_5B.py),
+  [nativer Bild-zu-Video-Runner](https://github.com/Wan-Video/Wan2.2/blob/main/wan/textimage2video.py).
+- Der [DPM++-Kandidat](https://github.com/manuelk2607/Slop_Urself/tree/codex/wan-dpm-motion-candidate)
+  aus `13f8720` setzt den alternativen Solver des nativen Wan-Runners als
+  festes DPM++-Midpoint-Profil um. Modellgewichte, Seed, Prompt, Bildgröße,
+  Guidance, Schrittzahl, Ausgabeformat und 120-Sekunden-Reservierung bleiben
+  gegenüber der letzten Vergleichsfassung unverändert. Der Paket-Lock und
+  `/healthz` weisen den tatsächlich geladenen Solver aus. Es gibt keinen
+  automatischen Wechsel. Das Paket enthält neun freigegebene Quelldateien.
+- Lokaler CPU-Test mit Torch 2.11.0 und Diffusers 0.42.1 führte zwei
+  identische vollständige 28-Schritte-Pläne mit synthetischen Tensoren aus.
+  Alle Werte waren endlich. Maximaler Fehler gegenüber konstantem Fluss
+  kleiner als 0,000001. 33 Producer-Tests bestanden lokal, 13 optionale
+  Adaptertests laufen in CI mit ihren Abhängigkeiten. Keine Modellgewichte
+  lokal geladen und keine GPU-Aufträge. Der CPU-Test misst keine Bewegung.
+- `0df27b2` trennt das Worker-Secret `LIVE_VALIDATION_MODERATION_SECRET`
+  vom regulären `MODERATION_SECRET`. Der begrenzte Worker nutzt nur den
+  eigenen Schlüssel und nennt bei einem abgewiesenen Gateway-Check den
+  HTTP-Status. Build, Worker-Typprüfung, 26 Unit-Tests und drei workerd-
+  Läufe bestanden ohne externe Inferenz. Die beiden Änderungen sind
+  gepusht. Der stabile Worker und der HF-Vorbereitungsmodus bleiben aktiv.
+- Nächste Freigabestufe: den geprüften DPM++-Producer erst bei separater
+  Zustimmung vorbereiten und höchstens einen Vergleich ohne bezahlte
+  Nutzung zulassen. Das identische Ballmotiv muss zwei vollständige
+  Sprünge bei ruhiger Kamera zeigen. Der vorherige Einmal-Auftrag ist
+  verbraucht. Die separate Moderationsqualifikation für allgemeine
+  Spielermedien bleibt erforderlich.
+
+## 24. Dezember 2026 – Echter Wan-Auftrag, persönliche Abbuchung und Safari-Partie geprüft
+
+- [CI 51368668046](https://github.com/manuelk2607/Slop_Urself/actions/runs/51368668046)
+  für `f628306` ist in Chromium, WebKit auf macOS und Safety-CPU grün.
+  Der Kandidat wurde aus dem geprüften Commit separat ausgecheckt. Build
+  und Worker-Typprüfung bestanden. Lokale Dateilöschungen im früheren
+  temporären Checkout wurden bei der Wiederaufnahme nicht übernommen.
+- Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830` bestand alle 20
+  öffentlichen Prüfungen einschließlich der KI-Sperre. Beide Testprofile
+  hatten bei der Serverprüfung eine gültige Worlds-Sitzung. Der Zugriff auf
+  vorhandene Safari-Tabs wurde von der automatischen Berechtigungsprüfung
+  abgelehnt. Die bestehenden normalen und privaten Sitzungen können für
+  den vom Betreiber bedienten Test weiterverwendet werden.
+- Für den unverbrauchten Einmaltest wurden das temporäre Moderationsgateway,
+  die exakte synthetische Eingabe und der anonyme HTTP-401-Schutz bestätigt.
+  HF nahm die Aktivierung für maximal ein Video und 120 kostenlose
+  ZeroGPU-Sekunden an. Die Gratisinstanz bestätigte die gepinnte Revision
+  und das 6,5-Guidance-Rezept. 19 gezielte Sicherheits- und Abstimmungstests
+  bestanden lokal.
+- Der begrenzte Worker `aafcbb22-5eca-414e-9d6d-b7a53cab5948` aus `f628306`
+  wurde nach Wrangler-Trockenlauf veröffentlicht. Cloudflare bestätigte
+  diese Version zu 100 Prozent und die exakten Kampagnenbindungen. Die
+  erste Probe sah während der Ausbreitung noch den stabilen Vorgänger.
+  Nach der Ausbreitung bestanden alle 20 öffentlichen Prüfungen. Die
+  öffentliche Generierung ist weiterhin gesperrt.
+- Manuel2607 meldete `admission: absent`. Im zusätzlich geöffneten privaten
+  Tab für den Mitspieler war die Spielanmeldung laut `/api/session` nicht
+  verfügbar. Die Serverprüfung bestätigte beide Profilzuordnungen und je
+  eine gültige Sitzung. Safari isoliert private Tabs. Daher im ursprünglich
+  angemeldeten privaten Spieltab bleiben und die Prüfung über seine
+  Adresszeile aufrufen. Nach der Prüfung über „Zurück“ wieder ins Spiel.
+- `aec9c40` auf `codex/wan-validation-feedback` gibt bei fehlender Anmeldung
+  `phase: auth` und bei nicht verfügbarer Freigabe `phase: scope` zurück.
+  Build, Worker-Typprüfung und workerd-Integration bestanden. Der Patch
+  wurde gepusht. Das laufende Fenster verwendet weiterhin `f628306`.
+- Beide persönlichen Prüfstatus im jeweils angemeldeten Safari-Tab ergaben
+  `admission: absent`. Manuel260702 meldete vor dem Auftrag 300 Sekunden.
+  Der Spielstart meldete anschließend „Prüfgateway nicht bereit“. Das
+  Gateway antwortete vom Mac aus über den öffentlichen Tunnel mit HTTP 200
+  und der exakten Kampagnenfassung. Der Fehlerstatus vom Worker enthielt
+  keine nähere Diagnose.
+- Worker `376042e2-fff8-4414-ac8a-4c4c8c15cf6e` aus `f628306` bindet das
+  mit dem aktiven Gateway geprüfte `MODERATION_SECRET` explizit nur an
+  diese befristete Fassung. Build, Wrangler-Trockenlauf und alle 20
+  öffentlichen Prüfungen bestanden. Cloudflare bestätigte 100 Prozent.
+  Die Rückkehrversion bleibt `f29b1334-6b99-48ba-95d0-a994d4962830`.
+- Genau ein echter Wan-Auftrag mit Guidance 6,5 lief durch. Ein- und
+  Ausgabeprüfung bestanden für das ausdrücklich genehmigte synthetische
+  Motiv. Das H.264-Video dauerte 5,041667 Sekunden. Die Moderation prüfte
+  alle 121 Frames. Der Betreiber sah das Video und genehmigte dessen
+  Freigabe ausschließlich für diese Testpartie.
+- Beide Safari-Tabs spielten den Clip ab. Der Mitspieler vergab fünf Sterne.
+  Die Produktionsdatenbank bestätigte `GAME_OVER`, Manuel als Gewinner,
+  fünf Punkte, eine gespeicherte Stimme und genau das erzeugte Archivvideo.
+  Der anonyme Abruf dieses Videos lieferte HTTP 401. Geprüft wurde eine
+  Zwei-Spieler-Partie mit einem freigegebenen Ersteller und einem Bewerter.
+- Persönliches ZeroGPU-Kontingent laut Betreiber unmittelbar vor und nach
+  diesem Auftrag: Manuel2607 `300 → 215`, Manuel260702 `300 → 300`.
+  Damit sind für diesen Lauf 85 Sekunden ausschließlich beim Ersteller
+  belegt. Keine zweite Generierung.
+- Die Bewegung entsprach dem Prompt weiterhin nicht. Die 121 Frames
+  zeigen leichtes Zittern. Die optische Messung fand keinen vollständigen
+  Sprung und nur 3,07 Prozent vertikale Abweichung im Bild. Guidance 6,5
+  beseitigte den Qualitätsmangel beim freigegebenen Motiv nicht.
+- Stable Worker `f29b1334-6b99-48ba-95d0-a994d4962830` wiederhergestellt,
+  20 Produktionsprüfungen erneut bestanden. Der neu gestartete Space
+  bestätigte `RUNNING`, die gepinnte Revision, `preparationOnly: true` und
+  `generationAvailable: false`. Die temporären Prüfdienste wurden
+  beendet. GitHub CI [51564913399](https://github.com/manuelk2607/Slop_Urself/actions/runs/51564913399)
+  für den separaten Fehlerdiagnose-Patch `aec9c40` ist vollständig grün.
+- Die öffentliche KI-Generierung bleibt gesperrt. Offen bleiben eine
+  reproduzierbare Bewegungsqualität über repräsentative Motive und die
+  Moderationsqualifikation für allgemeine Spielermedien. Nächster Schritt:
+  eine geeignete Modellkonfiguration für Bildtreue und zeitliche Bewegung
+  vergleichen. Der genehmigte Einmal-Auftrag ist verbraucht.
+
+## 23. Dezember 2026 – Authentifizierter Ball-Test vor dem Upload gestoppt
+
+- Der Testrunner bestätigte beide getrennten Worlds-/HF-Anmeldungen und
+  das ausreichende Gratiskontingent. Die befristete Worker-Version
+  `b45066b7-d71c-4f35-8aed-dfbec36469e3` bestand alle 20 öffentlichen
+  Prüfungen. Die persönliche Vorprüfung bestätigte vor dem Absenden
+  keinen freien Prüfplatz. Der Runner hatte die Einzelstatus noch
+  nicht protokolliert. Es gab keinen Upload oder GPU-Auftrag.
+- Der [Testzweig](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  protokolliert jetzt die getrennten Prüfstatus und hält die Browser
+  nach einer fehlgeschlagenen Leseprüfung offen. Der Diagnosepfad
+  bestand auf workerd mit simulierten Worlds- und HF-Diensten.
+- Worker `f29b1334-6b99-48ba-95d0-a994d4962830` wiederhergestellt.
+  Alle 20 öffentlichen Prüfungen bestanden erneut. Wan meldete
+  Vorbereitungsbetrieb mit deaktivierter Generierung. Die Freigabe
+  für den einmaligen Ball-Auftrag ist unverbraucht.
+
+## 23. Dezember 2026 – Wan-Kandidat und Browserprüfung
+
+- Der [Wan-Kandidat](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  enthält die veröffentlichten Meldeschutzfunktionen und prüft Moderator
+  und Rückkehrversion vor der Aktivierung. Chromium, WebKit auf macOS und
+  Safety-CPU bestanden für `f7ada5c`. Am 23. Dezember um 07:31 UTC war
+  das gepinnte Modell auf dem kostenlosen Space im Vorbereitungsmodus
+  geladen. Kein Zeitfenster und kein GPU-Auftrag wurden aktiviert.
+- Der Betreiber hat einen Ballvergleich auf Manuel2607 mit höchstens
+  120 kostenlosen ZeroGPU-Sekunden freigegeben. Die Produktionsprüfung
+  um 08:45 UTC fand für keines der beiden Testprofile eine gültige Worlds-Sitzung.
+  Kein Testfenster eröffnet. Die Freigabe bleibt unverbraucht.
+- 14:37 UTC: Die Produktionsabfrage bestätigte für beide Testprofile
+  gültige Worlds-Spielsitzungen. Für den Test fehlen bedienbare,
+  authentifizierte Spielfenster zur Prüfung der persönlichen
+  HF-Zuordnung und zur einmaligen Einsendung. Wan meldet weiterhin
+  das geladene Modell im Vorbereitungsmodus mit Guidance 6,5. Der
+  stabile Worker ist live und hält die öffentliche KI-Sperre.
+  Kein Testfenster aktiviert, kein GPU-Auftrag gestartet. Die
+  Freigabe für Manuel2607 bleibt unverbraucht.
+- `68d2e78` auf `main` korrigiert nur die Browserprüfung. Der Test bildet
+  den HF-Statusabruf ab und wartet auf den bedienbaren Dialog. Er bestand
+  lokal in WebKit und Chromium. [CI 51273017168](https://github.com/manuelk2607/Slop_Urself/actions/runs/51273017168)
+  bestand vollständig. Der produktive Worker ist weiterhin
+  `f29b1334-6b99-48ba-95d0-a994d4962830` mit unverändertem KI-Stopp.
+
+## 23. Dezember 2026 – Befristetes Ball-Testfenster wieder geschlossen
+
+- Die beiden Testprofile befanden sich laut Betreiber in Raum `0CAA`.
+  Die Worlds-Sitzungen waren gültig, Manuel2607 zeigte 300 Sekunden.
+  Die exakte Eingabeprüfung und der authentifizierte Moderationszugang
+  waren bestätigt. Build und Wrangler-Trockenlauf bestanden.
+- Worker `99f6da18-e961-4ed5-a2b1-6d9862c3df57` und Wan
+  `5ead193aa761252e012c2ce3d0e76bb10dacacaf` waren für genau einen
+  Auftrag des festgelegten Testkontos freigeschaltet. Alle 20
+  öffentlichen Prüfungen bestanden, einschließlich der KI-Sperre.
+- Die angemeldeten Browser waren für die autonome Bedienung nicht
+  verfügbar. Eingangs- und Ausgabeprotokoll blieben leer. Kein
+  GPU-Auftrag gestartet, keine Aussage zur Qualität von Guidance 6,5.
+- Der stabile Worker `f29b1334-6b99-48ba-95d0-a994d4962830` ist wieder
+  live und bestand erneut alle 20 Prüfungen. Nach der Rückstellung
+  meldete Wan laufenden Vorbereitungsbetrieb mit deaktivierter
+  Generierung. Die lokalen
+  Prüfdienste wurden gestoppt.
+- Die zustimmungsgebundene einmalige GPU-Freigabe bleibt unverbraucht.
+  Für den neuen Prüfstart braucht es zwei bedienbare, über die
+  offiziellen Dialoge authentifizierte Browserkontexte. Für die
+  öffentliche KI-Freigabe bleiben die allgemeine Medienmoderation
+  sowie der vollständige KI-Mehrspielertest offen.
+
+- Der [Browserablauf im Testzweig](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
+  hält beide offiziellen Anmeldungen in getrennten Chromium-Kontexten.
+  Nach den Anmeldungen und der geprüften befristeten Veröffentlichung
+  übernimmt das Werkzeug Lobby, den einzigen zulässigen Upload,
+  Wiedergabe, Wertung und Kontingentvergleich. Die lokalen Prüfungen in
+  getrennten Chromium-Fenstern und die Mehrspielertests in Chromium
+  und WebKit auf workerd bestanden. Für diese
+  Vorbereitung wurden weder der produktive Worker noch der Wan-Space
+  geändert.
 
 ## 23. Dezember 2026 – Authentifizierter Browserablauf vor Upload gestoppt
 
@@ -171,10 +1493,10 @@
   Die öffentliche KI-Generierung bleibt gesperrt. Kein GPU-Auftrag und
   keine Datenbankänderung durch die Produktionsprüfungen. Rücknahmeversion
   `503927b2-b2f8-47d6-b7ef-994eeb7b4715`.
-- Nächster KI-Schritt: der begrenzte Ballvergleich mit Guidance 6,5 auf
+- Nächster KI-Schritt: der freigegebene begrenzte Ballvergleich mit Guidance 6,5 auf
   [codex/wan-motion-candidate](https://github.com/manuelk2607/Slop_Urself/blob/codex/wan-motion-candidate/PROGRESS.md)
-  benötigt die Freigabe für einen neuen GPU-Auftrag. Der Wan-Space ist
-  derzeit im Ruhezustand. Vor einem Freigabefenster den aktuellen Worker
+  benötigt Zugriff auf beide angemeldeten Spielfenster. Vor einem
+  Freigabefenster den aktuellen Worker
   `f29b1334-6b99-48ba-95d0-a994d4962830` als Rückkehrziel bestätigen.
   Geeignete Moderation für allgemeine Spieleruploads und eine vollständige
   Zwei-Spieler-Partie mit echten KI-Videos stehen noch aus.

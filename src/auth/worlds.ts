@@ -34,6 +34,7 @@ export interface WorldsEnv {
 const production = 'slopurself.maki26.workers.dev';
 const productionDatabase = 'ep-holy-voice-b1djk94x';
 const productionOrigin = WORLDS_PRODUCTION_ORIGIN;
+const LINKED_SESSION_SECONDS = 8 * 60 * 60;
 export const WORLDS_PATHS = ['/auth/login', '/auth/start', '/auth/callback', '/auth/logout', '/auth/backchannel-logout',
     '/auth/worlds', '/auth/worlds/link', '/auth/worlds/claim', '/auth/worlds/play', '/auth/worlds/new', sessionRevocationPath];
 type SlopWorldsConfig = AuthConfig & {
@@ -67,24 +68,29 @@ export function worldsProductionEnabled(env: WorldsEnv) {
 
 class SlopWorldsStore extends PostgresAuthStore {
     constructor(private readonly execute: PgQuery, private readonly sessionEvents: boolean) { super(execute, sessionEvents); }
-    override async putSession(key: string, value: Session) {
+    override async putSession(key: string, value: Session, linkedExpiry?: number) {
         // The version snapshot is minted only at a verified callback or explicit
         // profile link. A password reset cannot be bypassed by reading the old cookie again.
         const fence = this.sessionEvents ? `WHERE NOT EXISTS (
             SELECT 1 FROM public.worlds_session_revocations WHERE issuer=$2 AND subject=$3
               AND revoked_through >= COALESCE($7::bigint,0)
         )` : '';
+        const expiry = this.sessionEvents
+            ? 'COALESCE(CASE WHEN p.id IS NOT NULL THEN $8::bigint END, $6::bigint)'
+            : '$6::bigint';
         const written = await this.execute(`
             INSERT INTO worlds_auth_sessions
                 (id, issuer, subject, sid, payload, expires, local_user_id, local_auth_version)
-            SELECT $1,$2,$3,$4,$5::jsonb,$6,p.id,p.auth_version
+            SELECT $1,$2,$3,$4,$5::jsonb || jsonb_build_object('expires', ${expiry}),
+                ${expiry},p.id,p.auth_version
             FROM (SELECT 1) seed
             LEFT JOIN worlds_identity_links l ON l.issuer=$2 AND l.subject=$3
             LEFT JOIN user_profiles p ON p.id=l.local_user_id
-            ${fence} RETURNING id
+            ${fence} RETURNING expires
         `, [key, value.issuer, value.sub, value.sid ?? null, JSON.stringify(value), value.expires,
-            ...(this.sessionEvents ? [value.authenticatedAt ?? null] : [])]);
+            ...(this.sessionEvents ? [value.authenticatedAt ?? null, linkedExpiry ?? null] : [])]);
         if (this.sessionEvents && !written.length) throw new Error('Worlds session predates sign-out');
+        return Number(written[0]?.expires ?? value.expires);
     }
 }
 
@@ -100,6 +106,7 @@ export function worldsConfig(env: WorldsEnv, query: PgQuery): SlopWorldsConfig |
         localePreference:production&&env.WORLDS_LOCALE?{service:env.WORLDS_LOCALE,returnPath:(_locale,next)=>next}:undefined,
         returnPaths: ['/auth/worlds'], signedOutPaths: {de: '/', en: '/'},
         legacyPasswordLink,
+        linkedSessionSeconds: production && sessionEventKey ? LINKED_SESSION_SECONDS : undefined,
         reauthEnabled: legacyPasswordLink || (!production && env.WORLDS_REAUTH_ENABLED === 'true')
     };
 }

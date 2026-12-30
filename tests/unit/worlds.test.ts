@@ -80,6 +80,81 @@ test('signed Worlds sign-out invalidates both previous credentials for the linke
     }
 });
 
+test('returning Worlds players get a bounded play session only after fresh sign-in with revocation enabled', async t => {
+    const db = new PGlite();
+    try {
+        const query = async (text: string, values?: unknown[]) => (await db.query<Record<string, unknown>>(text, values)).rows;
+        const profiles = sqlProfiles(async (text, values) => (await db.query<{id: string; name: string}>(text, values)).rows);
+        const alice = (await profiles.create('Alice'))!, bob = (await profiles.create('Bob'))!;
+        for (const statement of WORLDS_SCHEMA) await query(statement);
+        const runtime = {...WORLDS_PRODUCTION_VARS, DATABASE_URL: `postgresql://${WORLDS_PRODUCTION_DATABASE_HOST}/Slop_Urself`};
+        const {privateKey, publicKey} = await generateKeyPair('EdDSA', {extractable: true});
+        const kid = 'worlds-play-fixture';
+        const jwk = { ...await exportJWK(publicKey), kid };
+        const config = worldsConfig({...runtime, WORLDS_LEGACY_PASSWORD_LINK_ENABLED: 'true',
+            WORLDS_HUB_SESSION_EVENT_JWK: JSON.stringify(jwk)}, query)!;
+        const unavailable = worldsConfig(runtime, query)!;
+        const {origin, issuer, clientId} = config;
+        for (const [subject, player] of [['alice', alice], ['bob', bob]] as const) {
+            await query('INSERT INTO worlds_identity_links(issuer,subject,local_user_id) VALUES($1,$2,$3)', [issuer, subject, player.id]);
+        }
+        let subject: string, nonce: string, authTime: number;
+        t.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL) => {
+            const url = new URL(input instanceof Request ? input.url : String(input));
+            if (url.pathname.endsWith('/.well-known/openid-configuration')) return Response.json({
+                issuer, authorization_endpoint: issuer+'/authorize', token_endpoint: issuer+'/token',
+                jwks_uri: issuer+'/keys', code_challenge_methods_supported: ['S256']
+            });
+            if (url.href === issuer+'/keys') return Response.json({keys: [jwk]});
+            assert.equal(url.href, issuer+'/token');
+            const now = Math.floor(Date.now()/1000);
+            const id = await new SignJWT({iss: issuer, aud: clientId, sub: subject, nonce, auth_time: authTime, iat: now,
+                exp: now + 300, email: 'fixture@example.test', email_verified: true})
+                .setProtectedHeader({alg: 'EdDSA', kid}).sign(privateKey);
+            return Response.json({id_token: id, access_token: 'fixture', token_type: 'Bearer'});
+        });
+        const local = {AUTH_COOKIE_SECRET: 'an isolated fixture secret for this test', worlds: worldsAccounts(config, query)};
+        async function signIn(name: string, settings = config, options: {reauth?: boolean; oldProof?: boolean} = {}) {
+            subject = name;
+            authTime = Math.floor(Date.now()/1000) - (options.oldProof ? 301 : 0);
+            const start = await worldsResponse(new Request(origin+'/auth/login'+(options.reauth?'?reauth=1':''), {
+                method: 'POST', headers: {origin}
+            }), settings, local, profiles, query);
+            const authorization = new URL(start.headers.get('location')!);
+            assert.equal(authorization.searchParams.get('prompt'), 'login');
+            nonce = authorization.searchParams.get('nonce')!;
+            const callback = await worldsResponse(new Request(origin+'/auth/callback?'+new URLSearchParams({
+                code: 'fixture', state: authorization.searchParams.get('state')!
+            }), {headers: {cookie: start.headers.getSetCookie()[0].split(';')[0]}}), settings, local, profiles, query);
+            assert.equal(callback.status, 303);
+            const [cookie, ...attributes] = callback.headers.getSetCookie().find(entry => entry.startsWith(SESSION_COOKIE+'='))!.split(';');
+            const key = await hash(cookie.slice(SESSION_COOKIE.length+1));
+            const session = (await settings.store.getSession(key))!;
+            const maxAge = Number(attributes.find(attribute => attribute.trim().startsWith('Max-Age='))?.split('=')[1]);
+            return {cookie, expires: session.expires, maxAge};
+        }
+        const long = await signIn('alice'), separate = await signIn('bob');
+        assert.ok(long.maxAge >= 28_790 && long.maxAge <= 28_800);
+        const read = (cookie: string) => worldsAccounts(config, query)!.read(new Request(origin+'/api/session', {headers: {cookie}}));
+        assert.equal((await read(long.cookie))?.id, alice.id);
+        assert.equal((await read(long.cookie))?.expiresAt, long.expires);
+        assert.equal((await read(separate.cookie))?.id, bob.id);
+        for (const short of [await signIn('unlinked'), await signIn('alice', unavailable),
+            await signIn('alice', config, {reauth: true}), await signIn('alice', config, {oldProof: true})]) {
+            assert.ok(short.maxAge > 0 && short.maxAge <= 300);
+        }
+        const audience = origin+sessionRevocationPath;
+        const payload = await signSessionRevocation({eventId: token(), identityIssuer: issuer, subject: 'alice',
+            revokedThrough: Date.now()}, 'https://worlds-hub.maki26.workers.dev', audience, {kid, privateKey});
+        const revoked = await worldsResponse(new Request(audience, {
+            method: 'POST', headers: {'Content-Type': sessionEventContentType}, body: payload
+        }), config, local, profiles, query);
+        assert.equal(revoked.status, 202);
+        assert.equal(await read(long.cookie), undefined);
+        assert.equal((await read(separate.cookie))?.id, bob.id);
+    } finally { await db.close(); }
+});
+
 test('the pilot fails closed without an exact isolated target and rejects the production origin and database', async () => {
     assert.equal(worldsPilotTarget({}), undefined);
     assert.equal(worldsPilotTarget({...env, WORLDS_PILOT_DATABASE_HOST: 'wrong.test'}), undefined);

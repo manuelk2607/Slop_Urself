@@ -11,6 +11,7 @@ const errors: string[] = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('dialog', dialog => { errors.push(dialog.message()); void dialog.dismiss(); });
 try {
+    await page.clock.install();
     await page.goto(base);
     await page.locator('#usernameInput').fill('SoloPlayback');
     await page.locator('#createRoomButton').click();
@@ -49,7 +50,15 @@ try {
 
     const archived = '/api/videos/videos/1234567890123-test.mp4';
     let archiveDown = true;
-    await page.route(`**${archived}`, async route => {
+    let archiveStalled = false;
+    let resumeStalledRequest!: () => void;
+    const stalledRequest = new Promise<void>(resolve => { resumeStalledRequest = resolve; });
+    await page.route(url => url.pathname === archived, async route => {
+        if (archiveStalled) {
+            await stalledRequest;
+            await route.abort().catch(() => {});
+            return;
+        }
         if (archiveDown) await route.fulfill({ status: 503 });
         else await route.fulfill({ response: await route.fetch({ url: `${base}/assets/mock-video.mp4` }) });
     });
@@ -65,14 +74,36 @@ try {
     const notice = page.locator('#videoStatsList [role="alert"]');
     await notice.waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelector('#videoStatsList [role="alert"]')?.textContent?.includes('Videoarchiv'));
-    archiveDown = false;
-    await page.getByRole('button', { name: 'Video erneut laden', exact: true }).click();
-    await page.waitForFunction(() => (document.querySelector('#videoStatsList video') as HTMLVideoElement).readyState >= 2);
-    await notice.waitFor({ state: 'hidden' });
+
+    // A media connection can stop delivering data without returning an HTTP or decode error.
+    const retry = page.getByRole('button', { name: 'Video erneut laden', exact: true });
+    archiveStalled = true;
+    try {
+        const request = page.waitForRequest(request => request.url().endsWith(archived));
+        await clip.evaluate((video: HTMLVideoElement) => {
+            video.addEventListener('play', () => { video.dataset.playbackAttempt = 'started'; }, { once: true });
+        });
+        await retry.click();
+        await request;
+        await clip.and(page.locator('[data-playback-attempt="started"]')).waitFor();
+        await page.clock.fastForward(14_000);
+        assert.equal(await notice.isVisible(), false);
+        assert.equal(await clip.evaluate((video: HTMLVideoElement) => video.error), null);
+        await page.clock.fastForward(2_000);
+        await notice.waitFor({ state: 'visible', timeout: 5000 });
+        assert.match(await notice.innerText(), /zu lange/);
+        assert.equal(await retry.isVisible(), true);
+        archiveStalled = false;
+        archiveDown = false;
+        await retry.click();
+        resumeStalledRequest();
+        await page.waitForFunction(() => (document.querySelector('#videoStatsList video') as HTMLVideoElement).currentTime > 0.3);
+        await notice.waitFor({ state: 'hidden' });
+    } finally { resumeStalledRequest(); }
     await clip.evaluate((video: HTMLVideoElement) => { video.currentTime = 2; });
     await page.waitForFunction(() => (document.querySelector('#videoStatsList video') as HTMLVideoElement).currentTime >= 2);
     assert.deepEqual(errors, []);
-    console.log('PASS: failed video load is visible and retry plays; solo preview survives reload and waits for confirmation; archived statistics video retries and seeks.');
+    console.log('PASS: video errors and stalled playback offer a working retry; solo preview waits for confirmation; archived media seeks.');
 } catch (error) {
     await page.screenshot({ path: artifactPath('slopurself-video-failed.png'), fullPage: true });
     throw error;
