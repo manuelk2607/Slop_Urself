@@ -1,4 +1,4 @@
-"""Local, fixed-input VACE comparison. No web endpoint or Hub downloads."""
+"""Fixed-input VACE comparison. No standalone web endpoint or Hub downloads."""
 import argparse
 from hashlib import sha256
 from io import BytesIO
@@ -11,6 +11,7 @@ from official import NEGATIVE_PROMPT, verify_snapshot_files
 ROOT = Path(__file__).resolve().parent
 MODEL = "Wan-AI/Wan2.1-VACE-1.3B-diffusers"
 REVISION = "ec4d2cb062b548996b179d493fdd05340de702a1"
+PIXEL_HASH = "a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe"
 FIXTURE_HASH = "cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d"
 PROMPT = (
     "The yellow ball makes two vertical hops, each half a ball diameter high, then rests. The camera stays fixed. "
@@ -32,13 +33,18 @@ REVIEWED_DIGEST = "adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381
 def _read_fixture(path):
     from PIL import Image
 
-    with Path(path).open("rb") as stream:
-        content = stream.read(128 * 1024 + 1)
-    if sha256(content).hexdigest() != FIXTURE_HASH:
+    if isinstance(path, bytes):
+        content = path
+    else:
+        with Path(path).open("rb") as stream:
+            content = stream.read(128 * 1024 + 1)
+    if len(content) > 128 * 1024 or (not isinstance(path, bytes) and sha256(content).hexdigest() != FIXTURE_HASH):
         raise ValueError("Only the exact reviewed synthetic floor-ball image is supported")
     with Image.open(BytesIO(content)) as image:
         if image.format != "PNG" or image.size != (640, 640):
             raise ValueError("Unexpected floor-ball format")
+        if getattr(image, "n_frames", 1) != 1 or sha256(image.convert("RGBA").tobytes()).hexdigest() != PIXEL_HASH:
+            raise ValueError("Unexpected comparison pixels")
         return image.convert("RGB").resize(SIZE, Image.Resampling.LANCZOS)
 
 
@@ -130,10 +136,10 @@ def validate_vace_permit(token, secret, subject, campaign, transport_job, image_
     body = _signed_body(token, secret, now)
     if (not isinstance(subject, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", subject)
             or not isinstance(campaign, str) or str(UUID(campaign)) != campaign
-            or image_digest != FIXTURE_HASH or prompt != PROMPT or type(seed) is not int or seed != SEED):
+            or not re.fullmatch(r"[a-f0-9]{64}", image_digest) or prompt != PROMPT or type(seed) is not int or seed != SEED):
         raise ValueError("Unexpected comparison inputs")
     expected = dict(id=transport_job, campaign=campaign, modelId=MODEL, modelRevision=REVISION,
-                    subject=subject, imageSha256=FIXTURE_HASH, promptSha256=sha256(PROMPT.encode()).hexdigest(),
+                    subject=subject, imageSha256=image_digest, pixelSha256=PIXEL_HASH, promptSha256=sha256(PROMPT.encode()).hexdigest(),
                     conditioningSha256=REVIEWED_DIGEST, seed=SEED, steps=STEPS, expiresAt=body["expiresAt"])
     if body != expected or type(body["seed"]) is not int or type(body["steps"]) is not int:
         raise ValueError("Wrong VACE permit scope")
@@ -193,6 +199,12 @@ def encode_frames(frames, output):
 def run_fixture(pipeline, fixture, output):
     """Called only inside a bounded GPU job after the application's gates."""
     args, _ = reviewed_arguments(fixture)
+    encode_frames(infer_conditioned(pipeline, args), output)
+
+
+def infer_conditioned(pipeline, args):
+    if conditioning_digest(args) != REVIEWED_DIGEST:
+        raise ValueError("Unreviewed VACE conditioning")
     if pipeline.device.type != "cuda":
         raise ValueError("VACE was not initialized on the approved device")
     import torch
@@ -201,7 +213,7 @@ def run_fixture(pipeline, fixture, output):
     batch = pipeline(generator=generator, **args).frames
     if len(batch) != 1:
         raise ValueError("Expected exactly one VACE clip")
-    encode_frames(batch[0], output)
+    return batch[0]
 
 
 def review_inputs(path, output_directory):

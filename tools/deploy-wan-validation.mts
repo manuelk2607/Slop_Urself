@@ -8,6 +8,7 @@ import { gitMainRevision } from '../src/ai/provider-trust.js';
 // uploader. No history, directory glob, media or environment file is uploaded.
 const repo='Manuel2607/SlopUrself-Wan22-Validated';
 const files=['app.py','official.py','jobs.py','producer.py','prepare_official.py','official-model-lock.json','requirements.txt','pre-requirements.txt','README.md'];
+if(process.argv.includes('--public-vace-comparison'))files.push('vace-comparison.sha256','vace_floor_ball.py','vace-model-lock.json');
 function argument(name:string){const index=process.argv.indexOf(name);if(index<0||!process.argv[index+1])throw Error(`Missing ${name}`);return process.argv[index+1];}
 if(!process.argv.includes('--upload-disabled-public-validation'))throw Error('Explicit authorization for the clean public validation copy required');
 const expected=argument('--expected-revision'),directory=resolve(argument('--package'));

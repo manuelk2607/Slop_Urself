@@ -1,3 +1,4 @@
+import { imagePixelDigest } from '../security/images';
 import { approvedProvider, ProviderTrustError } from './provider-trust';
 import { OFFICIAL_WAN_STEPS, type ProviderConfig } from './providers';
 import { controlledSpaceOrigin } from './personal-headers';
@@ -42,9 +43,13 @@ export async function vaceComparisonPermit(secret: string, campaign: string, id:
         || !/^[A-Za-z0-9_-]{1,128}$/.test(subject)) throw new ProviderTrustError();
     const imageSha256 = hex(await crypto.subtle.digest('SHA-256', image as Uint8Array<ArrayBuffer>));
     const promptSha256 = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prompt)));
-    if (imageSha256 !== 'cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d'
+    if (image.length > 128 * 1024) throw new ProviderTrustError();
+    let raw = '';
+    for (let i = 0; i < image.length; i += 8192) raw += String.fromCharCode(...image.subarray(i, i + 8192));
+    const pixelSha256 = await imagePixelDigest('data:image/png;base64,' + btoa(raw), {width:640,height:640});
+    if (pixelSha256 !== 'a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe'
         || promptSha256 !== '6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd') throw new ProviderTrustError();
-    return signPermit(secret, { id, campaign, subject, imageSha256, promptSha256,
+    return signPermit(secret, { id, campaign, subject, imageSha256, promptSha256, pixelSha256,
         modelId: 'Wan-AI/Wan2.1-VACE-1.3B-diffusers', modelRevision: 'ec4d2cb062b548996b179d493fdd05340de702a1',
         conditioningSha256: 'adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204',
         seed: 1, steps: 30, expiresAt: Math.floor(now / 1000) + 120 });

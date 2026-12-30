@@ -7,7 +7,12 @@ import {execFileSync} from 'node:child_process';
 const files={ 'app.py':'app.py','official.py':'official.py','jobs.py':'jobs.py','producer.py':'producer.py',
     'prepare_official.py':'prepare_official.py','official-model-lock.json':'official-model-lock.json',
     'requirements-space.txt':'pre-requirements.txt','requirements-space-bootstrap.txt':'requirements.txt','SPACE-README.md':'README.md' };
-if(process.argv.includes('--private-vace-preparation'))Object.assign(files,{
+const compare=process.argv.includes('--public-vace-comparison');
+if(compare){
+    Reflect.deleteProperty(files,'SPACE-README.md');
+    Object.assign(files,{'packaging/VACE.md':'README.md','packaging/vace-comparison.sha256':'vace-comparison.sha256'});
+}
+if(compare||process.argv.includes('--private-vace-preparation'))Object.assign(files,{
     'vace_floor_ball.py':'vace_floor_ball.py','vace-model-lock.json':'vace-model-lock.json'
 });
 const sourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();

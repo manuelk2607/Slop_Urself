@@ -39,6 +39,22 @@ def prepare_vace_on_space():
     return destination
 
 
+def prepare_vace_comparison():
+    from vace_floor_ball import model_lock
+    from official import verify_snapshot_files
+
+    required = dict(SYSTEM="spaces", SPACE_ID="Manuel2607/SlopUrself-Wan22-Validated",
+                    SPACE_HOST="manuel2607-slopurself-wan22-validated.hf.space",
+                    WAN_VALIDATION_ONLY="yes", WAN_ENABLE_MODEL_LOADING="yes", WAN_PREPARE_PUBLIC_WEIGHTS="yes")
+    if (any(os.environ.get(key) != value for key, value in required.items())
+            or (os.environ.get("WAN_PREPARATION_ONLY") != "yes"
+                and (os.environ.get("WAN_PREPARATION_ONLY") != "no" or not validation_window()))):
+        raise ValueError("VACE requires the bounded comparison Space")
+    destination = Path("/tmp/slop-wan-vace-snapshot")
+    _download_locked(destination, model_lock(), verify_snapshot_files)
+    return destination
+
+
 def _download_locked(destination, lock, verify):
     destination=Path(destination)
     if destination.is_symlink():raise ValueError('No snapshot symlinks')

@@ -46,7 +46,7 @@ class VaceContractTest(unittest.TestCase):
         pipeline.device = SimpleNamespace(type="cuda")
         with patch.dict(sys.modules, {"torch": torch}), patch.object(
             comparison, "reviewed_arguments", return_value=({"prompt": comparison.PROMPT, "mask": []}, 76)
-        ) as arguments, patch.object(comparison, "encode_frames") as export:
+        ) as arguments, patch.object(comparison, "conditioning_digest", return_value=comparison.REVIEWED_DIGEST), patch.object(comparison, "encode_frames") as export:
             comparison.run_fixture(pipeline, "reviewed.png", "result.mp4")
             arguments.assert_called_once_with("reviewed.png")
             torch.Generator.assert_called_once_with(device="cuda")
@@ -167,7 +167,7 @@ class ComparisonPermitTest(unittest.TestCase):
         job, campaign = str(uuid4()), str(uuid4())
         body = dict(id=job, campaign=campaign, modelId=comparison.MODEL, modelRevision=comparison.REVISION,
                     conditioningSha256=comparison.REVIEWED_DIGEST, seed=1, steps=30,
-                    imageSha256=comparison.FIXTURE_HASH, promptSha256=sha256(comparison.PROMPT.encode()).hexdigest())
+                    pixelSha256=comparison.PIXEL_HASH, imageSha256=comparison.FIXTURE_HASH, promptSha256=sha256(comparison.PROMPT.encode()).hexdigest())
         args = (SECRET, 'account-a', campaign, job, comparison.FIXTURE_HASH, comparison.PROMPT, 1)
         token = permit(**body)[0]
         self.assertEqual(comparison.validate_vace_permit(token, *args), job)

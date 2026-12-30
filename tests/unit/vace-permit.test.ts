@@ -1,3 +1,4 @@
+import { normalizeImage } from '../../src/security/images';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,16 +16,20 @@ test('VACE rejects other images before signing', async () => {
 
 const path = process.env.SLOP_VACE_REVIEWED_FIXTURE;
 test('Worker and producer agree on the scoped comparison and reject cross-use', {skip: !path}, async () => {
-    const bytes = readFileSync(path!);
+    const canonical = await normalizeImage('data:image/png;base64,' + readFileSync(path!, 'base64'));
+    const bytes = Buffer.from(canonical.split(',')[1], 'base64');
     await assert.rejects(vaceComparisonPermit(secret, campaign, job, 'account-a', bytes, prompt + '!'));
     const token = await vaceComparisonPermit(secret, campaign, job, 'account-a', bytes, prompt);
     await assert.rejects(verifyProducerPermit(token, secret));
-    const check = spawnSync('python3', ['-c', `
+    const check = spawnSync(process.env.SLOP_VACE_PYTHON || 'python3', ['-c', `
 import json, sys
-from vace_floor_ball import validate_vace_permit, FIXTURE_HASH, PROMPT
-token, secret, campaign, job = json.load(sys.stdin)
-if validate_vace_permit(token, secret, 'account-a', campaign, job, FIXTURE_HASH, PROMPT, 1) != job:
+from vace_floor_ball import validate_vace_permit, reviewed_arguments, PROMPT
+import hashlib, base64
+token, secret, campaign, job, encoded = json.load(sys.stdin)
+data = base64.b64decode(encoded)
+reviewed_arguments(data)
+if validate_vace_permit(token, secret, 'account-a', campaign, job, hashlib.sha256(data).hexdigest(), PROMPT, 1) != job:
     sys.exit(1)
-`], { cwd: 'wan-service', input: JSON.stringify([token, secret, campaign, job]) });
+`], { cwd: 'wan-service', input: JSON.stringify([token, secret, campaign, job, bytes.toString("base64")]) });
     assert.equal(check.status, 0);
 });

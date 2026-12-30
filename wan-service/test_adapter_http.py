@@ -632,3 +632,55 @@ class PrivatePreparationTests(unittest.TestCase):
             gpu.assert_not_called()
             download.assert_called_once()
             load.assert_called_once_with(Path('/tmp/slop-wan-vace-snapshot'), device='cuda')
+
+    @unittest.skipUnless(os.environ.get("SLOP_VACE_REVIEWED_FIXTURE"), "Reviewed image required")
+    def test_comparison_requires_exact_permit_and_one_shot_game_claim_before_gpu(self):
+        import app
+        import gradio as gr
+        import vace_floor_ball as vace
+        from PIL import Image
+        from uuid import uuid4
+
+        campaign, job = str(uuid4()), str(uuid4())
+        signed = dict(id=job, campaign=campaign, modelId=vace.MODEL, modelRevision=vace.REVISION,
+                      conditioningSha256=vace.REVIEWED_DIGEST, seed=1, steps=30,
+                      pixelSha256=vace.PIXEL_HASH, imageSha256=vace.FIXTURE_HASH, promptSha256=hashlib.sha256(vace.PROMPT.encode()).hexdigest())
+        token = permit(**signed)[0]
+        events = []
+        def simulate(pipe, args):
+            self.assertEqual(vace.conditioning_digest(args), vace.REVIEWED_DIGEST)
+            events.append("allocate")
+            return [Image.new("RGB", vace.SIZE, "yellow")] * 81
+
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {
+            "SPACE_ID":app.PUBLIC_VALIDATION_SPACE, "SPACE_HOST":"fixture.hf.space",
+            "WAN_VALIDATION_ONLY":"yes", "WAN_VALIDATION_SUBJECTS":"account-a,account-b",
+            "WAN_VALIDATION_CAMPAIGN_ID":campaign, "WAN_VALIDATION_EXPIRES_AT":str(int(time.time())+600),
+            "WAN_ENABLE_MODEL_LOADING":"yes", "WAN_PREPARATION_ONLY":"no", "WAN_PRODUCER_SECRET":SECRET,
+            "WAN_OUTPUT_DIR":root+'/private', "WAN_JOB_DB":root+'/jobs.sqlite', "GRADIO_TEMP_DIR":root+'/uploads',
+            "GRADIO_ANALYTICS_ENABLED":"False"
+        }), patch.dict(sys.modules, {"spaces":types.SimpleNamespace(GPU=lambda **kw:lambda fn:fn)}), \
+                patch.object(app, "__file__", root+"/app.py"), patch("prepare_official.prepare_vace_comparison"), \
+                patch.object(vace, "load_local_model"), patch.object(vace, "infer_conditioned", side_effect=simulate), \
+                patch.object(app, "hf_subject", return_value="account-a"), \
+                patch.object(app, "require_personal_gpu_context", return_value=job), \
+                patch.object(app, "require_free_gpu_quota", side_effect=lambda *a:events.append("quota")), \
+                patch.object(app, "claim_on_game", side_effect=lambda t:events.append("claim")):
+            (Path(root)/"vace-comparison.sha256").write_text(vace.REVIEWED_DIGEST)
+            api, ready = app.build_app()
+            self.assertTrue(ready)
+            mounted = next(route.app for route in api.routes if hasattr(route.app, "get_blocks"))
+            generate = next(f.fn for f in mounted.get_blocks().fns.values() if f.api_name=="generate_video")
+            def submit(key):
+                file = Path(root)/"uploads"/"input.png"
+                file.write_bytes(Path(os.environ["SLOP_VACE_REVIEWED_FIXTURE"]).read_bytes())
+                return generate({"path":str(file),"mime_type":"image/png"}, vace.PROMPT, 1, 30, 5, key,
+                                gr.Request(headers={"x-slop-hf-authorization":"Bearer personal-fixture"}))
+            with self.assertRaises(gr.Error):
+                submit(permit(**{**signed, "campaign":str(uuid4())})[0])
+            self.assertEqual(events, [])
+            self.assertIn(job, submit(token)["url"])
+            self.assertEqual(events, ["quota", "claim", "allocate"])
+            with self.assertRaises(gr.Error):
+                submit(token)
+            self.assertEqual(events, ["quota", "claim", "allocate", "quota"])

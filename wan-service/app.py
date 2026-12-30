@@ -389,7 +389,16 @@ def build_app():
     )
     if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and not preparation_only and not validation_window():
         raise ValueError('A finite approved validation window is required before activation')
+    # Only the explicit public comparison package contains this marker.
+    comparison=Path(__file__).with_name('vace-comparison.sha256')
+    vace_public=comparison.exists()
     vace_prepare='WAN_VACE_PREPARE_DIGEST' in os.environ
+    if vace_public:
+        import vace_floor_ball as vace
+        if (vace_prepare or comparison.read_text().strip()!=vace.REVIEWED_DIGEST
+                or os.environ.get('SPACE_ID')!=PUBLIC_VALIDATION_SPACE
+                or os.environ.get('WAN_ENABLE_MODEL_LOADING')!='yes'):
+            raise ValueError('Invalid comparison package or Space')
     if vace_prepare and (not preparation_only or os.environ.get('WAN_ENABLE_MODEL_LOADING')!='yes'):
         raise ValueError('VACE cannot accept generation requests')
     if os.environ.get('WAN_ENABLE_MODEL_LOADING')=='yes':
@@ -398,10 +407,10 @@ def build_app():
         import spaces
         gpu_budget=runtime_gpu_budget()
         directory=os.environ.get('WAN_MODEL_DIRECTORY','models/official')
-        if vace_prepare:
-            from prepare_official import prepare_vace_on_space
+        if vace_prepare or vace_public:
+            from prepare_official import prepare_vace_on_space, prepare_vace_comparison
             import vace_floor_ball as vace
-            directory=prepare_vace_on_space()
+            directory=prepare_vace_comparison() if vace_public else prepare_vace_on_space()
             lock=dict(vace.model_lock(), inferenceScheduler='UniPCMultistepScheduler',
                       inferenceFlowShift=3.0, guidanceScale=vace.GUIDANCE,
                       steps=vace.STEPS, frames=vace.FRAMES, fps=vace.FPS)
@@ -409,7 +418,7 @@ def build_app():
             from prepare_official import prepare_on_space
             prepare_on_space(directory)
         print(json.dumps({'event':'native_model_initializing','revision':lock['revision'],'gpuCalls':0}),flush=True)
-        pipe=vace.load_local_model(directory, device='cuda') if vace_prepare else load_pipeline(directory)
+        pipe=vace.load_local_model(directory, device='cuda') if vace_prepare or vace_public else load_pipeline(directory)
         model_loaded=True
         print(json.dumps({'event':'native_model_initialized','revision':lock['revision'],
             'preparationOnly':preparation_only,'gpuCalls':0}),flush=True)
@@ -419,6 +428,10 @@ def build_app():
         def allocate(image,prompt,seed,steps,duration_seconds):
             if vace_prepare:
                 raise ValueError('Preparation only')
+            if vace_public:
+                if preparation_only or not validation_window():
+                    raise ValueError('Expired VACE comparison')
+                return vace.infer_conditioned(pipe,image)
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
         if not preparation_only:gpu=allocate
@@ -467,10 +480,19 @@ def build_app():
             with Image.open(path) as decoded:
                 if decoded.format!='PNG' or getattr(decoded,'n_frames',1)!=1:
                     raise ValueError('Expected one decoded PNG')
-                profile=parameters(prompt,*decoded.size,seed,steps,duration_seconds)
-                decoded.load(); image=decoded.convert('RGB')
+                if vace_public:
+                    if decoded.size!=(640,640) or steps!=vace.STEPS or duration_seconds!=5:
+                        raise ValueError('Unapproved VACE parameters')
+                else:
+                    profile=parameters(prompt,*decoded.size,seed,steps,duration_seconds)
+                    decoded.load(); image=decoded.convert('RGB')
             stage='moderated_permit'
-            job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
+            if vace_public:
+                job_id=vace.validate_vace_permit(permit,secret,subject,os.environ.get('WAN_VALIDATION_CAMPAIGN_ID'),
+                    transport_job,hashlib.sha256(data).hexdigest(),prompt,seed)
+                image,_=vace.reviewed_arguments(data)
+            else:
+                job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
             if bounded_test and transport_job!=job_id:raise ValueError('Signed transport and moderated input disagree')
             authorized_input=True
             if bounded_test:
@@ -500,8 +522,11 @@ def build_app():
         try:
             frames=gpu(image,prompt,seed,steps,duration_seconds)
             stage='encode'
-            write_video(frames,video,expected_frames=profile['num_frames'],fps=lock['fps'],
-                expected_size=(profile['width'],profile['height']))
+            if vace_public:
+                vace.encode_frames(frames,video)
+            else:
+                write_video(frames,video,expected_frames=profile['num_frames'],fps=lock['fps'],
+                    expected_size=(profile['width'],profile['height']))
             if video.stat().st_size>15*1024*1024:
                 video.unlink(missing_ok=True);raise ValueError('Oversized output')
             stage='private_result'
