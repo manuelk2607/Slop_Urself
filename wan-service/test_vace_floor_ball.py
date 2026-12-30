@@ -84,8 +84,12 @@ class VaceConditioningTest(unittest.TestCase):
             self.assertEqual(masks[index].getpixel((256, 390)), 255)
             self.assertEqual(frames[index].getpixel((30, 390)), scene.getpixel((30, 390)))
             self.assertEqual(masks[index].getpixel((30, 390)), 0)
-        self.assertEqual(masks[13].getextrema(), (255, 255))
-        self.assertEqual(frames[13].getpixel((256, 343)), (128, 128, 128))
+        self.assertEqual(masks[14].getextrema(), (255, 255))
+        self.assertEqual(frames[14].getpixel((256, 343)), (128, 128, 128))
+
+        nearest = [(2 * index + 1) * 81 // 42 for index in range(21)]
+        self.assertEqual([index for index, frame in enumerate(nearest) if masks[frame].getextrema()[0] == 0],
+                         [0, 3, 6, 10, 13, 20])
 
     def test_rejects_replaced_fixture_before_writing_files(self):
         with TemporaryDirectory() as directory:
@@ -107,3 +111,32 @@ class VaceConditioningTest(unittest.TestCase):
             self.assertEqual(len(list(output.glob("*.png"))), 12)
             with self.assertRaises(FileExistsError):
                 comparison.review_inputs(os.environ["SLOP_VACE_REVIEWED_FIXTURE"], output)
+
+    @unittest.skipUnless(os.environ.get("SLOP_VACE_NATIVE_CPU_FIXTURE"), "Requires the pinned native VACE dependencies and reviewed fixture")
+    def test_native_vace_preprocessing_keeps_all_six_conditioned_intervals(self):
+        import torch
+        from diffusers import WanVACEPipeline
+        from diffusers.video_processor import VideoProcessor
+
+        args, _ = comparison.fixture_arguments(os.environ["SLOP_VACE_NATIVE_CPU_FIXTURE"])
+        pipeline = SimpleNamespace(vae_scale_factor_spatial=8, vae_scale_factor_temporal=4,
+                                   transformer=SimpleNamespace(config=SimpleNamespace(patch_size=(1, 2, 2))),
+                                   video_processor=VideoProcessor(vae_scale_factor=8))
+        with torch.no_grad():
+            video, mask, references = WanVACEPipeline.preprocess_conditions(
+                pipeline, video=args["video"], mask=args["mask"], height=512, width=512, num_frames=81,
+                device=torch.device("cpu"), dtype=torch.float32,
+            )
+            self.assertEqual(tuple(video.shape), (1, 3, 81, 512, 512))
+            self.assertEqual(references, [[]])
+            del video
+            native_mask = WanVACEPipeline.prepare_masks(pipeline, mask, references)
+            # Contrast the original, single-frame hint masks on the same input.
+            for index in range(81):
+                if index not in comparison.GROUND + comparison.APEX:
+                    mask[:, :, index].fill_(1)
+            single = WanVACEPipeline.prepare_masks(pipeline, mask, references)
+            self.assertEqual((single[0].amin(dim=(0, 2, 3)) == 0).nonzero().flatten().tolist(), [10, 13])
+        self.assertEqual(tuple(native_mask.shape), (1, 64, 21, 64, 64))
+        self.assertEqual((native_mask[0].amin(dim=(0, 2, 3)) == 0).nonzero().flatten().tolist(), [0, 3, 6, 10, 13, 20])
+        self.assertEqual((native_mask[0].amax(dim=(0, 2, 3)) == 0).nonzero().flatten().tolist(), [0, 6, 13, 20])

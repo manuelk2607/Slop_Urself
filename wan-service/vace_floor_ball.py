@@ -24,6 +24,7 @@ STEPS = 30
 GUIDANCE = 5.0
 GROUND = (0, 24, 52, 80)
 APEX = (12, 40)
+ANCHOR_PADDING = 1
 
 
 def _read_fixture(path):
@@ -80,9 +81,11 @@ def fixture_arguments(path):
     preserve = Image.new("L", SIZE, 0)
     frames, masks = [], []
     for frame in range(FRAMES):
-        if frame in GROUND:
+        # VACE downsamples 81 masks to 21 temporal samples. A one-frame
+        # margin retains the nearest sample even at the start and end.
+        if any(abs(frame - anchor) <= ANCHOR_PADDING for anchor in GROUND):
             image, mask = ground, preserve
-        elif frame in APEX:
+        elif any(abs(frame - anchor) <= ANCHOR_PADDING for anchor in APEX):
             image, mask = apex, apex_mask
         else:
             image, mask = empty, generate
@@ -168,7 +171,8 @@ def review_inputs(path, output_directory):
         "sourceSha256": FIXTURE_HASH, "promptSha256": sha256(PROMPT.encode()).hexdigest(),
         "model": MODEL, "revision": REVISION, "snapshotBytes": sum(entry["bytes"] for entry in inventory["files"]),
         "frames": FRAMES, "fps": FPS, "steps": STEPS, "guidance": GUIDANCE,
-        "groundFrames": GROUND, "apexFrames": APEX, "liftPixels": lift, "inferenceCalls": 0,
+        "groundFrames": GROUND, "apexFrames": APEX, "anchorPaddingFrames": ANCHOR_PADDING,
+        "liftPixels": lift, "inferenceCalls": 0,
     }
     (output / "conditioning.json").write_text(json.dumps(evidence, indent=2) + "\n")
     return evidence

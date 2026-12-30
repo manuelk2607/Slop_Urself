@@ -217,3 +217,9 @@ Der Adapter besitzt keinen HTTP-Einstieg. Ein künftiger befristeter
 Prüfpfad muss weiterhin die identischen Eingaben moderieren, ein persönliches
 Gratis-Kontingent für genau einen Auftrag bestätigen und die Ausgabe vor
 der Wiedergabe prüfen. Die vorbereiteten Anker belegen keine Modellqualität.
+
+Die native Maskenverarbeitung von Diffusers 0.42.1 reduziert 81 Zeitpunkte
+auf 21. Bei Einzelbildern bleiben nur die Positionen 10 und 13 im Masken-
+Tensor erhalten. Mit je einem Nachbarbild davor und danach sind es 0, 3,
+6, 10, 13 und 20. Der CPU-Test mit SLOP_VACE_NATIVE_CPU_FIXTURE prüft beide
+Fälle am freigegebenen PNG ohne Gewichte. Das betrifft nur den VACE-Versuch.
