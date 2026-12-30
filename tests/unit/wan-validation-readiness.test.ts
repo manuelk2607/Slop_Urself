@@ -71,3 +71,11 @@ test('the 36-step floor-ball comparison rejects the former runtime recipe', () =
     assert.throws(() => wanHealthReady(comparison, LOW_FLOW_PAIR_APPROVAL, false), /recipe/);
     assert.equal(wanHealthReady(comparison, FLOOR_BALL_APPROVAL, false), true);
 });
+
+import { VACE } from '../../src/ai/vace-comparison';
+test('VACE readiness pins model and native cadence independently of the encoded clip', () => {
+    const health = {...active,revision:VACE.revision,recipe:{inferenceScheduler:'UniPCMultistepScheduler',inferenceFlowShift:3,guidanceScale:5,steps:30,frames:81,fps:16}};
+    assert.equal(wanHealthReady(health,VACE.approval,false),true);
+    assert.throws(()=>wanHealthReady(active,VACE.approval,false));
+    assert.throws(()=>wanHealthReady({...health,recipe:{...health.recipe,fps:24}},VACE.approval,false));
+});

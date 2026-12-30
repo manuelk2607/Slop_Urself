@@ -1,3 +1,4 @@
+import { VACE } from '../src/ai/vace-comparison.js';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { OFFICIAL_WAN_MODEL } from '../src/ai/official-producer.js';
 import { OFFICIAL_WAN_STEPS } from '../src/ai/providers.js';
@@ -51,7 +52,12 @@ export function wanRuntimeReady(runtime: WanRuntime | undefined, revision: strin
 
 export function wanHealthReady(health: WanHealth | null, approval: ValidationCampaign['operatorApproval'], preparation: boolean) {
     if (health?.modelLoaded !== true) return false;
-    if (health.revision !== OFFICIAL_WAN_MODEL.revision) throw new Error('The active runtime does not use the fixed Wan model');
+    if (health.revision !== (approval === VACE.approval ? VACE.revision : OFFICIAL_WAN_MODEL.revision)) throw new Error('The active runtime does not use the fixed Wan model');
+    if (approval === VACE.approval) {
+        const r = health.recipe;
+        if (r?.inferenceScheduler !== 'UniPCMultistepScheduler' || r.inferenceFlowShift !== 3 || r.steps !== VACE.steps
+            || r.guidanceScale !== 5 || r.frames !== 81 || r.fps !== 16) throw new Error('Unexpected VACE recipe');
+    }
     const floorBall = approval === FLOOR_BALL_APPROVAL;
     const lowFlow = floorBall || approval === LOW_FLOW_PAIR_APPROVAL;
     const dpm = lowFlow || approval === DPM_BALL_APPROVAL;

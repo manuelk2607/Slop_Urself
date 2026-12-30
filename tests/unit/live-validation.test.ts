@@ -485,3 +485,44 @@ test('paired validation observes the two personal quota balances once, independe
         assert.equal(emitted.includes(member.subject), false);
     }
 });
+
+import { VACE } from '../../src/ai/vace-comparison';
+import { requireControlledWan, vaceComparisonPermit } from '../../src/ai/official-producer';
+import { buildProviderValues } from '../../src/ai/generation';
+import { normalizeImage } from '../../src/security/images';
+test('VACE requires branded two-profile scope and selects a single creator', () => {
+    const c: ValidationCampaign = {...campaign(), operatorApproval:VACE.approval,room:'approved-pair'};
+    const config = validationConfig(env(c), 'AB12', undefined, c.members);
+    assert.ok(validationScope(config));
+    assert.deepEqual(validationJobs(c), [{...c.members[0], ...FLOOR_BALL}]);
+    assert.doesNotThrow(() => requireControlledWan(config));
+    assert.throws(() => requireControlledWan({...config, WAN_SPACE_REVISION:'f'.repeat(40)}));
+    assert.throws(() => requireControlledWan(JSON.parse(JSON.stringify(config))));
+    assert.equal(buildProviderValues('wan22-official', FLOOR_BALL.prompt, null, config).steps, 30);
+    assert.equal(validationScope(validationConfig(env(c),'AB12',undefined,c.members.slice(1))), undefined);
+});
+test('VACE normalized PNG permit binds the campaign and survives exactly one Services claim', {skip:!process.env.SLOP_VACE_REVIEWED_FIXTURE}, async t => {
+    const c: ValidationCampaign = {...campaign(),operatorApproval:VACE.approval,room:'approved-pair'};
+    const base=env(c), storage=store(), id=crypto.randomUUID(), member=c.members[0];
+    const png=await normalizeImage('data:image/png;base64,'+await readFile(process.env.SLOP_VACE_REVIEWED_FIXTURE!, 'base64'));
+    const bytes=Buffer.from(png.split(',')[1],'base64'), prompt=buildVideoPrompt(FLOOR_BALL.prompt);
+    const token=await vaceComparisonPermit(secret,c.id,id,member.subject,bytes,prompt);
+    const request=(permit:string)=>new Request('https://game.test/api/producer/claim',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({permit})});
+    const claim=async (permit:string)=>{
+        const service=new ServiceDurableObject({storage} as never,base as never);
+        const result=await service.fetch(new Request('https://internal/security/producer/claim',{method:'POST',body:JSON.stringify({permit})}));
+        if(!result.ok)throw Error('rejected');
+    };
+    const ledger=new ValidationLedger(storage,c);
+    t.mock.method(globalThis,'fetch',async()=>Response.json({scopedReady:true,validationScope:c.id,qualifiedForGeneralUse:false,modelVersion:c.moderatorVersion}));
+    assert.equal((await producerClaimResponse(request(token),base,claim,true)).status,503);
+    await ledger.admit({jobId:id,...member,roomCode:'AB12',pixelSha256:FLOOR_BALL.pixelSha256,imageSha256:await digest(bytes),promptSha256:await digest(prompt),seed:1});
+    for(const wrong of [await vaceComparisonPermit(secret,crypto.randomUUID(),id,member.subject,bytes,prompt),
+        await vaceComparisonPermit(secret,c.id,id,c.members[1].subject,bytes,prompt),
+        await officialPermit(secret,member.subject,bytes,prompt,1,Date.now(),id)]) {
+        assert.equal((await producerClaimResponse(request(wrong),base,claim,true)).status,503);
+        await assert.rejects(claim(wrong));
+    }
+    assert.equal((await producerClaimResponse(request(token),base,claim,true)).status,201);
+    assert.equal((await producerClaimResponse(request(token),base,claim,true)).status,503);
+});

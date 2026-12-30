@@ -1,10 +1,15 @@
+import { validationScope, type ValidationConfig } from '../security/live-validation';
+import { VACE } from './vace-comparison';
 import { imagePixelDigest } from '../security/images';
 import { approvedProvider, ProviderTrustError } from './provider-trust';
 import { OFFICIAL_WAN_STEPS, type ProviderConfig } from './providers';
 import { controlledSpaceOrigin } from './personal-headers';
 export const OFFICIAL_WAN_MODEL = { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } as const;
 export function requireOfficialRecipe(config: ProviderConfig & { WAN_PRODUCER_SECRET?: string }) {
-    if (config.WAN_MODEL_ID !== OFFICIAL_WAN_MODEL.id || config.WAN_MODEL_REVISION !== OFFICIAL_WAN_MODEL.revision
+    const comparison = validationScope(config as ValidationConfig)?.campaign.operatorApproval === VACE.approval;
+    const model = comparison ? VACE : OFFICIAL_WAN_MODEL;
+    if (comparison && (config.WAN_SPACE_REVISION !== VACE.spaceRevision || config.WAN_SPACE_ID !== 'Manuel2607/SlopUrself-Wan22-Validated')) throw new ProviderTrustError();
+    if (config.WAN_MODEL_ID !== model.id || config.WAN_MODEL_REVISION !== model.revision
         || !config.WAN_PRODUCER_SECRET || config.WAN_PRODUCER_SECRET.length < 32 || config.WAN_PRODUCER_SECRET.length > 4096) throw new ProviderTrustError();
 }
 export function requireControlledWan(config: ProviderConfig) {
@@ -47,12 +52,12 @@ export async function vaceComparisonPermit(secret: string, campaign: string, id:
     let raw = '';
     for (let i = 0; i < image.length; i += 8192) raw += String.fromCharCode(...image.subarray(i, i + 8192));
     const pixelSha256 = await imagePixelDigest('data:image/png;base64,' + btoa(raw), {width:640,height:640});
-    if (pixelSha256 !== 'a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe'
-        || promptSha256 !== '6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd') throw new ProviderTrustError();
+    if (pixelSha256 !== VACE.pixelSha256
+        || promptSha256 !== VACE.promptSha256) throw new ProviderTrustError();
     return signPermit(secret, { id, campaign, subject, imageSha256, promptSha256, pixelSha256,
-        modelId: 'Wan-AI/Wan2.1-VACE-1.3B-diffusers', modelRevision: 'ec4d2cb062b548996b179d493fdd05340de702a1',
-        conditioningSha256: 'adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204',
-        seed: 1, steps: 30, expiresAt: Math.floor(now / 1000) + 120 });
+        modelId: VACE.id, modelRevision: VACE.revision,
+        conditioningSha256: VACE.conditioningSha256,
+        seed: 1, steps: VACE.steps, expiresAt: Math.floor(now / 1000) + 120 });
 }
 
 async function signPermit(secret: string, body: object) {

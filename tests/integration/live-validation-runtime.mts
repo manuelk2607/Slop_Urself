@@ -1,3 +1,4 @@
+import { VACE } from '../../src/ai/vace-comparison';
 import assert from 'node:assert/strict';
 import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -11,10 +12,12 @@ const guidanceBall = process.argv.includes('--guidance-ball');
 const dpmBall = process.argv.includes('--dpm-ball');
 const lowFlowPair = process.argv.includes('--low-flow-pair');
 const floorImagePath = process.argv.find(arg => arg.startsWith('--floor-ball='))?.slice('--floor-ball='.length);
+const vace = process.argv.includes('--vace');
+if (vace && !floorImagePath) throw Error('VACE requires the reviewed floor-ball input');
 const singleBall = Boolean(floorImagePath) || guidanceBall || dpmBall || process.argv.includes('--single-ball');
 const accountA = crypto.randomUUID(), accountB = crypto.randomUUID(), jobA = crypto.randomUUID(), jobB = crypto.randomUUID();
 const campaign: ValidationCampaign = { id: crypto.randomUUID(), room: 'approved-pair', approvedAt: Date.now(), expiresAt: Date.now() + 3600_000,
-    operatorApproval: floorImagePath ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
+    operatorApproval: vace ? VACE.approval : floorImagePath ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : singleBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02',
     members: [{ accountId: accountA, subject: 'fixture-a' }, { accountId: accountB, subject: 'fixture-b' }],
     moderatorUrl: 'https://isolated-fixture.z1.trycloudflare.com/jobs/validate', moderatorVersion: 'a'.repeat(64) };
 const images = await Promise.all(['ball', 'cube'].map(async name => `data:image/png;base64,${(await readFile(`tests/fixtures/live-validation/${name}.png`)).toString('base64')}`));
@@ -122,7 +125,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         runtime: { sha: mode === 'drift' ? retiredProducerRevision : producerRevision }
     });
     if (path === '/gradio_api/info') return Response.json({ named_endpoints: { '/generate_video': { parameters: ['input_image', 'prompt', 'seed', 'steps', 'duration_seconds', 'permit'].map(parameter_name => ({ parameter_name, type: {} })) } } }, { headers: { 'x-proxied-replica': 'wan-fixture' } });
-    if (path === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
+    if (path === '/config') return Response.json({ dependencies: [{ id: 0, api_name: 'generate_video' }], slop_model: vace ? {id:VACE.id, revision:VACE.revision} : { id: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', revision: 'b8fff7315c768468a5333511427288870b2e9635' } });
     if (path === '/identity') return Response.json({ personalIdentityVerified: true, proxySubjectMatches: false,
         testTransportVerified: mode !== 'proxy-unbound', proxyClaimKeys: ['user'], billingVerified: false, gpuCalls: 0 });
     if (path === '/gradio_api/upload') { uploaded = true; return Response.json(['/tmp/fixture/input.png']); }
@@ -130,7 +133,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
         const body = await request.json() as { data: unknown[]; session_hash: string }; joins.push(subject);
         assert.deepEqual(body.data[0], { path: '/tmp/fixture/input.png', orig_name: 'input.png', mime_type: 'image/png' });
         assert.equal(body.data[1], buildVideoPrompt(validationJobs(campaign).find(fixture => fixture.subject === subject)!.prompt));
-        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], OFFICIAL_WAN_STEPS); assert.equal(body.data[4], 5);
+        assert.equal(body.data[2], subject === 'fixture-a' ? 1 : 2); assert.equal(body.data[3], vace ? VACE.steps : OFFICIAL_WAN_STEPS); assert.equal(body.data[4], 5);
         const claim = await runtime.dispatchFetch('https://game.test/api/producer/claim', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ permit: body.data[5] }) });
         if (claim.status !== 201) return Response.json({}, { status: 503 });
         allocations.push(subject); queued.set(body.session_hash, subject);

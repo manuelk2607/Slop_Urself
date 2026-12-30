@@ -1,3 +1,4 @@
+import { VACE } from '../src/ai/vace-comparison.js';
 import { createHash } from 'node:crypto';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
@@ -39,7 +40,7 @@ const visible = (page: Page, selector: string, timeout = 20_000) =>
     page.locator(selector).waitFor({ state: 'visible', timeout });
 
 export async function reviewedBall(campaign: ValidationCampaign, path?: string) {
-    const floor = campaign.operatorApproval === FLOOR_BALL_APPROVAL;
+    const floor = (campaign.operatorApproval === VACE.approval || campaign.operatorApproval === FLOOR_BALL_APPROVAL);
     if (campaign.room !== 'approved-pair' || !floor && campaign.operatorApproval !== DPM_BALL_APPROVAL
         && campaign.operatorApproval !== GUIDANCE_BALL_APPROVAL) throw new CheckFailed('Expected the current approved single-ball campaign.');
     if (floor !== Boolean(path)) throw new CheckFailed('Only the floor-ball campaign requires an explicit reviewed image.');
@@ -73,7 +74,7 @@ async function run() {
         throw new CheckFailed('Expected a controlled private campaign file.');
     const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
     if (!campaign) throw new CheckFailed('Expected an active reviewed campaign.');
-    const [creator, observer] = campaign.operatorApproval === FLOOR_BALL_APPROVAL
+    const [creator, observer] = (campaign.operatorApproval === VACE.approval || campaign.operatorApproval === FLOOR_BALL_APPROVAL)
         ? [secondProfile, firstProfile]
         : [firstProfile, secondProfile];
     const directory = dirname(file);
@@ -154,7 +155,7 @@ async function run() {
             if (trigger === 'STOP') return;
             const requested = releaseId(/^START ([a-f0-9-]{36})$/.exec(trigger)?.[1]);
             if (!requested) continue;
-            if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) {
+            if ((campaign.operatorApproval === VACE.approval || campaign.operatorApproval === FLOOR_BALL_APPROVAL)) {
                 const source = await readFile(file, 'utf8');
                 const stage = await readFile(resolve(directory, 'worker-staging.json'), 'utf8').then(JSON.parse).catch(() => undefined);
                 if (!floorBallWorkerReady(campaign, source, stage, requested)) {

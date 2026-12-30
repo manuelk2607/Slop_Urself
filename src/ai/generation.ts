@@ -1,3 +1,4 @@
+import { VACE } from './vace-comparison';
 import { fetchGpuQuota, requireFreeValidationBudget } from './quota';
 import { preparedImageSize } from './images';
 import { validateImage } from './image-input';
@@ -9,7 +10,7 @@ import { GradioProviderError as AiProviderError, isGradioEventId, readQueueResul
 import { logAiEvent, type AiTelemetry } from './telemetry';
 import { AI_JOB_MAX_AGE_MS, type AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
-import { officialPermit, requireControlledWan, validationTransportPermit } from './official-producer';
+import { vaceComparisonPermit, officialPermit, requireControlledWan, validationTransportPermit } from './official-producer';
 import { validationScope, validationMember, validationInput } from '../security/live-validation';
 import { personalHfHeaders } from './personal-headers';
 import { probePersonalProxy } from './personal-proxy';
@@ -116,7 +117,7 @@ export function parseServerSentResult(body: string): { data: unknown[] } {
 export function buildProviderValues(provider: Provider, prompt: string, image: unknown, config: AiConfig): Record<string, unknown> {
     const seed = Math.floor(Math.random() * 2_147_483_647);
     const duration = videoDuration(config);
-    if (provider === 'wan22-official') return { input_image: image, prompt: buildVideoPrompt(prompt), seed, steps: providerSteps(provider), duration_seconds: 5, permit: '' };
+    if (provider === 'wan22-official') return { input_image: image, prompt: buildVideoPrompt(prompt), seed, steps: validationScope(config)?.campaign.operatorApproval === VACE.approval ? VACE.steps : providerSteps(provider), duration_seconds: 5, permit: '' };
     if (provider === 'ltx') return {
         prompt: buildVideoPrompt(prompt), negative_prompt: VIDEO_NEGATIVE_PROMPT,
         input_image_filepath: image, input_video_filepath: null,
@@ -247,7 +248,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         let job: AiJob | undefined;
         let stage: NonNullable<AiTelemetry['stage']> = 'quota';
         const startedAt = Date.now();
-        logAiEvent('attempt', { ...lifecycle.context, provider, attempt, steps: providerSteps(provider), durationSeconds: videoDuration(config) });
+        logAiEvent('attempt', { ...lifecycle.context, provider, attempt, steps: validation?.campaign.operatorApproval === VACE.approval ? VACE.steps : providerSteps(provider), durationSeconds: videoDuration(config) });
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 180_000);
         try {
@@ -301,7 +302,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
                 } else if (!proof.proxySubjectMatches) throw new ProviderTrustError();
             }
             await allowAttempt?.(needed);
-            progress(`${providerName(provider)} erstellt das Video...`, 'preparing');
+            progress(`${validation?.campaign.operatorApproval === VACE.approval ? "Wan VACE" : providerName(provider)} erstellt das Video...`, 'preparing');
             const bytes = Uint8Array.from(atob(image.base64), char => char.charCodeAt(0));
             const form = new FormData();
             const filename = `input.${image.mime.split('/')[1]}`;
@@ -318,7 +319,10 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             const file = official ? uploadedImage : { ...uploadedImage, meta: { _type: 'gradio.FileData' } };
             const values = buildProviderValues(provider, prompt, file, config);
             if (validation) values.seed = validationMember(validation, validation.accountId).seed;
-            if (provider === 'wan22-official') values.permit = await officialPermit(config.WAN_PRODUCER_SECRET!, subject!, bytes, String(values.prompt), Number(values.seed), Date.now(), validation?.jobId);
+            if (validation?.campaign.operatorApproval === VACE.approval) {
+                if (!validation.jobId || !subject || provider !== 'wan22-official') throw new ProviderTrustError();
+                values.permit = await vaceComparisonPermit(config.WAN_PRODUCER_SECRET!, validation.campaign.id, validation.jobId, subject, bytes, String(values.prompt));
+            } else if (provider === 'wan22-official') values.permit = await officialPermit(config.WAN_PRODUCER_SECRET!, subject!, bytes, String(values.prompt), Number(values.seed), Date.now(), validation?.jobId);
             const data = orderProviderValues(parameters, values);
             if (validation) {
                 // A fresh quota check after the upload minimizes the window in
@@ -328,7 +332,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             job = { provider, providerIdentity, root, endpoint, submittedAt: Date.now(), status: 'submitting',
                 ...(queue ? { sessionHash: crypto.randomUUID() } : {}),
                 seed: Number(data[parameters.findIndex(p => p.parameter_name === 'seed')]) || 0,
-                steps: providerSteps(provider), durationSeconds: videoDuration(config) };
+                steps: validation?.campaign.operatorApproval === VACE.approval ? VACE.steps : providerSteps(provider), durationSeconds: videoDuration(config) };
             await lifecycle.saveJob?.(job);
             stage = 'submit';
             const started = await boundedJson(await get(`${root}/gradio_api/${queue ? 'queue/join' : `call${endpoint}`}`, {

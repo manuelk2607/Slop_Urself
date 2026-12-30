@@ -1,3 +1,4 @@
+import { VACE } from '../ai/vace-comparison';
 import { imagePixelDigest } from './images';
 import { buildVideoPrompt } from '../shared/video-prompt';
 import type { AiConfig } from '../ai/generation';
@@ -30,7 +31,7 @@ const FLOOR_BALL_PRODUCER_REVISION = 'e8a9814099e2bd366085d54c179a2400a86c9079';
 export interface ValidationMember { accountId: string; subject: string }
 export interface ValidationCampaign {
     id: string; room: string; approvedAt: number; expiresAt: number;
-    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL | typeof DPM_BALL_APPROVAL | typeof LOW_FLOW_PAIR_APPROVAL | typeof FLOOR_BALL_APPROVAL;
+    operatorApproval: 'fixed-pair-approved-2026-11-02' | typeof SINGLE_BALL_APPROVAL | typeof GUIDANCE_BALL_APPROVAL | typeof DPM_BALL_APPROVAL | typeof LOW_FLOW_PAIR_APPROVAL | typeof FLOOR_BALL_APPROVAL | typeof VACE.approval;
     members: [ValidationMember, ValidationMember];
     moderatorUrl: string; moderatorVersion: string;
 }
@@ -49,8 +50,8 @@ export function parseValidationCampaign(value: string | undefined, now = Date.no
         if (value.length > 4096) return;
         const c = JSON.parse(value) as ValidationCampaign, url = new URL(c.moderatorUrl);
         if (!uuid(c.id) || (c.room !== 'approved-pair' && (typeof c.room !== 'string' || !/^[A-Z0-9]{4}$/.test(c.room)))
-            || !(['fixed-pair-approved-2026-11-02', SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL] as const).includes(c.operatorApproval)
-            || ((c.operatorApproval === LOW_FLOW_PAIR_APPROVAL || c.operatorApproval === FLOOR_BALL_APPROVAL) && c.room !== 'approved-pair')
+            || !(['fixed-pair-approved-2026-11-02', SINGLE_BALL_APPROVAL, GUIDANCE_BALL_APPROVAL, DPM_BALL_APPROVAL, LOW_FLOW_PAIR_APPROVAL, FLOOR_BALL_APPROVAL, VACE.approval] as const).includes(c.operatorApproval)
+            || ((c.operatorApproval === LOW_FLOW_PAIR_APPROVAL || c.operatorApproval === FLOOR_BALL_APPROVAL || c.operatorApproval === VACE.approval) && c.room !== 'approved-pair')
             || !Number.isSafeInteger(c.approvedAt) || !Number.isSafeInteger(c.expiresAt) || c.approvedAt > now
             || c.expiresAt <= now || c.expiresAt > c.approvedAt + 6 * 60 * 60_000
             || url.protocol !== 'https:' || !/^[a-z0-9-]+(?:\.z1)?\.trycloudflare\.com$/.test(url.hostname)
@@ -69,6 +70,7 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
 export function validationProducerRevision(campaign: ValidationCampaign) {
+    if (campaign.operatorApproval === VACE.approval) return VACE.spaceRevision;
     if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) return FLOOR_BALL_PRODUCER_REVISION;
     if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL) return LOW_FLOW_PRODUCER_REVISION;
     if (campaign.operatorApproval === DPM_BALL_APPROVAL) return DPM_PRODUCER_REVISION;
@@ -104,7 +106,7 @@ export function validationConfig<T extends AiConfig & ValidationConfig>(env: T, 
     return { ...env, liveValidation: scope, AI_PROVIDER: 'wan22-official', AI_PROVIDER_CHAIN: 'wan22-official',
         AI_GPU_SECONDS_PER_ROUND: '120', AI_ROUND_LIMIT: '1', LTX_DURATION: '5', AI_IMAGE_PROFILE: 'bounded',
         WAN_SPACE_ID: 'Manuel2607/SlopUrself-Wan22-Validated', WAN_SPACE_REVISION: validationProducerRevision(campaign),
-        WAN_MODEL_ID: 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', WAN_MODEL_REVISION: 'b8fff7315c768468a5333511427288870b2e9635',
+        WAN_MODEL_ID: campaign.operatorApproval === VACE.approval ? VACE.id : 'Wan-AI/Wan2.2-TI2V-5B-Diffusers', WAN_MODEL_REVISION: campaign.operatorApproval === VACE.approval ? VACE.revision : 'b8fff7315c768468a5333511427288870b2e9635',
         // Only the dedicated credential may be sent to a campaign gateway.
         MODERATION_URL: campaign.moderatorUrl, MODERATION_SECRET: env.LIVE_VALIDATION_MODERATION_SECRET,
         MODERATION_MODEL_VERSION: campaign.moderatorVersion, MODERATION_POLICY_VERSION: 'slop-content-2026-10-25-v1' };
@@ -115,7 +117,7 @@ export function validationMember(scope: ValidationScope, accountId: string | und
     return { ...scope.campaign.members[index], ...VALIDATION_PAIR[index] };
 }
 export function validationJobs(campaign: ValidationCampaign) {
-    if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) return [{ ...campaign.members[0], ...FLOOR_BALL }];
+    if (campaign.operatorApproval === FLOOR_BALL_APPROVAL || campaign.operatorApproval === VACE.approval) return [{ ...campaign.members[0], ...FLOOR_BALL }];
     if (campaign.operatorApproval === LOW_FLOW_PAIR_APPROVAL)
         return campaign.members.map((member, index) => ({ ...member, ...LOW_FLOW_PAIR[index] }));
     return campaign.operatorApproval === 'fixed-pair-approved-2026-11-02'

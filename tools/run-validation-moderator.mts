@@ -1,3 +1,4 @@
+import { VACE } from '../src/ai/vace-comparison.js';
 import { readFile, writeFile, mkdir, appendFile } from 'node:fs/promises';
 import { basename, dirname, resolve, join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -16,7 +17,9 @@ const baselineBall = process.argv.includes('--serve-approved-single-ball');
 const guidanceBall = process.argv.includes('--serve-approved-ball-guidance');
 const dpmBall = process.argv.includes('--serve-approved-ball-dpm');
 const lowFlowPair = process.argv.includes('--serve-approved-low-flow-pair');
-const floorBall = process.argv.includes('--serve-approved-floor-ball');
+const vace = process.argv.includes('--serve-approved-vace');
+if (vace && process.argv.includes('--serve-approved-floor-ball')) throw Error('Select exactly one comparison');
+const floorBall = vace || process.argv.includes('--serve-approved-floor-ball');
 const singleBall = baselineBall || guidanceBall || dpmBall;
 const selectedScopes = [serve, baselineBall, guidanceBall, dpmBall, lowFlowPair, floorBall].filter(Boolean).length;
 if (selectedScopes > 1 || (!verifyOnly && selectedScopes !== 1)) throw Error('Select exactly one bounded validation scope');
@@ -70,7 +73,7 @@ if (verifyOnly) {
 const arg = process.argv.indexOf('--campaign'), file = resolve(process.argv[arg + 1] || '');
 if (arg < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected a controlled local campaign file');
 const campaign = parseValidationCampaign(await readFile(file, 'utf8'));
-const requiredApproval = floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : baselineBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
+const requiredApproval = vace ? VACE.approval : floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpmBall ? DPM_BALL_APPROVAL : guidanceBall ? GUIDANCE_BALL_APPROVAL : baselineBall ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
 if (!campaign || campaign.operatorApproval !== requiredApproval)
     throw Error('Recorded exact operator approval required');
 const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, seed }) => ({
@@ -79,7 +82,7 @@ const cases = validationJobs(campaign).map(({ accountId, pixelSha256, prompt, se
 const version = createHash('sha256').update(base).update(await readFile('moderation-service/src/live-validation.ts'))
     .update(await readFile('moderation-service/src/quota-observation.ts'))
     .update(await readFile('moderation-service/src/fixture-ball-motion.ts'))
-    .update(await readFile('src/security/live-validation.ts')).update(evidence)
+    .update(await readFile('src/security/live-validation.ts')).update(vace ? await readFile('src/ai/vace-comparison.ts') : '').update(evidence)
     .update(JSON.stringify({ id: campaign.id, members: campaign.members, operatorApproval: campaign.operatorApproval, expiresAt: campaign.expiresAt })).digest('hex');
 const envFile = process.env.SLOP_PREFLIGHT_ENV_FILE || '.env.local';
 const env = dotenv.parse(await readFile(envFile));

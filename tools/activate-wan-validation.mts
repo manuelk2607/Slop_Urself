@@ -1,3 +1,4 @@
+import { VACE } from '../src/ai/vace-comparison.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve, dirname } from 'node:path';
 import dotenv from 'dotenv';
@@ -12,9 +13,10 @@ const ball = process.argv.includes('--activate-approved-one-ball-window');
 const guidance = process.argv.includes('--activate-approved-ball-guidance-window');
 const dpm = process.argv.includes('--activate-approved-ball-dpm-window');
 const lowFlowPair = process.argv.includes('--activate-approved-low-flow-pair-window');
+const vace = process.argv.includes('--activate-approved-vace-window');
 const floorBall = process.argv.includes('--activate-approved-floor-ball-window');
 const resume = process.argv.includes('--resume-acknowledged-activation');
-if ([pair, ball, guidance, dpm, lowFlowPair, floorBall].filter(Boolean).length !== 1) throw Error('Explicit bounded free validation approval required');
+if ([pair, ball, guidance, dpm, lowFlowPair, floorBall, vace].filter(Boolean).length !== 1) throw Error('Explicit bounded free validation approval required');
 const flag = process.argv.indexOf('--campaign'), file = resolve(process.argv[flag + 1] || '');
 if (flag < 0 || !file.startsWith(resolve('.local/live-validation') + '/') || !file.endsWith('/campaign.json')) throw Error('Expected the reviewed local campaign file');
 const rollbackFlag = process.argv.indexOf('--rollback-release');
@@ -22,7 +24,7 @@ const rollbackRelease = releaseId(rollbackFlag < 0 ? undefined : process.argv[ro
 if (!rollbackRelease || rollbackRelease.length !== 36) throw Error('Pass the reviewed Cloudflare Worker ID as --rollback-release');
 const source = await readFile(file, 'utf8');
 const campaign = parseValidationCampaign(source);
-const requiredApproval = floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpm ? DPM_BALL_APPROVAL : guidance ? GUIDANCE_BALL_APPROVAL : ball ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
+const requiredApproval = vace ? VACE.approval : floorBall ? FLOOR_BALL_APPROVAL : lowFlowPair ? LOW_FLOW_PAIR_APPROVAL : dpm ? DPM_BALL_APPROVAL : guidance ? GUIDANCE_BALL_APPROVAL : ball ? SINGLE_BALL_APPROVAL : 'fixed-pair-approved-2026-11-02';
 if (!campaign || campaign.operatorApproval !== requiredApproval)
     throw Error('Invalid, expired or mismatched approval');
 const maximumVideos = validationJobs(campaign).length;

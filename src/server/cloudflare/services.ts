@@ -106,7 +106,7 @@ export class ServiceDurableObject {
             const blocked = blockedGenerationCapacity(config, data.players || 1);
             if (path === '/security/producer/claim') {
                 if (campaign && ledger) {
-                    const permit = await verifyProducerPermit(data.permit, this.env.WAN_PRODUCER_SECRET);
+                    const permit = await verifyProducerPermit(data.permit, this.env.WAN_PRODUCER_SECRET, Date.now(), campaign);
                     await ledger.claim(permit, async () => {
                         // A lobby check can be stale by the time Wan leaves its queue.
                         // Leave time in the producer's ten-second callback deadline.

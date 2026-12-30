@@ -1,11 +1,12 @@
+import { VACE } from '../ai/vace-comparison';
 import { OFFICIAL_WAN_STEPS } from '../ai/providers';
 import { OFFICIAL_WAN_MODEL } from '../ai/official-producer';
 import { generationSafetyReady, type ModerationConfig } from './moderation';
 import { boundedJson } from '../server/body';
-import { configuredValidationCampaign } from './live-validation';
+import { configuredValidationCampaign, type ValidationCampaign } from './live-validation';
 interface ClaimsStorage { get<T>(key: string): Promise<T | undefined>; put(key: string, value: unknown): Promise<void> }
 export interface Permit { id: string; expiresAt: number; subject: string; imageSha256: string; promptSha256: string; seed: number }
-export async function verifyProducerPermit(token: unknown, secret: string | undefined, now = Date.now()): Promise<Permit> {
+export async function verifyProducerPermit(token: unknown, secret: string | undefined, now = Date.now(), campaign?: ValidationCampaign): Promise<Permit> {
     if (typeof token !== 'string' || token.length > 4096 || !secret || secret.length < 32) throw new Error('Invalid producer permit');
     const match = /^([A-Za-z0-9_-]+)\.([a-f0-9]{64})$/.exec(token); if (!match) throw new Error('Invalid producer permit');
     const encoder = new TextEncoder(), key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
@@ -13,9 +14,15 @@ export async function verifyProducerPermit(token: unknown, secret: string | unde
     if (!await crypto.subtle.verify('HMAC', key, signature, encoder.encode(match[1]))) throw new Error('Invalid producer signature');
     const base64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
     const body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(base64), c => c.charCodeAt(0))));
-    if (!body || !/^[a-f0-9-]{36}$/.test(body.id) || body.modelId !== OFFICIAL_WAN_MODEL.id || body.modelRevision !== OFFICIAL_WAN_MODEL.revision
+    const comparison = campaign?.operatorApproval === VACE.approval;
+    const model = comparison ? VACE : OFFICIAL_WAN_MODEL;
+    if (comparison && (body?.campaign !== campaign.id || body.subject !== campaign.members[0].subject
+        || body.conditioningSha256 !== VACE.conditioningSha256 || body.pixelSha256 !== VACE.pixelSha256
+        || body.promptSha256 !== VACE.promptSha256 || body.seed !== 1 || campaign.expiresAt <= now || campaign.approvedAt > now))
+        throw new Error('Invalid comparison scope');
+    if (!body || !/^[a-f0-9-]{36}$/.test(body.id) || body.modelId !== model.id || body.modelRevision !== model.revision
         || !/^[A-Za-z0-9_-]{1,128}$/.test(body.subject) || !/^[a-f0-9]{64}$/.test(body.imageSha256) || !/^[a-f0-9]{64}$/.test(body.promptSha256)
-        || !Number.isInteger(body.seed) || body.seed < 0 || body.seed >= 2 ** 31 || body.steps !== OFFICIAL_WAN_STEPS
+        || !Number.isInteger(body.seed) || body.seed < 0 || body.seed >= 2 ** 31 || body.steps !== (comparison ? VACE.steps : OFFICIAL_WAN_STEPS)
         || !Number.isInteger(body.expiresAt) || body.expiresAt * 1000 <= now || body.expiresAt * 1000 > now + 300_000) throw new Error('Invalid producer scope');
     return { id: body.id, expiresAt: body.expiresAt, subject: body.subject, imageSha256: body.imageSha256, promptSha256: body.promptSha256, seed: body.seed };
 }
@@ -43,7 +50,7 @@ export async function producerClaimResponse(request: Request, config: Moderation
         if (!campaign) generationSafetyReady(config);
         if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json') throw new Error('Invalid content type');
         const body = await boundedJson(request, 8192) as { permit?: unknown };
-        const permit = await verifyProducerPermit(body?.permit, config.WAN_PRODUCER_SECRET);
+        const permit = await verifyProducerPermit(body?.permit, config.WAN_PRODUCER_SECRET, Date.now(), campaign);
         if (campaign && !campaign.members.some(m => m.subject === permit.subject)) throw new Error('Not an approved validation subject');
         await claim(body.permit as string);
         return new Response('{"claimed":true}', { status: 201, headers });
