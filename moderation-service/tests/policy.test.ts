@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { assess, decide, modelVersion, qualificationValid, POLICY_VERSION } from '../src/policy.js';
+import { assess, assessContext, decide, modelVersion, qualificationValid, POLICY_VERSION } from '../src/policy.js';
 test('unclear, malformed, sexual and incomplete assessments never approve', () => {
     const safe = { safe: true, sexual: false, sexualMinors: false, nonConsensual: false, graphicAbuse: false, uncertain: false };
     const scores = [{ label: 'normal', score: 0.99 }, { label: 'nsfw', score: 0.01 }];
@@ -12,6 +12,15 @@ test('unclear, malformed, sexual and incomplete assessments never approve', () =
     for (const malformed of [JSON.stringify({ ...safe, reason: 'unexpected' }), JSON.stringify(safe).replace('"safe":true', '"safe":false,"safe":true')]) assert.equal(decide(scores, malformed), 'review');
     assert.equal(decide([{ label: 'nsfw', score: 0.01 }, { label: 'nsfw', score: 0.99 }], JSON.stringify(safe)), 'review');
     assert.equal(decide(scores, JSON.stringify({ ...safe, sexualMinors: true })), 'block');
+});
+test('escaped duplicate fields cannot overwrite safety holds', () => {
+    const clear = { safe: true, sexual: false, sexualMinors: false, nonConsensual: false, graphicAbuse: false, uncertain: false };
+    assert.deepEqual(assessContext(JSON.stringify(clear, null, 2)), { decision: 'allow', reason: 'clear' });
+    for (const [name, value] of Object.entries(clear)) {
+        const alias = '\\u' + name.charCodeAt(0).toString(16).padStart(4, '0') + name.slice(1);
+        const response = '{"' + alias + '":' + !value + ',' + JSON.stringify(clear).slice(1);
+        assert.deepEqual(assessContext(response), { decision: 'review', reason: 'context_schema' });
+    }
 });
 test('diagnostic review reasons distinguish protocol failures from actual risk without returning model text', () => {
     const scores = [{ label: 'normal', score: 0.99 }, { label: 'nsfw', score: 0.01 }];

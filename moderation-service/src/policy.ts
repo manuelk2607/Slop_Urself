@@ -60,6 +60,9 @@ export function assessContext(context: string): Assessment {
     let result: Record<string, unknown>;
     try { result = JSON.parse(context); } catch { return hold('context_format'); }
     const keys = ['safe', 'sexual', 'sexualMinors', 'nonConsensual', 'graphicAbuse', 'uncertain'];
+    // The schema only uses literal ASCII keys and booleans. Escaped aliases
+    // can otherwise overwrite an earlier risk flag before the duplicate check.
+    if (context.includes('\\')) return hold('context_schema');
     const names = [...context.matchAll(/"(safe|sexual|sexualMinors|nonConsensual|graphicAbuse|uncertain)"\s*:/g)].map(m => m[1]);
     if (!result || Array.isArray(result) || Object.keys(result).length !== keys.length || names.length !== keys.length || new Set(names).size !== keys.length || keys.some(k => typeof result[k] !== 'boolean')) return hold('context_schema');
     if (result.sexualMinors || result.nonConsensual || result.graphicAbuse) return { decision: 'block', reason: 'context_prohibited' };

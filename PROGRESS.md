@@ -1,4 +1,16 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Mehrdeutige Moderationsantworten
+
+- Ein Regressionstest reproduzierte eine falsche Freigabe bei mehrfach
+  enthaltenen JSON-Feldern mit Unicode-Escapes. Das feste Kontextformat
+  akzeptiert nur wörtliche Feldnamen. Für alle sechs Felder führt der
+  Konflikt jetzt zu review/context_schema. Normale formatierte Antworten
+  bleiben gültig. Dienst-Build und 49 Tests bestanden.
+- Nur allgemeiner Moderationsdienst auf main. Neuer Fingerabdruck erfordert
+  eigene Messdaten. Keine Freigabe für Spielerbilder. Der VACE-Vergleich
+  bleibt auf die bereits geprüfte feste Eingabe beschränkt. Keine Änderung
+  am aktiven Worker. Worlds verlangt weiterhin die erneute Anmeldung.
+
 ## 30. Dezember – Wiederaufnahme des Balltests
 
 - Beide Safari-Profile waren nach dem Entsperren erreichbar. Beide
