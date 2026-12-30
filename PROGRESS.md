@@ -1,4 +1,35 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Privater VACE-Start
+
+- `codex/wan-vace-floor-anchors` remote bestätigt. `47dd74f` bindet das
+  Vergleichspermit an HF-Identität, Kampagne, Transportauftrag, Modell,
+  Revision, Seed, Schrittzahl, Bild-, Prompt- und Konditionierungsdigest.
+  TS → Python mit Originalmotiv lokal geprüft. Der normale Claim lehnt
+  dieses Permit absichtlich ab. Es gibt noch keinen aktiven GPU-Pfad dafür.
+- `ec6d244` ergänzt privaten Vorbereitungsstart und gesperrte Inferenz.
+  57 Producer-Tests und fünf gezielte Worker-/Permit-Tests bestanden.
+  Typprüfung der App und der drei Werkzeuge sowie Build bestanden.
+  [GitHub 52709984017](https://github.com/manuelk2607/Slop_Urself/actions/runs/52709984017)
+  Safety-CPU bestanden, beide Browserjobs laufen. Ältere Läufe 52708972465 und 52709302488 wurden durch Folgepushes abgelöst.
+- Privater HF-Test-Space `Manuel2607/SlopUrself-Wan22-GPU-Test` von
+  `3172be7f814084160c62ee55cc6411466b1dda1d` auf
+  `e809485f1f8296d889c175aceafc00d0197177e5` aktualisiert und einmal
+  gestartet, nur Vorbereitung, vorhandenes zero-a10g, temporärer Platz.
+  17/17 Dateien auf HF heruntergeladen und verifiziert, Ereignisse
+  public_snapshot_verified und native_model_initialized. RUNNING und
+  /healthz HTTP 200 mit modelLoaded=true, preparationOnly=true,
+  generationAvailable=false, Revision ec4d2cb062b548996b179d493fdd05340de702a1,
+  UniPC, Flow Shift 3, Guidance 5, 30 Schritte und 81 Frames bei 16 fps.
+  Kein lokaler Modelldownload, keine Inferenz. Der öffentliche Wan2.2-Space
+  und das Spiel bestätigen weiterhin gesperrte Generierung.
+- Nächster Schritt: gesonderten einmaligen VACE-Claim im Spielserver und
+  Aufruf im Producer verdrahten. Die private Vorbereitung bietet keinen
+  Aufruf für Spielerkonten. Vor Freigabe über den zugänglichen Test-Space
+  eine eigene feste Revision und Einzelkampagne prüfen. Normale Permits
+  und automatischer Modellwechsel sind ausgeschlossen. Persönliches
+  Gratislimit, Prüfung beider Eingabevarianten, Vorher-/Nachher-Belege
+  und Sichtprüfung der Ausgabe bleiben nötig. Kein erneuter Start der
+  Vorbereitung bei bloßer Wartezeit.
 ## 30. Dezember 2026 – VACE-Vergleich, Eingabeprüfung
 
 - Auf `codex/wan-vace-floor-anchors` liegen `6928825` und `26ce23a`.
