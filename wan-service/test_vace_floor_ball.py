@@ -45,7 +45,7 @@ class VaceContractTest(unittest.TestCase):
         pipeline = Mock(return_value=SimpleNamespace(frames=[["one-clip"]]))
         pipeline.device = SimpleNamespace(type="cuda")
         with patch.dict(sys.modules, {"torch": torch}), patch.object(
-            comparison, "fixture_arguments", return_value=({"prompt": comparison.PROMPT, "mask": []}, 76)
+            comparison, "reviewed_arguments", return_value=({"prompt": comparison.PROMPT, "mask": []}, 76)
         ) as arguments, patch.object(comparison, "encode_frames") as export:
             comparison.run_fixture(pipeline, "reviewed.png", "result.mp4")
             arguments.assert_called_once_with("reviewed.png")
@@ -90,6 +90,21 @@ class VaceConditioningTest(unittest.TestCase):
         nearest = [(2 * index + 1) * 81 // 42 for index in range(21)]
         self.assertEqual([index for index, frame in enumerate(nearest) if masks[frame].getextrema()[0] == 0],
                          [0, 3, 6, 10, 13, 20])
+
+    def test_changed_hints_or_prompt_stop_before_cuda(self):
+        image = Image.new("RGB", comparison.SIZE)
+        mask = Image.new("L", comparison.SIZE)
+        args = dict(video=[image] * 81, mask=[mask] * 81, prompt=comparison.PROMPT)
+        expected = comparison.conditioning_digest(args)
+        pipeline = Mock()
+        variants = [dict(args, prompt="different"), dict(args, mask=[mask]*80+[Image.new("L", comparison.SIZE, 255)]),
+                    dict(args, video=[Image.new("RGB", comparison.SIZE, "yellow")]+[image]*80)]
+        for changed in variants:
+            with patch.object(comparison, "REVIEWED_DIGEST", expected), patch.object(
+                comparison, "fixture_arguments", return_value=(changed, 76)
+            ), self.assertRaisesRegex(ValueError, "Unreviewed VACE conditioning"):
+                comparison.run_fixture(pipeline, "fixture", "result.mp4")
+        pipeline.assert_not_called()
 
     def test_rejects_replaced_fixture_before_writing_files(self):
         with TemporaryDirectory() as directory:

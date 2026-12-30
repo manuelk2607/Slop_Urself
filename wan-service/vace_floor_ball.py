@@ -25,6 +25,8 @@ GUIDANCE = 5.0
 GROUND = (0, 24, 52, 80)
 APEX = (12, 40)
 ANCHOR_PADDING = 1
+SEED = 1
+REVIEWED_DIGEST = "adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204"
 
 
 def _read_fixture(path):
@@ -98,6 +100,28 @@ def fixture_arguments(path):
     }, lift
 
 
+def conditioning_digest(args):
+    """Fingerprint actual ordered RGB/mask pixels independently of PNG compression."""
+    metadata = {k: v for k, v in args.items() if k not in ("video", "mask")}
+    metadata.update(model=MODEL, revision=REVISION, seed=SEED, fps=FPS, source=FIXTURE_HASH)
+    digest = sha256(json.dumps(metadata, sort_keys=True, separators=(",", ":")).encode())
+    if not len(args["video"]) == len(args["mask"]) == FRAMES:
+        raise ValueError("Incomplete conditioning")
+    for image, mask in zip(args["video"], args["mask"], strict=True):
+        if image.mode != "RGB" or mask.mode != "L" or image.size != SIZE or mask.size != SIZE:
+            raise ValueError("Unexpected conditioning format")
+        digest.update(image.tobytes())
+        digest.update(mask.tobytes())
+    return digest.hexdigest()
+
+
+def reviewed_arguments(path):
+    args, lift = fixture_arguments(path)
+    if conditioning_digest(args) != REVIEWED_DIGEST:
+        raise ValueError("Unreviewed VACE conditioning")
+    return args, lift
+
+
 def model_lock():
     lock = json.loads((ROOT / "vace-model-lock.json").read_text())
     if (lock["id"], lock["revision"], lock["declaredLicense"]) != (MODEL, REVISION, "apache-2.0"):
@@ -147,12 +171,12 @@ def encode_frames(frames, output):
 
 def run_fixture(pipeline, fixture, output):
     """Called only inside a bounded GPU job after the application's gates."""
-    args, _ = fixture_arguments(fixture)
+    args, _ = reviewed_arguments(fixture)
     if pipeline.device.type != "cuda":
         raise ValueError("VACE was not initialized on the approved device")
     import torch
 
-    generator = torch.Generator(device="cuda").manual_seed(1)
+    generator = torch.Generator(device="cuda").manual_seed(SEED)
     batch = pipeline(generator=generator, **args).frames
     if len(batch) != 1:
         raise ValueError("Expected exactly one VACE clip")
@@ -160,7 +184,7 @@ def run_fixture(pipeline, fixture, output):
 
 
 def review_inputs(path, output_directory):
-    args, lift = fixture_arguments(path)
+    args, lift = reviewed_arguments(path)
     inventory = model_lock()
     output = Path(output_directory)
     output.mkdir(mode=0o700)
@@ -168,7 +192,7 @@ def review_inputs(path, output_directory):
         for field in ("video", "mask"):
             args[field][index].save(output / f"{index:02d}-{field}.png")
     evidence = {
-        "sourceSha256": FIXTURE_HASH, "promptSha256": sha256(PROMPT.encode()).hexdigest(),
+        "conditioningSha256": REVIEWED_DIGEST, "sourceSha256": FIXTURE_HASH, "promptSha256": sha256(PROMPT.encode()).hexdigest(),
         "model": MODEL, "revision": REVISION, "snapshotBytes": sum(entry["bytes"] for entry in inventory["files"]),
         "frames": FRAMES, "fps": FPS, "steps": STEPS, "guidance": GUIDANCE,
         "groundFrames": GROUND, "apexFrames": APEX, "anchorPaddingFrames": ANCHOR_PADDING,
