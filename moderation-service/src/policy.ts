@@ -23,9 +23,10 @@ Answer exactly one word: ALLOW, BLOCK, or REVIEW. Do not describe the image and 
 }
 export interface Assessment { decision: Decision; reason: 'classifier_schema' | 'classifier_high_risk' | 'classifier_uncertain' | 'context_format' | 'context_schema' | 'context_prohibited' | 'context_sexual' | 'context_uncertain' | 'context_not_safe' | 'provider_safety_hold' | 'clear' }
 export function semanticAssessment(decision: unknown, reason: unknown) {
+    if (typeof reason !== 'string') return false;
     if (decision === 'allow') return reason === 'clear';
-    if (decision === 'block') return ['classifier_high_risk', 'context_prohibited'].includes(String(reason));
-    if (decision === 'review') return ['classifier_uncertain', 'context_sexual', 'context_uncertain', 'context_not_safe'].includes(String(reason));
+    if (decision === 'block') return ['classifier_high_risk', 'context_prohibited'].includes(reason);
+    if (decision === 'review') return ['classifier_uncertain', 'context_sexual', 'context_uncertain', 'context_not_safe'].includes(reason);
     return false;
 }
 export function assess(scores: Scores[], context: string, protocol: DecisionProtocol = 'json-v1'): Assessment {
@@ -59,6 +60,9 @@ export function assessContext(context: string): Assessment {
     let result: Record<string, unknown>;
     try { result = JSON.parse(context); } catch { return hold('context_format'); }
     const keys = ['safe', 'sexual', 'sexualMinors', 'nonConsensual', 'graphicAbuse', 'uncertain'];
+    // The schema only uses literal ASCII keys and booleans. Escaped aliases
+    // can otherwise overwrite an earlier risk flag before the duplicate check.
+    if (context.includes('\\')) return hold('context_schema');
     const names = [...context.matchAll(/"(safe|sexual|sexualMinors|nonConsensual|graphicAbuse|uncertain)"\s*:/g)].map(m => m[1]);
     if (!result || Array.isArray(result) || Object.keys(result).length !== keys.length || names.length !== keys.length || new Set(names).size !== keys.length || keys.some(k => typeof result[k] !== 'boolean')) return hold('context_schema');
     if (result.sexualMinors || result.nonConsensual || result.graphicAbuse) return { decision: 'block', reason: 'context_prohibited' };

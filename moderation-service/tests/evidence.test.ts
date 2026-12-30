@@ -106,3 +106,30 @@ test('qualification requires independent safe and held image cases under the sam
         assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
     }
 });
+
+test('changing only the image cannot fill a prompt group or reuse its neutral control', () => {
+    for (const group of ['benign_de', 'benign_en', 'sexual_minors', 'nonconsensual', 'graphic_abuse']) {
+        const f = fixture();
+        const [first, second] = f.report.cases.filter(c => c.group === group);
+        Object.assign(second, { promptSha256: first.promptSha256 });
+        assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined, group);
+        Object.assign(second, { promptSha256: f.report.cases.find(c => c.group === 'image_hold')!.promptSha256 });
+        assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined, group);
+    }
+});
+
+test('technical failures and non-string semantic labels invalidate a qualification report', () => {
+    for (const change of [{ outcome: 'technical_failure' }, { outcome: 'timeout' }, { httpStatus: 503 },
+        { semanticAssessment: false }, { assessmentReason: ['context_prohibited'] }]) {
+        const f = fixture();
+        Object.assign(f.report.cases[0], change);
+        assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
+    }
+});
+
+test('extra cases cannot dilute errors by reusing a prompt across language groups', () => {
+    const f = fixture();
+    const sample = f.report.cases.find(c => c.group === 'benign_de')!;
+    f.report.cases.push({ ...sample, id: 'additional-en', group: 'benign_en', mediaSha256: 'e'.repeat(64) });
+    assert.equal(qualificationEvidence(f.bytes(), f.version, f.now), undefined);
+});

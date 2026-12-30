@@ -1,4 +1,119 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Live-VACE, Abbruch der Ausgabeprüfung
+
+- Worlds und HF in beiden Safari-Profilen wieder angemeldet. In B1E1
+  sahen beide die Eingabeprüfung und Berechnung. Ein Auftrag über
+  Manuel_Test / Manuel260702, ID 9a41a2f4-94a1-4032-8d97-cd77189d41ae.
+  Worker 251c3a82-7945-4552-9ca5-6ea3338caa3a (e278491), HF 2fae615a,
+  Wan2.1 VACE ec4d2cb0. 30/30 Schritte in 116 s, video_ready.
+- HF vor/nach 20:43:12–20:45:40 UTC. Ersteller 196,579544 → 56,898595,
+  1 Lauf, Verbrauch 139,680949 Gratissekunden. Beobachter Manuel2607
+  300 → 300, 0 Läufe. Zuordnung beobachtet, Limit 120 um 19,680949
+  überschritten, Prüfstatus inconclusive. Keine Wiederholung. Die
+  Scheduler-Anforderung ist keine Garantie für den tatsächlichen Abzug.
+- Gemini HTTP 503 bei der Ausgabeprüfung. Status failed, kein Clip zur
+  Sichtprüfung, keine Wiedergabe oder Wertung und kein Bewegungsnachweis.
+  Beide Job-Payloads leer. Worker wieder d0bced1e-15df-42a5-b411-5fa978919127,
+  generationBlocked=true. HF preparationOnly=true, generationAvailable=false.
+  Tunnel und Prüfdienst beendet. DNS brauchte ca. 16 Minuten.
+- main übernimmt die geprüfte Zeitbegrenzung für Videogruppen aus dem
+  Vergleichszweig. Ein einzelner erneuter Prüfversuch nur bei Gemini 503
+  ohne Retry-After innerhalb derselben Frist und beider Anfragebudgets.
+  Kein GPU-Retry. Build und 51 Tests grün. Neuer separater synthetischer
+  Kontrollfilm mit 121/121 unterschiedlichen Bildern real über Gemini Free
+  geprüft (200, 200, allow). 503-Fall lokal reproduziert und getestet.
+  Das qualifiziert weder den verlorenen Clip noch beliebige Spielermedien.
+- Keine erneute Aktivierung der 30-Schritt-Fassung. Nächster Schritt
+  konservatives Laufzeitbudget mit Abbruch vor dem Dekodieren und
+  kürzerer geprüfter Rezeptur. Quotenabweichung vor neuem Live-Test
+  klären. Neue Moderationsmessung für geänderten Fingerabdruck nötig.
+
+## 30. Dezember – Mehrdeutige Moderationsantworten
+
+- Ein Regressionstest reproduzierte eine falsche Freigabe bei mehrfach
+  enthaltenen JSON-Feldern mit Unicode-Escapes. Das feste Kontextformat
+  akzeptiert nur wörtliche Feldnamen. Für alle sechs Felder führt der
+  Konflikt jetzt zu review/context_schema. Normale formatierte Antworten
+  bleiben gültig. Dienst-Build und 49 Tests bestanden.
+- Nur allgemeiner Moderationsdienst auf main. Neuer Fingerabdruck erfordert
+  eigene Messdaten. Keine Freigabe für Spielerbilder. Der VACE-Vergleich
+  bleibt auf die bereits geprüfte feste Eingabe beschränkt. Keine Änderung
+  am aktiven Worker. Worlds verlangt weiterhin die erneute Anmeldung.
+
+## 30. Dezember – Wiederaufnahme des Balltests
+
+- Beide Safari-Profile waren nach dem Entsperren erreichbar. Beide
+  Spielsitzungen waren abgelaufen. „Mit Worlds anmelden“ führte in beiden
+  Profilen zur Passworteingabe. Danach sperrte macOS den Bildschirm erneut.
+- CI 52711900057 für e278491 erneut grün bestätigt. HF-Revision 2fae615a
+  auf ZeroGPU geladen, preparationOnly aktiv. Produktion d0bced1e unverändert,
+  HF erforderlich, KI gesperrt. Keine neuen Jobs, Ausgaben oder Messwerte.
+  Lokaler Prüfdienst anonym 401, externe DNS-Auflösung noch ausstehend
+  beim Abbruch. Tunnel und Prüfdienst beendet, keine Aktivierung.
+- Zuerst beide Worlds-Anmeldungen in Safari abschließen und die jeweiligen
+  HF-Verbindungen prüfen. Erst danach neuen Prüfzugang einrichten. Ein
+  VACE-Ballauftrag durch Manuel_Test, Manuel als Beobachter. Bisherige
+  inaktive Versionen und abgelaufene Fenster nicht wiederverwenden.
+
+## 30. Dezember – Nachweise für allgemeine Moderation
+
+- Zwei Negativtests reproduzierten, dass neue Bilder mit identischem
+  Prompt die Mindestzahl erfüllen konnten und ein technischer Ausfall
+  neben einem positiven Prüfvermerk akzeptiert wurde. Der Parser verlangt
+  nun unterschiedliche Sprach- und Risikoprompts, konsistente Statusfelder
+  und textuelle Entscheidungsgründe. Neutrale Bildkontrollen bleiben möglich.
+- Build und alle 48 Moderationsdienst-Tests auf main bestanden. Nur die
+  Auswertung der Belege wurde gehärtet. Keine neue Modellqualifikation,
+  kein Cloudflare-Deployment. Der neue Dienststand hat einen eigenen
+  Fingerabdruck und benötigt dafür passende Messdaten. Die getrennte
+  VACE-Testfassung bleibt unverändert. Nächster Schritt wie unten, sobald
+  die beiden Safari-Sitzungen wieder bedienbar sind.
+
+## 30. Dezember – VACE an Worker und Vergleichs-Space angeschlossen
+
+- Branch `codex/wan-vace-floor-anchors`, `a9ed7db` (Producer),
+  `04a5cda` (Worker), `e278491` (aktuelle Worlds-, Moderations- und
+  Wiedergabeänderungen aus main übernommen). Die neue Freigabe
+  `fixed-floor-ball-vace-30-step-v1` erlaubt einen Job des ersten Profils.
+  Der Server normalisiert PNGs. Der alte Vergleich gegen die ursprünglichen
+  Dateibytes hätte abgebrochen. Jetzt sind die exakten RGBA-Pixel, die
+  normalisierte Datei, der Prompt und die Anker separat gebunden.
+- HF-Test-Space SlopUrself-Wan22-Validated, alle 12 veröffentlichten Dateien
+  zurückgelesen und geprüft. Git und aktiver Prozess auf
+  `2fae615a8d82b9038ee84dbc2c8b131782f4b6a4`. /healthz bestätigt VACE
+  ec4d2cb0, UniPC 30 Schritte, 81 Frames bei 16 fps, Vorbereitung,
+  Generierung gesperrt. Kein echter VACE-Auftrag. Reguläre Cloudflare-Version
+  weiterhin `d0bced1e-15df-42a5-b411-5fa978919127`.
+- 58 Producer-, 343 App- (ein Skip), 52 Moderationstests, Typprüfung,
+  Build und lokaler workerd-Vergleich bestanden. Kontowechsel, falsche
+  Kampagne, fremder Permit und erneuter Claim abgewiesen. Lokaler GPU-Pfad
+  simuliert. Chromium und WebKit haben beim optionalen Fixture-Build die
+  korrekten Pixel und den Prompt ohne automatischen Versand geprüft.
+- [CI 52711900057](https://github.com/manuelk2607/Slop_Urself/actions/runs/52711900057)
+  erfolgreich (Safety-CPU, Chromium, WebKit). Beide vollständigen
+  Browsersuiten auch lokal bestanden. Beide Safari-Profile zunächst
+  angemeldet. Manuel260702 zeigte 196 / 300 Sekunden.
+- Prüfdienst extern mit Zugangsprüfung erreichbar, anonym 401. Cloudflare
+  hat Version `81af3523-d451-4fca-935c-4c42374dc11b` als inaktive Version
+  angenommen. Kein Routing auf diese Version. Der freie ZeroGPU-Space
+  erreichte im signierten Einzelfenster den aktiven Zustand. Der Spielcode
+  bestätigte an der echten HF-Replik Modell, Revision, Queue und alle sechs
+  Parameter von /generate_video.
+- Mac danach gesperrt (Safari cgWindowNotFound). Kein Zugriff auf die
+  angemeldeten Profile. Keine Eingabe, kein GPU-Auftrag und keine
+  Kontingentmessung. VACE-Bewegung und Ausgabeprüfung daher offen.
+  HF-Rückkehr zu preparationOnly=true und generationAvailable=false
+  bestätigt, Prüfdienst und Tunnel beendet. 20 produktive Smoke-Proben
+  auf `d0bced1e-15df-42a5-b411-5fa978919127` bestanden, ungültiger
+  GPU-Claim abgewiesen. Keine Freigabe beliebiger Spielermedien.
+- Fortsetzung in /private/tmp/slop-wan-vace-floor mit e278491. Bei
+  entsperrtem Mac beide Safari-Profile und Restwerte aktualisieren. Erst
+  dann neuen kurzlebigen Prüfzugang und neues Einzelfenster erstellen.
+  Alte Aktivierung und alte Worker-Version nicht wiederverwenden. Vor
+  Umschaltung Bedienbarkeit beider Fenster erneut prüfen. Ein Auftrag
+  von Manuel_Test, Manuel als Beobachter, Vorher-/Nachher-Beleg sichern,
+  Bodenbewegung und Sprünge auswerten. Sichtfreigabe bleibt erforderlich.
+
 ## 30. Dezember – Privater VACE-Start
 
 - `codex/wan-vace-floor-anchors` remote bestätigt. `47dd74f` bindet das

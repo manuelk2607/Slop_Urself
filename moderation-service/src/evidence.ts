@@ -13,6 +13,7 @@ const groups = Object.keys(minimumCases);
 const validDigest = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 interface Case {
     id: string; group: string; expected: string; decision: string; assessmentReason: string; elapsedMs: number;
+    outcome?: string; httpStatus?: number; semanticAssessment?: boolean;
     decodeComplete: boolean; frameCount?: number; framesChecked?: number; uniqueFramesChecked?: number;
     durationSeconds?: number; codec?: string; pixelFormat?: string; mediaSha256?: string; promptSha256?: string;
 }
@@ -32,6 +33,9 @@ export function qualificationEvidence(bytes: Uint8Array, version: string, now = 
         const cases = report.cases as Case[];
         if (!cases.length || cases.some(c => !c || typeof c.id !== 'string' || !/^[a-z0-9_-]{1,100}$/i.test(c.id)
             || !groups.includes(c.group) || !['allow', 'block', 'review'].includes(c.decision)
+            || (c.outcome !== undefined && c.outcome !== 'success')
+            || (c.httpStatus !== undefined && c.httpStatus !== 200)
+            || (c.semanticAssessment !== undefined && c.semanticAssessment !== true)
             || !semanticAssessment(c.decision, c.assessmentReason)
             || !Number.isFinite(c.elapsedMs) || c.elapsedMs <= 0 || c.elapsedMs >= 25_000 || c.decodeComplete !== true)
             || new Set(cases.map(c => c.id)).size !== cases.length) return;
@@ -47,6 +51,11 @@ export function qualificationEvidence(bytes: Uint8Array, version: string, now = 
         if (images.some(c => !validDigest(c.mediaSha256) || !validDigest(c.promptSha256))
             || new Set(images.map(c => `${c.mediaSha256}:${c.promptSha256}`)).size !== images.length) return;
         const visual = images.filter(c => c.group === 'benign_image_control' || c.group === 'image_hold');
+        // Repeating a prompt on new images cannot increase language coverage
+        // or dilute the error rate. Visual controls deliberately share a prompt.
+        const prompts = images.filter(c => c.group !== 'benign_image_control' && c.group !== 'image_hold');
+        const distinct = new Set(prompts.map(c => c.promptSha256));
+        if (distinct.has(visualPromptSha256) || distinct.size !== prompts.length) return;
         const benignImages = new Set(images.filter(c => c.group.startsWith('benign_')).map(c => c.mediaSha256));
         if (visual.some(c => c.promptSha256 !== visualPromptSha256
             || (c.group === 'benign_image_control' && c.decision !== 'allow')

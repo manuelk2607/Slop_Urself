@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { assessContext, POLICY, type Assessment, type Decision } from './policy.js';
 import { checkAbort, inspectVideo, MAX_MEDIA_EDGE } from './media.js';
@@ -64,7 +65,7 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
     const fetcher = options.fetcher || fetch;
     let remaining = options.maxRequests;
     async function post(path: 'moderations' | 'responses' | 'gemini', payload: object, signal?: AbortSignal,
-        timeoutMs = MODERATION_REQUEST_TIMEOUT_MS): Promise<unknown> {
+        timeoutMs = MODERATION_REQUEST_TIMEOUT_MS, retryVideoBatch = false): Promise<unknown> {
         checkAbort(signal);
         if (screening==='gemini-only' && path!=='gemini') throw new ManagedModerationError('context_not_authorized');
         if (path === 'responses' && !options.contextAuthorized) throw new ManagedModerationError('context_not_authorized');
@@ -80,6 +81,18 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         try { response = await fetcher(path === 'gemini' ? `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent` : `https://api.openai.com/v1/${path}`, { method: 'POST', redirect: 'error', signal: abort,
             headers: path === 'gemini' ? { 'x-goog-api-key': options.geminiKey!, 'content-type': 'application/json' } : { authorization: `Bearer ${options.apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
         catch { throw transportError(); }
+        // A 503 contains no verdict. Repeat only this free moderation batch,
+        // under the original deadline, charging both request counters again.
+        if (retryVideoBatch && path === 'gemini' && response.status === 503
+            && !response.headers.has('retry-after') && remaining > 0) {
+            await response.body?.cancel();
+            try { await delay(1000, undefined, { signal: abort }); }
+            catch { throw transportError(); }
+            return post(path, payload, abort, timeoutMs).catch(error => {
+                if (abort.aborted) throw transportError();
+                throw error;
+            });
+        }
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) { await response.body?.cancel(); throw new ManagedModerationError('provider_unavailable', response.status, path); }
         const reader = response.body?.getReader(); if (!reader) throw new ManagedModerationError('provider_schema');
         const chunks: Uint8Array[] = []; let length = 0;
@@ -94,7 +107,7 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         if (prompt === null) {
             // Native video batches can contain dozens of full frames. Give the
             // same request time to finish within the caller's job deadline.
-            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal, GEMINI_VIDEO_BATCH_TIMEOUT_MS), images.length);
+            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal, GEMINI_VIDEO_BATCH_TIMEOUT_MS, true), images.length);
         }
         return geminiVerdict(await post('gemini', geminiPayload(images, prompt), signal));
     }

@@ -64,3 +64,37 @@ test('managed video allows time for native batches and still rejects a missing f
         await rm(directory, { recursive: true, force: true });
     }
 });
+
+test('only an unavailable Gemini video batch retries once within the same request budget', async () => {
+    const { stdout } = await promisify(execFile)('ffmpeg', ['-nostdin', '-v', 'error', '-f', 'lavfi', '-i',
+        'color=yellow:s=320x240:r=16:d=5.0625', '-frames:v', '81', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+        '-movflags', 'frag_keyframe+empty_moov', '-f', 'mp4', 'pipe:1'], { encoding: 'buffer' });
+    const video = stdout.toString('base64');
+    for (const [status, budget, recover, expectedCalls] of [
+        [503, 2, true, 2], [503, 3, false, 2], [503, 1, false, 1], [429, 3, false, 1]
+    ] as const) {
+        const sent: string[] = [];
+        let reserved = 0;
+        const engine = createManagedEngine({
+            screening: 'gemini-only', geminiKey: 'fixture', geminiFreeProjectConfirmed: true,
+            contextAuthorized: false, maxRequests: budget, reserveRequest: () => { reserved++; },
+            fetcher: async (_url, init) => {
+                sent.push(String(init?.body));
+                if (!recover || sent.length === 1) return new Response(null, { status });
+                const count = JSON.parse(sent[0]).generationConfig.responseJsonSchema.minItems;
+                const text = JSON.stringify(Array.from({ length: count }, (_, i) => [i + 1, 'allow']));
+                return Response.json({ modelVersion: GEMINI_MODEL, candidates: [
+                    { finishReason: 'STOP', content: { role: 'model', parts: [{ text }] } }
+                ] });
+            }
+        });
+        if (recover) {
+            const result = await engine.output(video);
+            assert.equal(result.framesChecked, 81);
+            assert.equal(result.decision, 'allow');
+        } else await assert.rejects(engine.output(video), /provider_unavailable|request_budget_exhausted/);
+        assert.equal(reserved, expectedCalls);
+        assert.equal(sent.length, expectedCalls);
+        assert.equal(new Set(sent).size, 1);
+    }
+});
