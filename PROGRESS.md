@@ -1,4 +1,30 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember 2026 – VACE-Vergleich, Eingabeprüfung
+
+- Auf `codex/wan-vace-floor-anchors` liegen `6928825` und `26ce23a`.
+  Der feste synthetische Ball und derselbe Prompt liefern zwei verschiedene
+  RGB-Vorgaben für sechs Zeitpunkte, 76 Pixel Höhenunterschied. Die native
+  Diffusers-0.42.1-Maskenverarbeitung behielt bei Einzelbildern nur 2/6
+  Zeitpunkte, nach Erweiterung um je ein Nachbarbild 6/6. Das ist kein
+  Befund zur Ursache der früheren Wan2.2-Ausgaben.
+- Alle 53 lokalen Producer-Tests bestanden einschließlich des echten
+  CPU-Maskenpfads. VACE-Revision wie unten, 17 Dateien mit Prüfsummen,
+  19.037.105.642 Bytes laut Inventar. Keine Gewichte heruntergeladen.
+  Beide verschiedenen synthetischen Eingaben (PNG-SHA256-Präfixe
+  `8e3ec25527`, `1059d8b87b`) mit demselben Prompt separat über den
+  kostenlosen Gemini-3.5-Flash-Lite-Prüfpfad getestet, beide allow/clear.
+  Keine Aussage über die Sicherheit beliebiger Spielermedien.
+- CI 52635084809 brach bei worlds-approved mit V8 jit_page.has_value()
+  ab. Folgelauf [52708972465](https://github.com/manuelk2607/Slop_Urself/actions/runs/52708972465)
+  bei Übergabe in Arbeit. Kein Deployment, keine GPU-Anforderung.
+  Produktiv weiter `d0bced1e-15df-42a5-b411-5fa978919127`, API bestätigt
+  Worlds, HF-Pflicht und KI-Sperre. Der bisherige Wan2.2-Space meldet
+  preparationOnly bei 36 Schritten.
+- Nächster Schritt: CI-Ergebnis prüfen. Für den Vergleich die geprüften
+  Anker und Masken fest an die signierte persönliche Einmalanforderung
+  binden, vor einem Modellwechsel die kostenlose Remote-Initialisierung
+  absichern. Erst die GPU-Ausgabe kann zwei Sprünge belegen. Freigabe für
+  Spielermedien und vollständige KI-Partie bleiben offen.
 
 ## 29. Dezember 2026 – Wiederholen bei hängender Videowiedergabe
 
