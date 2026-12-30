@@ -1,4 +1,19 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Wiederaufnahme des Balltests
+
+- Beide Safari-Profile waren nach dem Entsperren erreichbar. Beide
+  Spielsitzungen waren abgelaufen. „Mit Worlds anmelden“ führte in beiden
+  Profilen zur Passworteingabe. Danach sperrte macOS den Bildschirm erneut.
+- CI 52711900057 für e278491 erneut grün bestätigt. HF-Revision 2fae615a
+  auf ZeroGPU geladen, preparationOnly aktiv. Produktion d0bced1e unverändert,
+  HF erforderlich, KI gesperrt. Keine neuen Jobs, Ausgaben oder Messwerte.
+  Lokaler Prüfdienst anonym 401, externe DNS-Auflösung noch ausstehend
+  beim Abbruch. Tunnel und Prüfdienst beendet, keine Aktivierung.
+- Zuerst beide Worlds-Anmeldungen in Safari abschließen und die jeweiligen
+  HF-Verbindungen prüfen. Erst danach neuen Prüfzugang einrichten. Ein
+  VACE-Ballauftrag durch Manuel_Test, Manuel als Beobachter. Bisherige
+  inaktive Versionen und abgelaufene Fenster nicht wiederverwenden.
+
 ## 30. Dezember – Nachweise für allgemeine Moderation
 
 - Zwei Negativtests reproduzierten, dass neue Bilder mit identischem
