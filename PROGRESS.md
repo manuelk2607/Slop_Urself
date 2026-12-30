@@ -20,10 +20,30 @@
   simuliert. Chromium und WebKit haben beim optionalen Fixture-Build die
   korrekten Pixel und den Prompt ohne automatischen Versand geprüft.
 - [CI 52711900057](https://github.com/manuelk2607/Slop_Urself/actions/runs/52711900057)
-  noch prüfen. Arbeitsverzeichnis /private/tmp/slop-wan-vace-floor.
-  Safari-Profile Nebenprojekte und Slop Urself Test wieder erreichbar.
-  Erst nach grüner CI und aktuellen Kontingenten befristeten Vergleich
-  mit Manuel_Test als Ersteller durchführen. Produktiv keine neuen Freigaben.
+  erfolgreich (Safety-CPU, Chromium, WebKit). Beide vollständigen
+  Browsersuiten auch lokal bestanden. Beide Safari-Profile zunächst
+  angemeldet. Manuel260702 zeigte 196 / 300 Sekunden.
+- Prüfdienst extern mit Zugangsprüfung erreichbar, anonym 401. Cloudflare
+  hat Version `81af3523-d451-4fca-935c-4c42374dc11b` als inaktive Version
+  angenommen. Kein Routing auf diese Version. Der freie ZeroGPU-Space
+  erreichte im signierten Einzelfenster den aktiven Zustand. Der Spielcode
+  bestätigte an der echten HF-Replik Modell, Revision, Queue und alle sechs
+  Parameter von /generate_video.
+- Mac danach gesperrt (Safari cgWindowNotFound). Kein Zugriff auf die
+  angemeldeten Profile. Keine Eingabe, kein GPU-Auftrag und keine
+  Kontingentmessung. VACE-Bewegung und Ausgabeprüfung daher offen.
+  HF-Rückkehr zu preparationOnly=true und generationAvailable=false
+  bestätigt, Prüfdienst und Tunnel beendet. 20 produktive Smoke-Proben
+  auf `d0bced1e-15df-42a5-b411-5fa978919127` bestanden, ungültiger
+  GPU-Claim abgewiesen. Keine Freigabe beliebiger Spielermedien.
+- Fortsetzung in /private/tmp/slop-wan-vace-floor mit e278491. Bei
+  entsperrtem Mac beide Safari-Profile und Restwerte aktualisieren. Erst
+  dann neuen kurzlebigen Prüfzugang und neues Einzelfenster erstellen.
+  Alte Aktivierung und alte Worker-Version nicht wiederverwenden. Vor
+  Umschaltung Bedienbarkeit beider Fenster erneut prüfen. Ein Auftrag
+  von Manuel_Test, Manuel als Beobachter, Vorher-/Nachher-Beleg sichern,
+  Bodenbewegung und Sprünge auswerten. Sichtfreigabe bleibt erforderlich.
+
 ## 30. Dezember – Privater VACE-Start
 
 - `codex/wan-vace-floor-anchors` remote bestätigt. `47dd74f` bindet das
