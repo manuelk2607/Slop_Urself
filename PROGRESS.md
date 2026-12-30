@@ -7,7 +7,12 @@
   Diffusers-0.42.1-Maskenverarbeitung behielt bei Einzelbildern nur 2/6
   Zeitpunkte, nach Erweiterung um je ein Nachbarbild 6/6. Das ist kein
   Befund zur Ursache der früheren Wan2.2-Ausgaben.
-- Alle 53 lokalen Producer-Tests bestanden einschließlich des echten
+- `f3887a3` bindet die Inferenz lokal an alle geordneten Rohpixel,
+  Masken, Modellrevision und Prompt mit SHA-256. 81/81 Bild-Masken-Paare
+  separat mit der geprüften Vorschau bzw. neutraler Füllung abgeglichen.
+  Änderung eines Hinweises stoppt vor CUDA. [CI 52709302488](https://github.com/manuelk2607/Slop_Urself/actions/runs/52709302488)
+  noch ausstehend. Die persönliche Serversignatur ist separat erforderlich.
+- Alle 54 lokalen Producer-Tests bestanden einschließlich des echten
   CPU-Maskenpfads. VACE-Revision wie unten, 17 Dateien mit Prüfsummen,
   19.037.105.642 Bytes laut Inventar. Keine Gewichte heruntergeladen.
   Beide verschiedenen synthetischen Eingaben (PNG-SHA256-Präfixe
