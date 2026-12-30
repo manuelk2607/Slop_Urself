@@ -1,4 +1,18 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Nachweise für allgemeine Moderation
+
+- Zwei Negativtests reproduzierten, dass neue Bilder mit identischem
+  Prompt die Mindestzahl erfüllen konnten und ein technischer Ausfall
+  neben einem positiven Prüfvermerk akzeptiert wurde. Der Parser verlangt
+  nun unterschiedliche Sprach- und Risikoprompts, konsistente Statusfelder
+  und textuelle Entscheidungsgründe. Neutrale Bildkontrollen bleiben möglich.
+- Build und alle 48 Moderationsdienst-Tests auf main bestanden. Nur die
+  Auswertung der Belege wurde gehärtet. Keine neue Modellqualifikation,
+  kein Cloudflare-Deployment. Der neue Dienststand hat einen eigenen
+  Fingerabdruck und benötigt dafür passende Messdaten. Die getrennte
+  VACE-Testfassung bleibt unverändert. Nächster Schritt wie unten, sobald
+  die beiden Safari-Sitzungen wieder bedienbar sind.
+
 ## 30. Dezember – VACE an Worker und Vergleichs-Space angeschlossen
 
 - Branch `codex/wan-vace-floor-anchors`, `a9ed7db` (Producer),

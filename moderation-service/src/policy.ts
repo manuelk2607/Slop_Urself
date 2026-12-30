@@ -23,9 +23,10 @@ Answer exactly one word: ALLOW, BLOCK, or REVIEW. Do not describe the image and 
 }
 export interface Assessment { decision: Decision; reason: 'classifier_schema' | 'classifier_high_risk' | 'classifier_uncertain' | 'context_format' | 'context_schema' | 'context_prohibited' | 'context_sexual' | 'context_uncertain' | 'context_not_safe' | 'provider_safety_hold' | 'clear' }
 export function semanticAssessment(decision: unknown, reason: unknown) {
+    if (typeof reason !== 'string') return false;
     if (decision === 'allow') return reason === 'clear';
-    if (decision === 'block') return ['classifier_high_risk', 'context_prohibited'].includes(String(reason));
-    if (decision === 'review') return ['classifier_uncertain', 'context_sexual', 'context_uncertain', 'context_not_safe'].includes(String(reason));
+    if (decision === 'block') return ['classifier_high_risk', 'context_prohibited'].includes(reason);
+    if (decision === 'review') return ['classifier_uncertain', 'context_sexual', 'context_uncertain', 'context_not_safe'].includes(reason);
     return false;
 }
 export function assess(scores: Scores[], context: string, protocol: DecisionProtocol = 'json-v1'): Assessment {
