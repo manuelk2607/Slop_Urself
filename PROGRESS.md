@@ -1,4 +1,33 @@
 # Slop Urself – Worlds-Integration
+## 30. Dezember – Live-VACE, Abbruch der Ausgabeprüfung
+
+- Worlds und HF in beiden Safari-Profilen wieder angemeldet. In B1E1
+  sahen beide die Eingabeprüfung und Berechnung. Ein Auftrag über
+  Manuel_Test / Manuel260702, ID 9a41a2f4-94a1-4032-8d97-cd77189d41ae.
+  Worker 251c3a82-7945-4552-9ca5-6ea3338caa3a (e278491), HF 2fae615a,
+  Wan2.1 VACE ec4d2cb0. 30/30 Schritte in 116 s, video_ready.
+- HF vor/nach 20:43:12–20:45:40 UTC. Ersteller 196,579544 → 56,898595,
+  1 Lauf, Verbrauch 139,680949 Gratissekunden. Beobachter Manuel2607
+  300 → 300, 0 Läufe. Zuordnung beobachtet, Limit 120 um 19,680949
+  überschritten, Prüfstatus inconclusive. Keine Wiederholung. Die
+  Scheduler-Anforderung ist keine Garantie für den tatsächlichen Abzug.
+- Gemini HTTP 503 bei der Ausgabeprüfung. Status failed, kein Clip zur
+  Sichtprüfung, keine Wiedergabe oder Wertung und kein Bewegungsnachweis.
+  Beide Job-Payloads leer. Worker wieder d0bced1e-15df-42a5-b411-5fa978919127,
+  generationBlocked=true. HF preparationOnly=true, generationAvailable=false.
+  Tunnel und Prüfdienst beendet. DNS brauchte ca. 16 Minuten.
+- main übernimmt die geprüfte Zeitbegrenzung für Videogruppen aus dem
+  Vergleichszweig. Ein einzelner erneuter Prüfversuch nur bei Gemini 503
+  ohne Retry-After innerhalb derselben Frist und beider Anfragebudgets.
+  Kein GPU-Retry. Build und 51 Tests grün. Neuer separater synthetischer
+  Kontrollfilm mit 121/121 unterschiedlichen Bildern real über Gemini Free
+  geprüft (200, 200, allow). 503-Fall lokal reproduziert und getestet.
+  Das qualifiziert weder den verlorenen Clip noch beliebige Spielermedien.
+- Keine erneute Aktivierung der 30-Schritt-Fassung. Nächster Schritt
+  konservatives Laufzeitbudget mit Abbruch vor dem Dekodieren und
+  kürzerer geprüfter Rezeptur. Quotenabweichung vor neuem Live-Test
+  klären. Neue Moderationsmessung für geänderten Fingerabdruck nötig.
+
 ## 30. Dezember – Mehrdeutige Moderationsantworten
 
 - Ein Regressionstest reproduzierte eine falsche Freigabe bei mehrfach

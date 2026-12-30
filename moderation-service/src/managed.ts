@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { assessContext, POLICY, type Assessment, type Decision } from './policy.js';
 import { checkAbort, inspectVideo, MAX_MEDIA_EDGE } from './media.js';
@@ -9,9 +10,11 @@ export const MANAGED_MODELS = Object.freeze({ moderation: 'omni-moderation-2024-
 const categories = ['sexual', 'sexual/minors', 'harassment', 'harassment/threatening', 'hate', 'hate/threatening',
     'illicit', 'illicit/violent', 'self-harm', 'self-harm/intent', 'self-harm/instructions', 'violence', 'violence/graphic'];
 const highRisk = ['sexual/minors', 'illicit/violent', 'self-harm/instructions', 'violence/graphic'];
+const MODERATION_REQUEST_TIMEOUT_MS = 20_000;
+const GEMINI_VIDEO_BATCH_TIMEOUT_MS = 45_000;
 const record = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
 export class ManagedModerationError extends Error {
-    constructor(readonly code: 'provider_unavailable' | 'provider_schema' | 'provider_model_drift' | 'context_not_authorized' | 'request_budget_exhausted',
+    constructor(readonly code: 'provider_unavailable' | 'provider_timeout' | 'provider_schema' | 'provider_model_drift' | 'context_not_authorized' | 'request_budget_exhausted',
         readonly httpStatus?: number, readonly provider?: 'moderations' | 'responses' | 'gemini') { super(code); }
 }
 export function managedVerdict(body: unknown): Assessment {
@@ -61,30 +64,50 @@ export function createManagedEngine(options: { apiKey?: string; screening?: 'ope
         || !Number.isSafeInteger(options.maxRequests) || options.maxRequests < 1 || options.maxRequests > 10_000) throw new Error('Managed moderation configuration required');
     const fetcher = options.fetcher || fetch;
     let remaining = options.maxRequests;
-    async function post(path: 'moderations' | 'responses' | 'gemini', payload: object, signal?: AbortSignal): Promise<unknown> {
+    async function post(path: 'moderations' | 'responses' | 'gemini', payload: object, signal?: AbortSignal,
+        timeoutMs = MODERATION_REQUEST_TIMEOUT_MS, retryVideoBatch = false): Promise<unknown> {
         checkAbort(signal);
         if (screening==='gemini-only' && path!=='gemini') throw new ManagedModerationError('context_not_authorized');
         if (path === 'responses' && !options.contextAuthorized) throw new ManagedModerationError('context_not_authorized');
         if (path === 'gemini' && (!options.geminiKey || !options.geminiFreeProjectConfirmed)) throw new ManagedModerationError('context_not_authorized');
         if (remaining-- <= 0) throw new ManagedModerationError('request_budget_exhausted');
         options.reserveRequest?.();
-        const deadline = AbortSignal.timeout(20_000), abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        const deadline = AbortSignal.timeout(timeoutMs), abort = signal ? AbortSignal.any([signal, deadline]) : deadline;
+        const transportError = () => {
+            checkAbort(signal);
+            return new ManagedModerationError(deadline.aborted ? 'provider_timeout' : 'provider_unavailable', undefined, path);
+        };
         let response: Response;
         try { response = await fetcher(path === 'gemini' ? `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent` : `https://api.openai.com/v1/${path}`, { method: 'POST', redirect: 'error', signal: abort,
             headers: path === 'gemini' ? { 'x-goog-api-key': options.geminiKey!, 'content-type': 'application/json' } : { authorization: `Bearer ${options.apiKey}`, 'content-type': 'application/json' }, body: JSON.stringify(payload) }); }
-        catch { throw new ManagedModerationError('provider_unavailable'); }
+        catch { throw transportError(); }
+        // A 503 contains no verdict. Repeat only this free moderation batch,
+        // under the original deadline, charging both request counters again.
+        if (retryVideoBatch && path === 'gemini' && response.status === 503
+            && !response.headers.has('retry-after') && remaining > 0) {
+            await response.body?.cancel();
+            try { await delay(1000, undefined, { signal: abort }); }
+            catch { throw transportError(); }
+            return post(path, payload, abort, timeoutMs).catch(error => {
+                if (abort.aborted) throw transportError();
+                throw error;
+            });
+        }
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/json')) { await response.body?.cancel(); throw new ManagedModerationError('provider_unavailable', response.status, path); }
         const reader = response.body?.getReader(); if (!reader) throw new ManagedModerationError('provider_schema');
         const chunks: Uint8Array[] = []; let length = 0;
         try { while (true) { const item = await reader.read(); if (item.done) break; length += item.value.length; if (length > 128 * 1024) throw new ManagedModerationError('provider_schema'); chunks.push(item.value); } }
+        catch (error) { throw error instanceof ManagedModerationError ? error : transportError(); }
         finally { await reader.cancel().catch(() => {}); }
-        checkAbort(abort);
+        if (abort.aborted) throw transportError();
         try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks))); }
         catch { throw new ManagedModerationError('provider_schema'); }
     }
     async function inspectGemini(images: string[], prompt: string | null, signal?: AbortSignal) {
         if (prompt === null) {
-            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal), images.length);
+            // Native video batches can contain dozens of full frames. Give the
+            // same request time to finish within the caller's job deadline.
+            return geminiVideoVerdict(await post('gemini', geminiVideoPayload(images), signal, GEMINI_VIDEO_BATCH_TIMEOUT_MS, true), images.length);
         }
         return geminiVerdict(await post('gemini', geminiPayload(images, prompt), signal));
     }
