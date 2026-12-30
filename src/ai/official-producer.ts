@@ -31,6 +31,27 @@ export async function officialPermit(secret: string, subject: string, image: Uin
     const body = { id, modelId: OFFICIAL_WAN_MODEL.id, modelRevision: OFFICIAL_WAN_MODEL.revision, subject,
         imageSha256: hex(await crypto.subtle.digest('SHA-256', image as Uint8Array<ArrayBuffer>)),
         promptSha256: hex(await crypto.subtle.digest('SHA-256', encoder.encode(prompt))), seed, steps: OFFICIAL_WAN_STEPS, expiresAt: Math.floor(now / 1000) + 120 };
+    return signPermit(secret, body);
+}
+
+// Deliberately separate from the public generator. Only the exact screened PNG,
+// prompt and ordered conditioning sequence may enter the comparison.
+export async function vaceComparisonPermit(secret: string, campaign: string, id: string, subject: string,
+    image: Uint8Array, prompt: string, now = Date.now()) {
+    if (secret.length < 32 || secret.length > 4096 || !uuid.test(campaign) || !uuid.test(id)
+        || !/^[A-Za-z0-9_-]{1,128}$/.test(subject)) throw new ProviderTrustError();
+    const imageSha256 = hex(await crypto.subtle.digest('SHA-256', image as Uint8Array<ArrayBuffer>));
+    const promptSha256 = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prompt)));
+    if (imageSha256 !== 'cb818c51a3443b5ee2b08bb4cfe88629530b26e33a7d2fd10965dc83fe0ce01d'
+        || promptSha256 !== '6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd') throw new ProviderTrustError();
+    return signPermit(secret, { id, campaign, subject, imageSha256, promptSha256,
+        modelId: 'Wan-AI/Wan2.1-VACE-1.3B-diffusers', modelRevision: 'ec4d2cb062b548996b179d493fdd05340de702a1',
+        conditioningSha256: 'adb548fa3c86c2c8c5b8ed3008668962cf9ce6ad7d1a42caeeea4982b3381204',
+        seed: 1, steps: 30, expiresAt: Math.floor(now / 1000) + 120 });
+}
+
+async function signPermit(secret: string, body: object) {
+    const encoder = new TextEncoder();
     const bytes = encoder.encode(JSON.stringify(body));
     const payload = btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const key = await crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);

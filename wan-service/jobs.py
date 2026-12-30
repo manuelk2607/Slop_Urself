@@ -206,7 +206,7 @@ def validation_window(now=None):
         and re.fullmatch(r'[0-9]{10}',expiry) is not None and now<int(expiry)<=now+21600)
 
 
-def validate_permit(token, secret, subject, image_digest, prompt, seed, now=None):
+def _signed_body(token, secret, now):
     now = time.time() if now is None else now
     if not isinstance(secret, str) or len(secret) < 32 or not isinstance(token, str) or len(token) > 4096:
         raise ValueError("Producer authorization required")
@@ -221,11 +221,17 @@ def validate_permit(token, secret, subject, image_digest, prompt, seed, now=None
         valid_id = str(uuid.UUID(body["id"])) == body["id"]
     except Exception:
         raise ValueError("Invalid permit body") from None
-    if (not valid_id or body.get("modelId") != MODEL_ID or body.get("modelRevision") != MODEL_REVISION
+    if (not valid_id or type(body.get("expiresAt")) is not int or not now < body["expiresAt"] <= now + 300):
+        raise ValueError("Invalid or expired job")
+    return body
+
+
+def validate_permit(token, secret, subject, image_digest, prompt, seed, now=None):
+    body = _signed_body(token, secret, now)
+    if (body.get("modelId") != MODEL_ID or body.get("modelRevision") != MODEL_REVISION
         or not subject or body.get("subject") != subject or body.get("imageSha256") != image_digest
         or body.get("promptSha256") != hashlib.sha256(prompt.encode()).hexdigest()
-        or type(body.get("seed")) is not int or body["seed"] != seed or body.get("steps") != INFERENCE_STEPS
-        or type(body.get("expiresAt")) is not int or not now < body["expiresAt"] <= now + 300):
+        or type(body.get("seed")) is not int or body["seed"] != seed or body.get("steps") != INFERENCE_STEPS):
         raise ValueError("Permit scope mismatch")
     return body["id"]
 

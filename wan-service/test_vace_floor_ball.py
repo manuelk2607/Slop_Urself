@@ -155,3 +155,28 @@ class VaceConditioningTest(unittest.TestCase):
         self.assertEqual(tuple(native_mask.shape), (1, 64, 21, 64, 64))
         self.assertEqual((native_mask[0].amin(dim=(0, 2, 3)) == 0).nonzero().flatten().tolist(), [0, 3, 6, 10, 13, 20])
         self.assertEqual((native_mask[0].amax(dim=(0, 2, 3)) == 0).nonzero().flatten().tolist(), [0, 6, 13, 20])
+
+
+class ComparisonPermitTest(unittest.TestCase):
+    def test_only_exact_signed_comparison_permit_is_accepted(self):
+        from test_official import permit, SECRET
+        from jobs import validate_permit
+        from hashlib import sha256
+        from uuid import uuid4
+
+        job, campaign = str(uuid4()), str(uuid4())
+        body = dict(id=job, campaign=campaign, modelId=comparison.MODEL, modelRevision=comparison.REVISION,
+                    conditioningSha256=comparison.REVIEWED_DIGEST, seed=1, steps=30,
+                    imageSha256=comparison.FIXTURE_HASH, promptSha256=sha256(comparison.PROMPT.encode()).hexdigest())
+        args = (SECRET, 'account-a', campaign, job, comparison.FIXTURE_HASH, comparison.PROMPT, 1)
+        token = permit(**body)[0]
+        self.assertEqual(comparison.validate_vace_permit(token, *args), job)
+        with self.assertRaises(ValueError):
+            validate_permit(token, SECRET, 'account-a', comparison.FIXTURE_HASH, comparison.PROMPT, 1)
+        for key, value in dict(id=str(uuid4()), campaign=str(uuid4()), subject='account-b', seed=True,
+                               steps=36, expiresAt=1, modelRevision='0'*40, imageSha256='0'*64,
+                               conditioningSha256='0'*64, promptSha256='0'*64).items():
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                comparison.validate_vace_permit(permit(**{**body, key: value})[0], *args)
+        with self.assertRaises(ValueError):
+            comparison.validate_vace_permit(permit()[0], *args)

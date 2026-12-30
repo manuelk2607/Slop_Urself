@@ -122,6 +122,24 @@ def reviewed_arguments(path):
     return args, lift
 
 
+def validate_vace_permit(token, secret, subject, campaign, transport_job, image_digest, prompt, seed, now=None):
+    """Only for the separate bounded comparison, before both one-shot claims."""
+    from jobs import _signed_body
+    from uuid import UUID
+
+    body = _signed_body(token, secret, now)
+    if (not isinstance(subject, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", subject)
+            or not isinstance(campaign, str) or str(UUID(campaign)) != campaign
+            or image_digest != FIXTURE_HASH or prompt != PROMPT or type(seed) is not int or seed != SEED):
+        raise ValueError("Unexpected comparison inputs")
+    expected = dict(id=transport_job, campaign=campaign, modelId=MODEL, modelRevision=REVISION,
+                    subject=subject, imageSha256=FIXTURE_HASH, promptSha256=sha256(PROMPT.encode()).hexdigest(),
+                    conditioningSha256=REVIEWED_DIGEST, seed=SEED, steps=STEPS, expiresAt=body["expiresAt"])
+    if body != expected or type(body["seed"]) is not int or type(body["steps"]) is not int:
+        raise ValueError("Wrong VACE permit scope")
+    return body["id"]
+
+
 def model_lock():
     lock = json.loads((ROOT / "vace-model-lock.json").read_text())
     if (lock["id"], lock["revision"], lock["declaredLicense"]) != (MODEL, REVISION, "apache-2.0"):
