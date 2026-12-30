@@ -7,6 +7,9 @@ import {execFileSync} from 'node:child_process';
 const files={ 'app.py':'app.py','official.py':'official.py','jobs.py':'jobs.py','producer.py':'producer.py',
     'prepare_official.py':'prepare_official.py','official-model-lock.json':'official-model-lock.json',
     'requirements-space.txt':'pre-requirements.txt','requirements-space-bootstrap.txt':'requirements.txt','SPACE-README.md':'README.md' };
+if(process.argv.includes('--private-vace-preparation'))Object.assign(files,{
+    'vace_floor_ball.py':'vace_floor_ball.py','vace-model-lock.json':'vace-model-lock.json'
+});
 const sourceCommit=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const output=resolve('.local',`wan-producer-package-${sourceCommit.slice(0,8)}-${randomUUID()}`);await mkdir(output,{mode:0o700});
 const hashes:Record<string,string>={};

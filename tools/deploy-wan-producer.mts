@@ -6,9 +6,11 @@ const repo='Manuel2607/SlopUrself-Wan22-GPU-Test';
 if(!process.argv.includes('--upload-paused-space'))throw new Error('Explicit --upload-paused-space and a reviewed package required.');
 const index=process.argv.indexOf('--package');if(index<0||!process.argv[index+1])throw new Error('Use --package with the reviewed local package directory.');
 const directory=resolve(process.argv[index+1]);if(!directory.startsWith(resolve('.local')+'/wan-producer-package-'))throw new Error('Expected a local deployment package');
-const env=dotenv.parse(await readFile('.env.local'));const token=env.HF_DEPLOY_TOKEN;
+const vace=process.argv.includes('--private-vace-preparation');
+const env=dotenv.parse(await readFile(process.env.SLOP_LOCAL_ENV_FILE || '.env.local'));const token=env.HF_DEPLOY_TOKEN;
 if(!token)throw new Error('Set a fine-grained HF_DEPLOY_TOKEN scoped only to the designated Space in ignored .env.local. Never post it in chat.');
 const permitted=['app.py','official.py','jobs.py','producer.py','prepare_official.py','official-model-lock.json','requirements.txt','pre-requirements.txt','README.md'];
+if(process.argv.includes('--private-vace-preparation'))permitted.push('vace_floor_ball.py','vace-model-lock.json');
 // Reviewed original prototype helpers are preserved, never imported by the new
 // endpoint. In particular aoti.py's download helper must remain unreachable.
 // Any change to them or any other executable/build input requires fresh review.
@@ -39,13 +41,18 @@ for(const file of metadata.siblings||[]){
 }
 // Set only the explicitly disabled state; never activate inference. Dedicated
 // signing material is local/HF only and not copied into the package or output.
+if(vace){
+    if(metadata.sha!=='3172be7f814084160c62ee55cc6411466b1dda1d'||metadata.runtime.hardware?.requested!=='zero-a10g')throw new Error('Unexpected private baseline');
+    if(!Object.hasOwn(await(await api('/secrets')).json() as object,'WAN_PRODUCER_SECRET'))throw new Error('Expected existing private secret');
+}else{
 let secret=env.WAN_PRODUCER_SECRET;
 if(!secret){secret=randomBytes(32).toString('hex');await appendFile('.env.local',`\nWAN_PRODUCER_SECRET=${secret}\n`,{mode:0o600});}
 if(secret.length<32)throw new Error('Invalid dedicated producer secret');
+await(await api('/secrets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:'WAN_PRODUCER_SECRET',value:secret})})).body?.cancel();
+}
 await(await api('/variables',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:'WAN_ENABLE_MODEL_LOADING',value:'no'})})).body?.cancel();
 await(await api('/variables',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:'WAN_PREPARE_PUBLIC_WEIGHTS',value:'no'})})).body?.cancel();
 await(await api('/variables',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:'WAN_PREPARATION_ONLY',value:'yes'})})).body?.cancel();
-await(await api('/secrets',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({key:'WAN_PRODUCER_SECRET',value:secret})})).body?.cancel();
 const payload=[{key:'header',value:{summary:'Deploy reviewed disabled official Wan producer',description:`Application source ${evidence.sourceCommit}; CPU/unready only. No weights or GPU activation.`,parentCommit:metadata.sha}},
     ...permitted.map(path=>({key:'file',value:{path,encoding:'base64',content:contents[path].toString('base64')}}))].map(v=>JSON.stringify(v)).join('\n')+'\n';
 const commit=await(await api('/commit/main',{method:'POST',headers:{'content-type':'application/x-ndjson'},body:payload})).json() as {commitOid?:string};

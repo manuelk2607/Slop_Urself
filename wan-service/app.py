@@ -389,23 +389,36 @@ def build_app():
     )
     if os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE and not preparation_only and not validation_window():
         raise ValueError('A finite approved validation window is required before activation')
+    vace_prepare='WAN_VACE_PREPARE_DIGEST' in os.environ
+    if vace_prepare and (not preparation_only or os.environ.get('WAN_ENABLE_MODEL_LOADING')!='yes'):
+        raise ValueError('VACE cannot accept generation requests')
     if os.environ.get('WAN_ENABLE_MODEL_LOADING')=='yes':
         if not re.fullmatch(r'[a-z0-9-]+\.hf\.space',os.environ.get('SPACE_HOST','')):
             raise ValueError('Expected explicit HF Space host before model loading')
         import spaces
         gpu_budget=runtime_gpu_budget()
         directory=os.environ.get('WAN_MODEL_DIRECTORY','models/official')
-        if os.environ.get('WAN_PREPARE_PUBLIC_WEIGHTS')=='yes':
+        if vace_prepare:
+            from prepare_official import prepare_vace_on_space
+            import vace_floor_ball as vace
+            directory=prepare_vace_on_space()
+            lock=dict(vace.model_lock(), inferenceScheduler='UniPCMultistepScheduler',
+                      inferenceFlowShift=3.0, guidanceScale=vace.GUIDANCE,
+                      steps=vace.STEPS, frames=vace.FRAMES, fps=vace.FPS)
+        elif os.environ.get('WAN_PREPARE_PUBLIC_WEIGHTS')=='yes':
             from prepare_official import prepare_on_space
             prepare_on_space(directory)
         print(json.dumps({'event':'native_model_initializing','revision':lock['revision'],'gpuCalls':0}),flush=True)
-        pipe=load_pipeline(directory);model_loaded=True
+        pipe=vace.load_local_model(directory, device='cuda') if vace_prepare else load_pipeline(directory)
+        model_loaded=True
         print(json.dumps({'event':'native_model_initialized','revision':lock['revision'],
             'preparationOnly':preparation_only,'gpuCalls':0}),flush=True)
         # ZeroGPU rejects startup without a registered GPU function. Definition
         # alone allocates nothing. Preparation never routes a request to it.
         @spaces.GPU(duration=gpu_budget[0],size=GPU_SIZE)
         def allocate(image,prompt,seed,steps,duration_seconds):
+            if vace_prepare:
+                raise ValueError('Preparation only')
             return infer(pipe,image,prompt,seed,steps,duration_seconds)
         registered_gpu=allocate
         if not preparation_only:gpu=allocate

@@ -15,7 +15,32 @@ from jobs import validation_window
 
 
 def prepare(destination):
-    lock=manifest();destination=Path(destination)
+    _download_locked(destination, manifest(), verify_directory)
+
+
+def prepare_vace_on_space():
+    """Only the fixed private, ephemeral, preparation-only comparison slot."""
+    from vace_floor_ball import model_lock, REVIEWED_DIGEST
+    from official import verify_snapshot_files
+
+    required = {
+        "SYSTEM": "spaces",
+        "SPACE_ID": "Manuel2607/SlopUrself-Wan22-GPU-Test",
+        "SPACE_HOST": "manuel2607-slopurself-wan22-gpu-test.hf.space",
+        "WAN_ENABLE_MODEL_LOADING": "yes",
+        "WAN_PREPARE_PUBLIC_WEIGHTS": "yes",
+        "WAN_PREPARATION_ONLY": "yes",
+        "WAN_VACE_PREPARE_DIGEST": REVIEWED_DIGEST,
+    }
+    if any(os.environ.get(key) != value for key, value in required.items()):
+        raise ValueError("VACE requires the private preparation-only Space")
+    destination = Path("/tmp/slop-wan-vace-snapshot")
+    _download_locked(destination, model_lock(), verify_snapshot_files)
+    return destination
+
+
+def _download_locked(destination, lock, verify):
+    destination=Path(destination)
     if destination.is_symlink():raise ValueError('No snapshot symlinks')
     destination.mkdir(parents=True,exist_ok=True)
     destination=destination.resolve()
@@ -45,7 +70,7 @@ def prepare(destination):
     from huggingface_hub import snapshot_download
     snapshot_download(repo_id=lock['id'],revision=lock['revision'],local_dir=str(destination),
         allow_patterns=[item['path'] for item in lock['files']],token=False,max_workers=2)
-    verify_directory(destination,lock)
+    verify(destination,lock)
     print(json.dumps({'event':'public_snapshot_verified','files':len(lock['files']),
         'bytes':required,'revision':lock['revision'],'gpuCalls':0}),flush=True)
 

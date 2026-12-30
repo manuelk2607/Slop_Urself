@@ -12,6 +12,24 @@ import prepare_official as preparation
 
 
 class PreparationTests(unittest.TestCase):
+    def test_vace_only_prepares_on_the_approved_private_slot(self):
+        from vace_floor_ball import model_lock, REVIEWED_DIGEST
+        from official import verify_snapshot_files
+        flags = dict(SYSTEM="spaces", SPACE_ID="Manuel2607/SlopUrself-Wan22-GPU-Test",
+                     SPACE_HOST="manuel2607-slopurself-wan22-gpu-test.hf.space",
+                     WAN_ENABLE_MODEL_LOADING="yes", WAN_PREPARE_PUBLIC_WEIGHTS="yes",
+                     WAN_PREPARATION_ONLY="yes", WAN_VACE_PREPARE_DIGEST=REVIEWED_DIGEST)
+        with patch.object(preparation, "_download_locked") as download:
+            for field in flags:
+                with patch.dict(os.environ, {**flags, field: "other"}, clear=True):
+                    with self.assertRaises(ValueError):
+                        preparation.prepare_vace_on_space()
+            download.assert_not_called()
+            with patch.dict(os.environ, flags, clear=True):
+                result = preparation.prepare_vace_on_space()
+            self.assertEqual(result, Path("/tmp/slop-wan-vace-snapshot"))
+            download.assert_called_once_with(result, model_lock(), verify_snapshot_files)
+
     def test_hf_bootstrap_exactly_matches_hash_preinstalled_pins_and_platform_extras(self):
         root=Path(__file__).resolve().parent
         lock=(root/'requirements-space.txt').read_text()

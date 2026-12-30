@@ -586,3 +586,49 @@ class AdapterTests(unittest.TestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+@unittest.skipUnless(AVAILABLE, "Pinned adapter dependencies required")
+class PrivatePreparationTests(unittest.TestCase):
+    def test_vace_health_reports_only_the_loaded_model_without_gpu_access(self):
+        import app
+        import gradio
+        from fastapi.testclient import TestClient
+        import vace_floor_ball as vace
+        from unittest.mock import Mock
+
+        class Middleware:
+            def __init__(self, app): self.app = app
+            async def __call__(self, scope, receive, send): await self.app(scope, receive, send)
+
+        mount = gradio.mount_gradio_app
+        def attach(server, *args, **kwargs):
+            server.add_middleware(Middleware)
+            return mount(server, *args, **kwargs)
+
+        gpu = Mock()
+        sdk = types.SimpleNamespace(GPU=lambda **kw: lambda fn: gpu)
+        with tempfile.TemporaryDirectory() as root, patch.dict(os.environ, {
+            'SYSTEM': 'spaces', 'SPACE_ID': 'Manuel2607/SlopUrself-Wan22-GPU-Test',
+            'SPACE_HOST': 'manuel2607-slopurself-wan22-gpu-test.hf.space',
+            'WAN_VACE_PREPARE_DIGEST': vace.REVIEWED_DIGEST, 'WAN_ENABLE_MODEL_LOADING': 'yes',
+            'WAN_PREPARATION_ONLY': 'yes', 'WAN_PREPARE_PUBLIC_WEIGHTS': 'yes',
+            'WAN_PRODUCER_SECRET': SECRET, 'GRADIO_ANALYTICS_ENABLED': 'False',
+            'WAN_OUTPUT_DIR': root+'/private', 'WAN_JOB_DB': root+'/db', 'GRADIO_TEMP_DIR': root+'/upload'
+        }), patch.dict(sys.modules, {'spaces': sdk, 'spaces.zero': types.SimpleNamespace(ZeroGPUMiddleware=Middleware)}), \
+                patch.object(gradio, 'mount_gradio_app', side_effect=attach), \
+                patch.object(app, 'runtime_gpu_budget', return_value=(80,120)), \
+                patch('prepare_official._download_locked') as download, patch.object(vace, 'load_local_model') as load:
+            api, ready = app.build_app()
+            self.assertFalse(ready)
+            with TestClient(api) as client:
+                body = client.get('/healthz').json()
+                self.assertEqual(body['revision'], vace.REVISION)
+                self.assertEqual(body['recipe']['steps'], 30)
+                self.assertTrue(body['modelLoaded'] and body['preparationOnly'])
+                self.assertFalse(body['generationAvailable'])
+            os.environ['WAN_PREPARATION_ONLY'] = 'no'
+            with self.assertRaisesRegex(ValueError, "cannot accept"):
+                app.build_app()
+            gpu.assert_not_called()
+            download.assert_called_once()
+            load.assert_called_once_with(Path('/tmp/slop-wan-vace-snapshot'), device='cuda')

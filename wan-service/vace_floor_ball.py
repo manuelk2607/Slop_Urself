@@ -141,7 +141,10 @@ def validate_vace_permit(token, secret, subject, campaign, transport_job, image_
 
 
 def model_lock():
-    lock = json.loads((ROOT / "vace-model-lock.json").read_text())
+    raw = (ROOT / "vace-model-lock.json").read_bytes()
+    if sha256(raw).hexdigest() != "58321bdf6d87992b648a6b697ec700a61f5b84dd17c12b08c59236a13c775442":
+        raise ValueError("VACE model inventory changed")
+    lock = json.loads(raw)
     if (lock["id"], lock["revision"], lock["declaredLicense"]) != (MODEL, REVISION, "apache-2.0"):
         raise ValueError("Unexpected VACE checkpoint")
     files = lock["files"]
