@@ -136,7 +136,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     } else assert.equal(grant, null);
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject, type: 'user', isPro: mode === 'paid-plan' });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({
-        base: 300, current: mode === 'partial-budget' || (mode === 'quota-spent-during-upload' && uploaded) ? (vace ? 299.999 : 119) : 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
+        base: 300, current: mode === 'partial-budget' || (mode === 'quota-spent-during-upload' && uploaded) ? (vace ? 149.999 : 119) : (vace ? 150 : 300), resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
     });
     if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? retiredProducerRevision : producerRevision }] });
     if (url.hostname === 'huggingface.co') return Response.json({
@@ -185,7 +185,7 @@ try {
         assert.equal(joins.length, 0);
         mode = 'partial-budget'; uploaded = false;
         assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
-        assert.equal(uploaded, false, 'Require the full free quota before sending a VACE image');
+        assert.equal(uploaded, false, 'Require reservation plus buffer before sending a VACE image');
         assert.equal(joins.length, 0);
     }
     mode = 'quota-spent-during-upload'; uploaded = false;

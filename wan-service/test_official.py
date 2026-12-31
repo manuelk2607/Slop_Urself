@@ -140,10 +140,12 @@ class OfficialTests(unittest.TestCase):
                     {'overquotaUsed':None},{'overquotaUsed':True},{'overquotaUsed':1}):
                 response.read.return_value=json.dumps({**quota,**change}).encode()
                 with self.assertRaises(ValueError):require_free_gpu_quota(token,120)
-            response.read.return_value=json.dumps({**quota,'current':300}).encode()
-            require_free_gpu_quota(token,120,full_balance=True)
-            response.read.return_value=json.dumps({**quota,'current':299.999}).encode()
-            with self.assertRaises(ValueError):require_free_gpu_quota(token,120,full_balance=True)
+            for current in (150, 236.465502, 251.04, 300):
+                response.read.return_value=json.dumps({**quota,'current':current}).encode()
+                require_free_gpu_quota(token,120,vace_margin=True)
+            for current in (0, 120, 149.999, 301):
+                response.read.return_value=json.dumps({**quota,'current':current}).encode()
+                with self.assertRaises(ValueError):require_free_gpu_quota(token,120,vace_margin=True)
             for value in (0,121,True,None):
                 with self.assertRaises(ValueError):require_free_gpu_quota(token,value)
             request=opener.open.call_args.args[0]

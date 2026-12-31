@@ -9,5 +9,6 @@ export const VACE = {
     promptSha256: '6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd',
     steps: 10,
     reservationSeconds: 120,
-    minimumFreeSeconds: 300,
+    // A 30-second margin covers the previously observed scheduler overrun.
+    minimumFreeSeconds: 150,
 } as const;

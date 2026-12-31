@@ -118,7 +118,7 @@ def runtime_gpu_budget(limit=GPU_QUOTA_LIMIT_SECONDS):
     return budgeted_gpu_duration(get_duration_seconds,limit)
 
 
-def require_free_gpu_quota(authorization, required_seconds, *, full_balance=False):
+def require_free_gpu_quota(authorization, required_seconds, *, vace_margin=False):
     if type(required_seconds) is not int or not 1<=required_seconds<=GPU_QUOTA_LIMIT_SECONDS:
         raise ValueError('No verified ZeroGPU reservation size')
     quota=personal_hub_json(authorization,'/api/spaces/zero-gpu/quota',16_384)
@@ -127,7 +127,7 @@ def require_free_gpu_quota(authorization, required_seconds, *, full_balance=Fals
     runs=quota.get('runs')
     remaining=runs.get('remaining') if isinstance(runs,dict) else None
     if (quota.get('base')!=300 or type(current) not in (int,float)
-            or not required_seconds<=current<=300 or (full_balance and current!=300)
+            or not required_seconds + (30 if vace_margin else 0) <= current <= 300
             or not (overquota is False or type(overquota) in (int,float) and overquota==0)
             or type(remaining) is not int or remaining<1):
         raise ValueError('No verified free ZeroGPU allowance for this job')
@@ -501,7 +501,7 @@ def build_app():
                 # have changed while waiting for this Gradio function to run.
                 stage='free_quota'
                 if vace_public:
-                    require_free_gpu_quota(authorization,GPU_QUOTA_LIMIT_SECONDS,full_balance=True)
+                    require_free_gpu_quota(authorization,GPU_QUOTA_LIMIT_SECONDS,vace_margin=True)
                 else:
                     require_free_gpu_quota(authorization,GPU_QUOTA_LIMIT_SECONDS)
                 if not validation_window():raise ValueError('Validation window expired before claiming')
