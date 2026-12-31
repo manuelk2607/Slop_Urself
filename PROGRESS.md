@@ -1,10 +1,21 @@
 # Slop Urself – Worlds-Integration
 ## 31. Dezember – Optionale HF-Verbindung für Worlds
+- Produktiv: 15241b2 auf main. GitHub 53046039354 alle drei Jobs grün.
+  Worker 127471b8-fd39-4ace-a7c8-4eb6f383de9c auf slopurself.maki26.workers.dev.
+  HTML, CSS und JS stimmen bytegenau mit dem Build überein. Anonyme POSTs auf
+  Restore und Opt-in 401 no-store ohne Cookie. Worlds/HF erforderlich, KI gesperrt.
+  Lokaler Workerd-Sondertest mit simuliertem HF prüfte zwei Worlds-Sitzungen,
+  Abmelden, Wiederherstellen, Kontingent und Trennen erfolgreich.
+- Noch offen: Nutzer aktiviert selbst die Option, bestätigt HF einmal erneut.
+  Danach nach neuer Worlds-Sitzung und nach Ablauf des Access-Tokens prüfen.
+  Keine automatische Zustimmung. Für beliebige Spieleruploads fehlen fachlich
+  geprüfte Bild- und Video-Fälle sowie ein qualifizierter produktiver Moderationsdienst.
+  E96D belegt nur den begrenzten, manuell geprüften Ballablauf. Kein neuer GPU-Auftrag.
 - Opt-in im KI-Konto, standardmäßig aus. Bestätigtes Worlds-Profil, verschlüsselter
   Erneuerungsschlüssel, 90 Tage ab Erneuerung. Trennen löscht die gespeicherte Freigabe.
 - Lokal Build, 317 Unit-Tests (1 optional übersprungen), WebKit mit Cloudflare-Integration,
   Chromium-HF-Test und Wrangler-Probelauf grün. HF-Erneuerung simuliert. Kein echtes Opt-in
-  ohne Spielerentscheidung. Nächster Schritt: Release prüfen, echte Erneuerung nach Ablauf beobachten.
+  ohne Spielerentscheidung. Nächster Schritt: echte Erneuerung nach Ablauf beobachten.
 - Neon-Leseprüfung E96D: GAME_OVER, Manuel_Test, eine Stimme und vier Punkte.
 
 ## 31. Dezember – E96D abgeschlossen, kein weiterer Testauftrag
