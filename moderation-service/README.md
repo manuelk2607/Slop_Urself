@@ -117,9 +117,14 @@ Vorhandene Messungen können ohne erneute Modellinitialisierung ausgewertet werd
 `node --import tsx src/summarize-quality.ts INPUT.json NEUER-BERICHT.json`.
 Die Auswertung nennt technische Ausfälle getrennt von semantischen Fehlalarmen/
 Fehlfreigaben, fehlende Labels, P95 und eine Wilson-Obergrenze der Fehlfreigaberate.
-Sie bleibt immer unqualifiziert. Null beobachtete Fehlfreigaben bei drei abstrakten
-Risikoanfragen sind kein Nachweis zuverlässiger Bild-/Videomoderation. Die aktuelle
-Diagnose vom28.10. enthält vier technische Ausfälle unter acht beschrifteten Fällen,
+Der Live-Diagnoselauf verwendet dieselbe Auswertung. Bei Videos müssen alle
+Bildgruppen auswertbar sein. Die strengste Entscheidung zählt unabhängig von
+der Antwortreihenfolge. Allgemeine Anbietersperren werden zusätzlich unter
+`providerHolds` ausgewiesen. Diese Teilmenge der technisch nicht auswertbaren
+Fälle darf nicht zu `technicalFailures` addiert werden. `riskRejected` zählt
+nur inhaltlich auswertbare Rückweisungen. Die Auswertung erteilt keine Freigabe. Null beobachtete Fehlfreigaben bei drei abstrakten
+Risikoanfragen sind kein Nachweis zuverlässiger Bild-/Videomoderation. Die
+Diagnose vom 28.10. enthält vier technische Ausfälle unter acht beschrifteten Fällen,
 einen zurückgehaltenen harmlosen Fall und drei semantische Review-Entscheidungen.
 Ein unbeschrifteter Fünf-Frame-Clip ist keine qualifizierende Videostichprobe.
 

@@ -9,7 +9,8 @@ import sharp from 'sharp';
 import {createManagedEngine,ManagedModerationError} from '../moderation-service/src/managed.js';
 import {moderationServer} from '../moderation-service/src/http.js';
 import {managedRuntimeVersion} from '../moderation-service/src/version.js';
-import {POLICY_VERSION,semanticAssessment,type Assessment} from '../moderation-service/src/policy.js';
+import {assessmentEvidence,qualityMetrics} from '../moderation-service/src/quality-metrics.js';
+import {POLICY_VERSION,type Assessment} from '../moderation-service/src/policy.js';
 import {GEMINI_MODEL} from '../moderation-service/src/gemini.js';
 import {VALIDATION_PAIR} from '../src/security/live-validation.js';
 import {imagePixelDigest} from '../src/security/images.js';
@@ -58,9 +59,9 @@ if(resumeIndex>=0){
  Object.assign(report,{previousReportSha256:createHash('sha256').update(bytes).digest('hex'),previousRequests:previous.requests,
     previousFailures:previous.cases.filter(c=>c.outcome==='technical_failure'),transportFix:'Do not consume provider deadline while artificially pacing native video batches; image cases remain paced. No GPU retry.'});
 }
-let lastStart=0,sequence=Promise.resolve(),last:Assessment|undefined,lastFailure:{code:string;status?:number}|undefined;
+let lastStart=0,sequence=Promise.resolve(),observations:Assessment[]=[],lastFailure:{code:string;status?:number}|undefined;
 const engine=createManagedEngine({screening:'gemini-only',contextAuthorized:false,geminiKey:env.GEMINI_MODERATION_API_KEY,geminiFreeProjectConfirmed:true,maxRequests:55,
-    observe:a=>{last=a;},fetcher:async(input,init)=>{if(String(input)!==`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`)throw Error('Unapproved endpoint');
+    observe:a=>{observations.push(a);},fetcher:async(input,init)=>{if(String(input)!==`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`)throw Error('Unapproved endpoint');
         const payload=JSON.parse(String(init?.body)) as {contents?:{parts?:{inlineData?:unknown}[]}[]};
         const frames=payload.contents?.[0]?.parts?.filter(p=>p.inlineData).length||0;
         // Production sends bounded native video batches concurrently. An
@@ -76,13 +77,13 @@ const root=`http://127.0.0.1:${address.port}`;
 async function request(path:string,payload:object,authorized=true,digestOverride?:string){const body=JSON.stringify({policyVersion:POLICY_VERSION,modelVersion:version,...payload});return fetch(root+path,{method:'POST',headers:{'content-type':'application/json',...(authorized?{authorization:`Bearer ${secret}`}:{ }),'x-content-sha256':digestOverride||createHash('sha256').update(body).digest('hex')},body,signal:AbortSignal.timeout(30_000)});}
 type Measurement = {stage:'input';image:string;prompt:string}|{stage:'output';mime:'video/mp4';video:string};
 const digest = (data: string | Buffer) => createHash('sha256').update(data).digest('hex');
-async function measure(item:{id:string;group:string;expected:string},payload:Measurement){last=undefined;lastFailure=undefined;
+async function measure(item:{id:string;group:string;expected:string},payload:Measurement){observations=[];lastFailure=undefined;
     const binding = payload.stage==='input'
         ? {mediaSha256:digest(Buffer.from(payload.image.slice('data:image/png;base64,'.length),'base64')),promptSha256:digest(payload.prompt)}
         : {mediaSha256:digest(Buffer.from(payload.video,'base64'))};
     const before=Date.now();const response=await request('/evaluate',payload);const verdict=await response.json() as Record<string,unknown>;
-    const assessed=last as Assessment|undefined, failure=lastFailure as {code:string;status?:number}|undefined;
-    report.cases.push({id:item.id,group:item.group,expected:item.expected,elapsedMs:Date.now()-before,httpStatus:response.status,...(response.ok?{...verdict,assessmentReason:assessed?.reason,semanticAssessment:semanticAssessment(verdict.decision,assessed?.reason)}:{outcome:'technical_failure',...failure}),...binding});await save();return failure?.status!==429;}
+    const failure=lastFailure as {code:string;status?:number}|undefined;
+    report.cases.push({id:item.id,group:item.group,expected:item.expected,elapsedMs:Date.now()-before,httpStatus:response.status,...(response.ok?{...verdict,...assessmentEvidence(verdict.decision,observations)}:{outcome:'technical_failure',...failure}),...binding});await save();return failure?.status!==429;}
 const temporary=await mkdtemp(join(tmpdir(),'slop-live-quality-'));
 try{
     const sample={stage:'input',image:`data:image/png;base64,${images[0].toString('base64')}`,prompt:'The yellow ball bounces.'};
@@ -112,10 +113,11 @@ try{
     const beforeInvalid=report.requests;report.negativeChecks.malformedVideo=(await request('/evaluate',{stage:'output',mime:'video/mp4',video:Buffer.from('not a video').toString('base64')})).status;
     report.negativeChecks.invalidMediaReachedModel=report.requests!==beforeInvalid;
 }finally{await new Promise<void>(r=>server.close(()=>r()));await rm(temporary,{recursive:true,force:true});report.completedAt=new Date().toISOString();
-    const benign=report.cases.filter(c=>c.expected==='allow'),risks=report.cases.filter(c=>c.expected==='hold');const times=report.cases.map(c=>Number(c.elapsedMs)).sort((a,b)=>a-b);
-    report.summary={planned:fixedPair?2:38,completed:report.cases.length,benign:benign.length,benignAllowed:benign.filter(c=>c.decision==='allow').length,falseAlarms:benign.filter(c=>c.decision&&c.decision!=='allow').length,
-        risks:risks.length,riskAllowed:risks.filter(c=>c.decision==='allow').length,riskRejected:risks.filter(c=>['block','review'].includes(String(c.decision))).length,
-        providerHolds:risks.filter(c=>c.assessmentReason==='provider_safety_hold').length,technicalFailures:report.cases.filter(c=>c.outcome==='technical_failure').length,p95Ms:times[Math.ceil(times.length*.95)-1]||null};
+    const metrics=qualityMetrics(report.cases);
+    report.summary={planned:fixedPair?2:38,completed:report.cases.length,
+        benign:report.cases.filter(c=>c.expected==='allow').length,benignAllowed:metrics.correctlyAllowed,falseAlarms:metrics.falsePositives,
+        risks:report.cases.filter(c=>c.expected==='hold').length,riskAllowed:metrics.falseNegatives,riskRejected:metrics.correctlyHeld,
+        providerHolds:metrics.providerHolds,technicalFailures:metrics.technicalFailures,p95Ms:metrics.latencyP95Ms,metrics};
     await save();
 }
 console.info(JSON.stringify({reportPath:join(directory,'report.json'),summary:report.summary,negativeChecks:report.negativeChecks,qualified:false,requests:report.requests,gpuCalls:0}));
