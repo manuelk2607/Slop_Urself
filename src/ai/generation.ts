@@ -11,7 +11,7 @@ import { logAiEvent, type AiTelemetry } from './telemetry';
 import { AI_JOB_MAX_AGE_MS, type AiProgress } from '../shared/generation';
 import { buildVideoPrompt, VIDEO_NEGATIVE_PROMPT } from '../shared/video-prompt';
 import { vaceComparisonPermit, officialPermit, requireControlledWan, validationTransportPermit } from './official-producer';
-import { validationScope, validationMember, validationInput } from '../security/live-validation';
+import { validationBalanceHold, validationScope, validationMember, validationInput } from '../security/live-validation';
 import { personalHfHeaders } from './personal-headers';
 import { probePersonalProxy } from './personal-proxy';
 export { buildVideoPrompt } from '../shared/video-prompt';
@@ -252,7 +252,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 180_000);
         try {
-            const needed = validation?.campaign.operatorApproval === VACE.approval ? VACE.minimumFreeSeconds
+            const needed = validation ? validationBalanceHold(validation.campaign)
                 : providerGpuSeconds(provider, config, provider.startsWith('wan22') ? size : undefined);
             if (!Number.isFinite(needed)) throw new Error('Dieser Space unterstützt keine Videos mit mindestens 5 Sekunden.');
             const quota = await fetchGpuQuota(config);
@@ -302,7 +302,11 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
                         validation.jobId, subject, config.HF_TOKEN!) };
                 } else if (!proof.proxySubjectMatches) throw new ProviderTrustError();
             }
-            await allowAttempt?.(needed);
+            try { await allowAttempt?.(needed); }
+            catch (error) {
+                if (!validation) throw error;
+                throw new AiProviderError('Die persönliche Kontingentreservierung ist fehlgeschlagen. Es wurde kein GPU-Auftrag übermittelt.', 'provider_preflight');
+            }
             progress(`${validation?.campaign.operatorApproval === VACE.approval ? "Wan VACE" : providerName(provider)} erstellt das Video...`, 'preparing');
             const bytes = Uint8Array.from(atob(image.base64), char => char.charCodeAt(0));
             const form = new FormData();

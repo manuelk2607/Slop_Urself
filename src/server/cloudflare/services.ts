@@ -5,7 +5,7 @@ import { PlayerQuotaBudget, type BudgetPlayer } from '../../ai/player-quota';
 import { HfConnections, HfOAuthError, HfRequiredError, requirePlayerHf } from '../../auth/huggingface';
 import type { Account } from '../../auth/session';
 import { cloudflareAuth } from './profiles';
-import { generationQuality, providerGpuSeconds } from '../../ai/providers';
+import { generationQuality } from '../../ai/providers';
 import { fetchGpuQuota, requireFreeValidationBudget } from '../../ai/quota';
 import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, VideoSourceExpiredError, type ArchiveArtifact } from '../../storage/archive';
 import { ArchiveStatusCache } from '../archive';
@@ -20,7 +20,7 @@ import { ArchiveReservations } from '../../storage/reservations';
 import { verifyHfRoster } from '../../auth/hf-roster';
 import { StoredModerationJournal } from '../../security/moderation-journal';
 import { ProducerClaims, verifyProducerPermit } from '../../security/producer-claims';
-import { digest, validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase, type ValidationQuotaOutcome } from '../../security/live-validation';
+import { digest, validationBalanceHold, validationConfig, validationScope, validationMember, validationJobs, verifyValidationModerator, configuredValidationCampaign, ValidationLedger, type ValidationAdmission, type ValidationCampaign, type ValidationQuotaPhase, type ValidationQuotaOutcome } from '../../security/live-validation';
 import { boundedJson } from '../body';
 import { approvedProvider, verifyPinnedProvider } from '../../ai/provider-trust';
 import { probePersonalProxy, personalProxyFailure, proxyTransport } from '../../ai/personal-proxy';
@@ -137,7 +137,7 @@ export class ServiceDurableObject {
                     const member = validationMember(scope, player.accountId), credential = await this.hf.credential(player.hfConnectionId, player.accountId);
                     if (credential.subject !== member.subject) throw new HfRequiredError();
                     if (!approvedJobs.some(job => job.accountId === player.accountId)) continue;
-                    await requireFreeValidationBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
+                    await requireFreeValidationBudget(credential.token, member.subject, validationBalanceHold(scope.campaign));
                     const identity = await probePersonalProxy(credential.token);
                     if (identity.personalIdentityVerified !== true || identity.testTransportVerified !== true) throw new Error('Persönlicher ZeroGPU-Prüftransport nicht bestätigt.');
                 }
@@ -163,7 +163,7 @@ export class ServiceDurableObject {
             if (scope && ['/quota/reserve', '/quota/extend'].includes(path) && (path.endsWith('extend') || data.rounds !== 1 || data.players !== 2
                 || !quotaParticipants)) throw new Error('Nur eine vollständige Zwei-Spieler-Prüfrunde ist freigegeben.');
             if (scope && path === '/quota/begin' && (await ledger!.context(data.jobId!)).accountId !== data.participant?.accountId) throw new Error('Prüfauftrag ohne passende persönliche Zulassung.');
-            if (scope && path === '/quota/attempt' && data.seconds !== 120) throw new Error('Nicht genehmigtes GPU-Budget.');
+            if (scope && path === '/quota/attempt' && data.seconds !== validationBalanceHold(scope.campaign)) throw new Error('Nicht genehmigtes GPU-Budget.');
             if (blocked && ['/quota/display', '/quota/capacity'].includes(path)) return json(blocked);
             if (blocked && ['/quota/reserve', '/quota/extend', '/quota/begin', '/quota/attempt'].includes(path)) generationSafetyReady(config);
             if (path === '/security/content/blocked') return json({ blocked: await this.reports.blocked(data.url) });

@@ -69,6 +69,11 @@ export function validationScope(config: ValidationConfig, now = Date.now()) {
     const scope = config.liveValidation;
     return scope && scopes.has(scope) && scope.campaign.approvedAt <= now && scope.campaign.expiresAt > now ? scope : undefined;
 }
+// Local balance held against concurrent requests, independent of the
+// duration requested from the HF scheduler.
+export function validationBalanceHold(campaign: ValidationCampaign) {
+    return campaign.operatorApproval === VACE.approval ? VACE.minimumFreeSeconds : 120;
+}
 export function validationProducerRevision(campaign: ValidationCampaign) {
     if (campaign.operatorApproval === VACE.approval) return VACE.spaceRevision;
     if (campaign.operatorApproval === FLOOR_BALL_APPROVAL) return FLOOR_BALL_PRODUCER_REVISION;

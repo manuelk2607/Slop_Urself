@@ -41,8 +41,21 @@ export class TestServices extends ServiceDurableObject {
    const c=parseValidationCampaign(this.testEnv.LIVE_VALIDATION_CAMPAIGN),ledger=new ValidationLedger(this.testState.storage,c);
    for(const [i, fixture] of validationJobs(c).entries())await ledger.admit({roomCode:'TEST',jobId:jobs[i],...c.members[i],pixelSha256:fixture.pixelSha256,
      imageSha256:await digest(Uint8Array.from(atob((await normalizeImage(images[i])).split(',')[1]),x=>x.charCodeAt(0))),promptSha256:await digest(buildVideoPrompt(fixture.prompt)),seed:fixture.seed});
+   // Exercise the real service guard and reservation accounting. Only the
+   // already sealed credential lookup is replaced by a synthetic identity.
+   const owners=validationJobs(c).map((m,i)=>({...m,id:m.accountId,hfConnectionId:'fixture-'+i}));
+   const expiresAt=Date.now()+3600000;
+   await this.testState.storage.put('quota-plan:TEST',{owners,expiresAt,jobs:Object.fromEntries(owners.map((o,i)=>[jobs[i],o.id]))});
+   for(const [i,o] of owners.entries())await this.testState.storage.put('hf-budget:'+o.subject+':reservations',{
+    ['TEST:'+o.id]:{rounds:1,active:1,reset:null,expiresAt,gpuSecondsPerVideo:120,activeJobs:{[jobs[i]]:120}}
+   });
    return Response.json({seeded:true});
   }
+  this.hf.jobCredential=async id=>{
+   const i=jobs.indexOf(id);
+   if(i<0)throw Error('Missing fixture');
+   return {...parseValidationCampaign(this.testEnv.LIVE_VALIDATION_CAMPAIGN).members[i],token:'personal-fixture-'+(i?'b':'a')};
+  };
   return super.fetch(request);
  }
 }
@@ -56,13 +69,20 @@ export default {async fetch(request,env){
   const lifecycle={ resultTimeoutMs:1000, saveJob:async job=>{checkpoint=structuredClone(job);} };
   try{
    const prompt=path.endsWith('/old-a') ? VALIDATION_PAIR[0].prompt : (validationJobs(c)[index] || VALIDATION_PAIR[index]).prompt;
-   const url=await generateAiVideo(images[index],prompt,config,()=>{},async()=>{},lifecycle).catch(error=>{
+   const url=await generateAiVideo(images[index],prompt,config,()=>{},async seconds=>{
+    const attempt=async value=>env.SERVICES.get(env.SERVICES.idFromName('global')).fetch(new Request('https://internal/quota/attempt',{
+     method:'POST',body:JSON.stringify({code:'TEST',seconds:value,jobId:jobs[index]})
+    }));
+    const wrong=await attempt(${vace ? 120 : 300});
+    if(wrong.ok || (await wrong.json()).error!=='Nicht genehmigtes GPU-Budget.')throw Error('Wrong budget guard');
+    if(!(await attempt(path==='/run/refuse-a' ? 0 : seconds)).ok)throw Error('Valid budget rejected');
+   },lifecycle).catch(error=>{
     if(index!==1 || !(error instanceof AiPendingError) || checkpoint?.status!=='submitting')throw error;
     return resumeAiVideo(checkpoint,config,undefined,lifecycle);
    });
    return Response.json({url,eventId:checkpoint?.eventId});
   }
-  catch{return Response.json({rejected:true},{status:409});}
+  catch(error){return Response.json({rejected:true,code:error.code},{status:409});}
  }
  return worker.fetch(request,env);
 }};`;
@@ -157,6 +177,12 @@ try {
     assert.equal(joins.length, 0);
     mode = 'paid-plan'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
     if (vace) {
+        mode = 'normal'; uploaded = false;
+        const denied = await runtime.dispatchFetch('https://game.test/run/refuse-a');
+        assert.equal(denied.status, 409);
+        assert.equal((await denied.json() as { code: string }).code, 'provider_preflight');
+        assert.equal(uploaded, false);
+        assert.equal(joins.length, 0);
         mode = 'partial-budget'; uploaded = false;
         assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
         assert.equal(uploaded, false, 'Require the full free quota before sending a VACE image');
