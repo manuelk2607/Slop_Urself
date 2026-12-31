@@ -648,7 +648,7 @@ class PrivatePreparationTests(unittest.TestCase):
         token = permit(**signed)[0]
         events = []
         def simulate(pipe, args, *, runtime_seconds):
-            self.assertEqual(runtime_seconds, 90)
+            self.assertEqual(runtime_seconds, 120)
             self.assertEqual(vace.conditioning_digest(args), vace.REVIEWED_DIGEST)
             events.append("allocate")
             return [Image.new("RGB", vace.SIZE, "yellow")] * 81

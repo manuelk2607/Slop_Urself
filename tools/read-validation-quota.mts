@@ -28,10 +28,10 @@ export function readValidationQuota(path: string, generationId: string, limit: n
         const chronological = Date.parse(before.at) < afterTime;
         const personalDebitObserved = chronological && accounts.every(account => account.matches);
         // Diagnostics only. A debit beyond the limit never passes validation.
-        const creatorOnlyBalanceDrop = chronological && creator.secondsUsed > 0 && creator.runsUsed === 1 && observer.matches;
+        const creatorOnlyBalanceDrop = chronological && creator.secondsUsed > 0 && observer.matches;
         const excessSeconds = Number(Math.max(0, creator.secondsUsed - limit).toFixed(6));
         return { generationId, status: personalDebitObserved ? 'consistent' : 'inconclusive', personalDebitObserved,
-            creatorOnlyBalanceDrop, limit, excessSeconds, beforeAt: before.at, afterAt: after.at, outcome: after.outcome, accounts };
+            creatorOnlyBalanceDrop, singleRunObserved: chronological && creator.runsUsed === 1 && observer.matches, limit, excessSeconds, beforeAt: before.at, afterAt: after.at, outcome: after.outcome, accounts };
     } finally { database.close(); }
 }
 

@@ -15,7 +15,7 @@ Bounded Wan2.1 VACE 1.3B comparison. Only the screened synthetic floor-ball
 input, prompt and ordered RGB/mask digest are supported. UniPC, flow shift 3,
 guidance 5, 10 steps, 81 frames at 16 fps, encoded at 24 fps. One approved
 personal job per campaign. No automatic fallback or alternate model.
-The large ZeroGPU scheduler request is reduced to 90 quota seconds.
+The large ZeroGPU scheduler request is 120 quota seconds for the ten-step comparison.
 Admission requires the full 300 free seconds. The step callback reserves
 15 seconds for decoding. This cannot cap provider-side billing or startup.
 Actual duration and billed usage can differ.

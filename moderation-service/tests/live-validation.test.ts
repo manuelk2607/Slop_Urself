@@ -373,3 +373,30 @@ test('floor reference separates real hops from identical movement of the backgro
         assert.equal(missing.floorRelative?.settledAtEnd, null);
     } finally { await rm(directory, { recursive: true, force: true }); }
 });
+
+test('a failed attempt can debit only the creator without proving a counted run', async t => {
+    const dir = await mkdtemp(join(tmpdir(), 'quota-failed-'));
+    t.after(() => rm(dir, { recursive: true, force: true }));
+    const path = join(dir, 'fixture.sqlite'), id = randomUUID();
+    const db = new DatabaseSync(path);
+    try {
+        db.exec('CREATE TABLE quota_observations (job TEXT, phase TEXT, observation TEXT)');
+        const save = db.prepare('INSERT INTO quota_observations VALUES (?, ?, ?)');
+        for (const phase of ['before', 'after']) {
+            const after = phase === 'after';
+            save.run(id, phase, JSON.stringify({
+                generationId: id, phase, at: new Date(after ? 2000 : 1000).toISOString(),
+                outcome: after ? 'provider_failed' : undefined,
+                accounts: ['creator', 'observer'].map(role => ({ role, quota: {
+                    base: 300, current: after && role === 'creator' ? 251.040976 : 300,
+                    resetsAt: null, runs: { remaining: 8 }
+                } }))
+            }));
+        }
+    } finally { db.close(); }
+    const result = readValidationQuota(path, id, 90);
+    assert.equal(result.creatorOnlyBalanceDrop, true);
+    assert.equal(result.singleRunObserved, false);
+    assert.equal(result.personalDebitObserved, false);
+    assert.equal(result.status, 'inconclusive');
+});

@@ -23,7 +23,7 @@ SIZE = (512, 512)
 FRAMES = 81
 FPS = 16
 STEPS = 10
-RESERVATION = 90
+RESERVATION = 120
 GUIDANCE = 5.0
 GROUND = (0, 24, 52, 80)
 APEX = (12, 40)
@@ -205,12 +205,14 @@ def run_fixture(pipeline, fixture, output):
 
 
 def infer_conditioned(pipeline, args, *, runtime_seconds=RESERVATION):
-    if runtime_seconds not in (60, 90):
+    if runtime_seconds not in (80, RESERVATION):
         raise ValueError("Unexpected VACE reservation")
     deadline = time.monotonic() + runtime_seconds - 15
 
     def check_time():
         if time.monotonic() >= deadline:
+            # ZeroGPU can wrap exceptions before the HTTP adapter sees them.
+            print('{"event":"validation_deadline","stage":"denoising"}', flush=True)
             raise TimeoutError("VACE denoising budget exhausted")
 
     def guard_step(_pipe, _step, _timestep, tensors):

@@ -74,9 +74,10 @@ test('the 36-step floor-ball comparison rejects the former runtime recipe', () =
 
 import { VACE } from '../../src/ai/vace-comparison';
 test('VACE readiness pins model and native cadence independently of the encoded clip', () => {
-    const health = {...active,gpuBudget:{size:"large",quotaSeconds:90,decoratorSeconds:90},revision:VACE.revision,recipe:{inferenceScheduler:'UniPCMultistepScheduler',inferenceFlowShift:3,guidanceScale:5,steps:10,frames:81,fps:16}};
+    const health = {...active,gpuBudget:{size:"large",quotaSeconds:120,decoratorSeconds:120},revision:VACE.revision,recipe:{inferenceScheduler:'UniPCMultistepScheduler',inferenceFlowShift:3,guidanceScale:5,steps:10,frames:81,fps:16}};
     assert.equal(wanHealthReady(health,VACE.approval,false),true);
-    assert.throws(()=>wanHealthReady({...health,gpuBudget:active.gpuBudget},VACE.approval,false));
+    assert.equal(wanHealthReady({...health,gpuBudget:active.gpuBudget},VACE.approval,false),true);
+    assert.throws(()=>wanHealthReady({...health,gpuBudget:{size:'large',quotaSeconds:90,decoratorSeconds:60}},VACE.approval,false));
     assert.throws(()=>wanHealthReady({...health,recipe:{...health.recipe,steps:30}},VACE.approval,false));
     assert.throws(()=>wanHealthReady(active,VACE.approval,false));
     assert.throws(()=>wanHealthReady({...health,recipe:{...health.recipe,fps:24}},VACE.approval,false));

@@ -39,7 +39,10 @@ class VaceContractTest(unittest.TestCase):
             self.assertEqual(writer.call_count, 1)
 
     def test_denoising_deadline_prevents_decode(self):
-        for runtime in (60, 90):
+        for stale in (60, 90):
+            with self.assertRaisesRegex(ValueError, "Unexpected VACE reservation"):
+                comparison.infer_conditioned(None, {}, runtime_seconds=stale)
+        for runtime in (80, 120):
             torch = Mock()
             def inference(callback_on_step_end, **kwargs):
                 tensors = {"latents": object()}
