@@ -1,5 +1,11 @@
 # Slop Urself – Worlds-Integration
 ## 31. Dezember – Lokale Messung fachlich geprüfter Medien
+- c279752 auf main, GitHub 53048239691 vollständig grün (Safety-CPU,
+  Chromium, WebKit/macOS). Nur separater Moderationsdienst geändert.
+  Worker 127471b8 erneut verifiziert: HTML/CSS/JS wie gebaut, beide
+  neuen API-Aufrufe ohne Anmeldung 401, generationBlocked=true.
+  Kein Release des ungeprüften Moderationsdiensts. Für den nächsten Schritt
+  keine Wiederholung von Balltest, CI oder synthetischer Diagnose nötig.
 - Neuer CPU-Prüfablauf in moderation-service: npm run evaluate:reviewed -- PFAD.
   Privates Manifest, Dateibindung, Einzelfallmessung einschließlich vollständiger
   Frame-Abdeckung und Schwellenprüfung. Kein automatischer Freigabebeleg.
