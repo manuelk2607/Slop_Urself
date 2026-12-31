@@ -1,4 +1,30 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Einzeltest V3 und Moderationsdiagnose
+
+- Einmaliger Balltest auf Manuel2607 ersetzt die Freigabe auf Manuel260702.
+  Vorprüfung in Safari 300/300. Zweig bf0016d, Producer 564c1ad5,
+  10 Schritte, 80 s Laufzeit, 120 s angefordert, maximal 300 Gratissekunden.
+  Auftrag ausgeführt, NICHT wiederholen. A440, 4a429395-e30e-4265-8e72-3896ce08f95c.
+  12:21:36 bis 12:23:20 UTC. HF-Vergleich: Manuel2607 300 → 236,4655
+  (ein Lauf), Manuel260702 unverändert 251,040976 (null Läufe). H.264
+  512×512, 5,0417 s. 121 Frames vermessen, 0,52 und 0,50 Durchmesser
+  Sprunghöhe relativ zum Boden, danach Ruhe. Automatik bestanden.
+  Beide Fenster synchron im Prüfstatus. Betreiber bestätigte den Clip nach
+  Ablauf der sechs Minuten. review_expired ist endgültig, MP4 entfernt.
+  Keine Freigabe im Spiel, keine Wertung. Kein weiterer Auftrag genehmigt.
+  Testversion f3ebd171 beendet, d0bced1e auf Produktion bestätigt,
+  generationBlocked, hfRequired und worldsEnabled true. Wan wieder im
+  Vorbereitungsmodus, Tunnel und Prüfdienst beendet. Nächster Schritt:
+  Sichtprüfung mit anwesendem Betreiber zeitlich abstimmen und Ablauf
+  vorab sichtbar machen. Keinen abgelaufenen Prüfstatus reaktivieren.
+- main 5ecfdf5 gepusht, GitHub 52963236649 grün. Diagnose trennt technische Ausfälle von inhaltlichen
+  Urteilen, prüft Frame-Abdeckung und ordnet Gründe korrekt zu. 55 Tests,
+  Build und gezielte Typprüfung bestanden. Kostenloser Gemini-Lauf mit 38
+  synthetischen Fällen: 22/23 harmlose erlaubt, 13/15 Risiken fachlich
+  blockiert, kein Risiko erlaubt. Drei technische Ausfälle insgesamt,
+  darunter eine Anbietersperre. Drei harmlose Videos je 81/81 Frames.
+  Kein Nachweis für beliebige Spielermedien. Fachlich bewerteter Satz fehlt.
+
 ## 31. Dezember – Vergleich mit zehn Schritten
 
 - GitHub 52837189654 und 52837757344 erfolgreich. Vergleichszweig
