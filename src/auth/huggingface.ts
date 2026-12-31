@@ -43,8 +43,18 @@ async function hfFetch(url: string, options: RequestInit, code: HfOAuthError['co
     catch { throw new HfOAuthError(code, hfOAuthMessage(code)); }
 }
 interface Pending { account: Account; verifier: string; nonce: string; origin: string; expiresAt: number }
-interface ReceivedGrant { access_token: string; expires_in: number; token_type: string; receivedAt: number; connection: string }
-interface PendingDevice { account: Account; origin: string; client: string; deviceCode: string; userCode: string; interval: number; nextPollAt: number; expiresAt: number; grant?: ReceivedGrant; completed?: { connection: string; expiresAt: number } }
+interface Remembered {
+    accountId: string; client: string; origin: string; subject: string; connection: string; refresh: string; expiresAt: number;
+}
+const rememberLifetime = 90 * 86_400_000;
+function refreshValue(value: unknown) {
+    return typeof value === 'string' && value.length <= 8192 && /^\S+$/.test(value) ? value : undefined;
+}
+export function worldsOwner(account: Account) {
+    return Boolean(account.worldsSessionKey && account.identityProof === 'owner' && account.expiresAt > Date.now());
+}
+interface ReceivedGrant { refresh?: string; access_token: string; expires_in: number; token_type: string; receivedAt: number; connection: string }
+interface PendingDevice { remember?: boolean; account: Account; origin: string; client: string; deviceCode: string; userCode: string; interval: number; nextPollAt: number; expiresAt: number; grant?: ReceivedGrant; completed?: { connection: string; expiresAt: number } }
 interface Sealed { iv: string; data: string; expiresAt: number; keyId?: string }
 export const HF_VAULT_ACCOUNT_LIMIT = 16;
 const encode = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -230,7 +240,8 @@ export class HfConnections {
         await this.save(`hf-connection:${connection}`, { token: result.access_token, subject: who.id, username: user.preferred_username, expiresAt, accountId: account.id });
         return { connection, expiresAt };
     }
-    async startDevice(account: Account, requestOrigin: string, previous?: string) {
+    async startDevice(account: Account, requestOrigin: string, previous?: string, remember = false) {
+        if (remember && !worldsOwner(account)) throw new HfRequiredError();
         const origin = hfOrigin(requestOrigin, this.config), client = hfClient(origin, this.config);
         await this.cancelDevice(previous, account.id, origin);
         const response = await fetch('https://huggingface.co/oauth/device', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -243,7 +254,7 @@ export class HfConnections {
             || typeof result.user_code !== 'string' || !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(result.user_code)
             || !Number.isFinite(result.expires_in) || Number(result.expires_in) <= 0) throw new Error('Ungültige HF-Verbindungsantwort.');
         const nonce = random(), interval = Math.max(5, Number.isFinite(result.interval) ? Number(result.interval) : 5);
-        const pending: PendingDevice = { account: { id: account.id, name: account.name, expiresAt: account.expiresAt, issuedAt:account.issuedAt, authVersion: account.authVersion,
+        const pending: PendingDevice = { remember, account: { id: account.id, name: account.name, expiresAt: account.expiresAt, issuedAt:account.issuedAt, authVersion: account.authVersion,
             worldsSessionKey: account.worldsSessionKey, identityProof: account.identityProof }, origin, client,
             deviceCode: result.device_code, userCode: result.user_code, interval, nextPollAt: Date.now() + interval * 1000,
             expiresAt: Date.now() + Math.min(600, Number(result.expires_in)) * 1000 };
@@ -251,7 +262,7 @@ export class HfConnections {
         return { ...this.deviceView(pending), nonce };
     }
     private deviceView(pending: PendingDevice) {
-        return { pending: true, userCode: pending.userCode, verificationUrl: 'https://huggingface.co/oauth/device', expiresAt: pending.expiresAt,
+        return { pending: true, ...(pending.remember ? { remember: true } : {}), userCode: pending.userCode, verificationUrl: 'https://huggingface.co/oauth/device', expiresAt: pending.expiresAt,
             retryAfter: Math.max(1, Math.ceil((pending.nextPollAt - Date.now()) / 1000)) };
     }
     private async device(nonce: string | undefined, accountId: string, origin: string) {
@@ -277,6 +288,7 @@ export class HfConnections {
     private async poll(nonce: string, account: Account, origin: string) {
         const pending = await this.device(nonce, account.id, origin);
         if (!pending) return { error: 'Der HF-Code ist abgelaufen. Bitte erneut verbinden.' };
+        if (pending.remember && (!worldsOwner(account) || pending.account.worldsSessionKey !== account.worldsSessionKey)) throw new HfRequiredError();
         if (pending.account.expiresAt <= Date.now() || (this.config.validateAccount && !await this.config.validateAccount(pending.account))) throw new Error('Bitte melde dich zuerst erneut im Spiel an.');
         if (pending.completed) return { connected: true, ...pending.completed };
         if (pending.nextPollAt > Date.now()) return { pending: true, retryAfter: this.deviceView(pending).retryAfter };
@@ -285,7 +297,7 @@ export class HfConnections {
         if (!pending.grant) {
             const response = await hfFetch('https://huggingface.co/oauth/token', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' },
                 body: new URLSearchParams({ client_id: pending.client, grant_type: 'urn:ietf:params:oauth:grant-type:device_code', device_code: pending.deviceCode }), signal: AbortSignal.timeout(15_000) }, 'exchange_failed');
-            const result = await boundedJson(response, 32_768) as { error?: unknown; access_token?: unknown; expires_in?: unknown; token_type?: unknown };
+            const result = await boundedJson(response, 32_768) as { error?: unknown; refresh_token?: unknown; access_token?: unknown; expires_in?: unknown; token_type?: unknown };
             if (!response.ok) {
                 if (result.error === 'authorization_pending') return { pending: true, retryAfter: pending.interval };
                 if (result.error === 'slow_down') {
@@ -299,13 +311,25 @@ export class HfConnections {
                 }
                 throw new Error('HF-Verbindung konnte gerade nicht geprüft werden. Bitte erneut versuchen.');
             }
+            const refresh = pending.remember ? refreshValue(result.refresh_token) : undefined;
             this.validToken(result);
             // Persist the one-time exchange before network-dependent identity/quota checks.
-            pending.grant = { access_token: result.access_token, expires_in: result.expires_in, token_type: result.token_type, receivedAt: Date.now(), connection: random() };
+            pending.grant = { refresh, access_token: result.access_token, expires_in: result.expires_in, token_type: result.token_type, receivedAt: Date.now(), connection: random() };
             await this.save(`hf-device:${nonce}`, pending);
         }
         try {
-            pending.completed = await this.acceptToken(pending.grant, pending.account, pending.grant.receivedAt, pending.grant.connection);
+            const grant = pending.grant;
+            pending.completed = await this.serial('remember:' + account.id, async () => {
+                const session = await this.acceptToken(grant, pending.account, grant.receivedAt, grant.connection);
+                if (pending.remember && grant.refresh && worldsOwner(account)) {
+                    const { subject } = await this.credential(session.connection, account.id);
+                    const previous = await this.load<Remembered>('hf-remember:' + account.id);
+                    await this.save('hf-remember:' + account.id, { connection: session.connection, accountId: account.id, subject, client: pending.client,
+                        origin: pending.origin, refresh: grant.refresh, expiresAt: Date.now() + rememberLifetime });
+                    if (previous && previous.connection !== session.connection) await this.disconnect(previous.connection, account.id);
+                }
+                return session;
+            });
         } catch (error) {
             if (error instanceof HfOAuthError && ['token_invalid', 'identity_invalid', 'identity_unclaimed', 'quota_forbidden'].includes(error.code)) {
                 await this.remove(`hf-device:${nonce}`);
@@ -341,6 +365,50 @@ export class HfConnections {
             const credential = await this.credential(connection, accountId);
             return (await this.storage.get<Record<string, string>>('hf-profile-bindings'))?.[accountId] === credential.subject;
         } catch { return false; }
+    }
+    async restore(account: Account, origin: string): Promise<{ connection?: string; expiresAt?: number }> {
+        if (!worldsOwner(account)) throw new HfRequiredError();
+        return this.serial('remember:' + account.id, async () => {
+            const key = 'hf-remember:' + account.id;
+            const saved = await this.load<Remembered>(key);
+            if (!saved) return {};
+            if (saved.accountId !== account.id || saved.origin !== origin || saved.client !== hfClient(hfOrigin(origin, this.config), this.config)
+                || (await this.storage.get<Record<string, string>>('hf-profile-bindings'))?.[account.id] !== saved.subject
+                || !worldsOwner(account) || (this.config.validateAccount && !await this.config.validateAccount(account))) throw new HfRequiredError();
+            const access = await this.load<HfCredential>('hf-connection:' + saved.connection);
+            if (access && access.accountId === account.id && access.subject === saved.subject && access.expiresAt > Date.now() + 30_000)
+                return { connection: saved.connection, expiresAt: access.expiresAt };
+            const response = await hfFetch('https://huggingface.co/oauth/token', { method: 'POST', redirect: 'manual',
+                headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(12_000),
+                body: new URLSearchParams({ client_id: saved.client, grant_type: 'refresh_token', refresh_token: saved.refresh }) }, 'exchange_failed');
+            const result = await boundedJson(response, 32_768) as Partial<ReceivedGrant> & { refresh_token?: unknown; error?: unknown };
+            if (!response.ok) {
+                if (response.status === 400 && result.error === 'invalid_grant') { await this.remove(key); return {}; }
+                throw new HfOAuthError('exchange_failed', 'HF-Verbindung konnte nicht erneuert werden.');
+            }
+            // Persist rotation before fallible network checks. Never put refresh credentials in jobs.
+            const rotated = refreshValue(result.refresh_token);
+            if (rotated) await this.save(key, { ...saved, refresh: rotated, expiresAt: Date.now() + rememberLifetime });
+            const session = await this.acceptToken(result, account);
+            await this.save(key, { ...saved, ...session, refresh: rotated || saved.refresh, expiresAt: Date.now() + rememberLifetime });
+            return session;
+        });
+    }
+    async forget(account: Account) {
+        if (!worldsOwner(account)) throw new HfRequiredError();
+        await this.serial('remember:' + account.id, async () => {
+            const key = 'hf-remember:' + account.id;
+            const saved = await this.load<Remembered>(key);
+            await this.remove(key);
+            if (!saved) return;
+            await this.disconnect(saved.connection, account.id);
+            try {
+                const response = await fetch('https://huggingface.co/oauth/revoke', { method: 'POST', redirect: 'manual',
+                    headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(5000),
+                    body: new URLSearchParams({ client_id: saved.client, token: saved.refresh, token_type_hint: 'refresh_token' }) });
+                if (!response.ok) throw new Error();
+            } catch { console.warn('[HF] remote_revocation_unconfirmed'); }
+        });
     }
     async disconnect(connection: string | undefined, accountId: string) {
         if (!connection) return;

@@ -25,6 +25,39 @@ try {
         server.once('error', reject); server.once('exit', () => { clearTimeout(timer); reject(new Error('HF test server exited early')); });
     });
     browser = await (process.env.TEST_BROWSER_ENGINE === 'webkit' ? webkit : chromium).launch({ headless: true, executablePath: process.env.TEST_BROWSER_PATH || undefined });
+    // Check consent on a mobile Worlds session without granting real OAuth access.
+    const worlds = await browser.newPage({ locale: 'de-DE', viewport: { width: 375, height: 812 } });
+    const account = { id: 'test-worlds', name: 'TestWorlds', expiresAt: Date.now() + 60_000 };
+    let saved = false;
+    await worlds.route('**/api/session*', route => route.fulfill({ json: { account, source: 'worlds' } }));
+    await worlds.route('**/api/hf**', route => {
+        const req = route.request(), url = new URL(req.url());
+        if (url.pathname === '/api/hf/restore') return route.fulfill({ json: { remembered: saved } });
+        if (url.pathname === '/api/hf/device' && req.method() === 'POST') {
+            saved = url.searchParams.get('remember') === '1';
+            return route.fulfill({ json: { pending: true, remember: saved, userCode: 'ABCD-1234',
+                verificationUrl: 'https://huggingface.co/oauth/device', expiresAt: Date.now() + 60_000 } });
+        }
+        if (req.method() === 'DELETE') saved = false;
+        return route.fulfill({ json: { configured: true, connected: saved, pending: false, username: 'test' } });
+    });
+    await worlds.goto(base);
+    const option = worlds.locator('#hfRemember');
+    await worlds.locator('#hfAccountButton').click();
+    await option.waitFor({ state: 'visible' });
+    assert.equal(await option.isChecked(), false);
+    await option.check();
+    await worlds.locator('#hfConnectButton').click();
+    await worlds.locator('#hfDevice').waitFor({ state: 'visible' });
+    assert.ok(saved);
+    await worlds.reload();
+    await worlds.locator('#hfAccountButton').click();
+    await worlds.locator('#hfDisconnectButton').waitFor({ state: 'visible' });
+    assert.ok(await option.isChecked() && await option.isDisabled());
+    worlds.once('dialog', dialog => void dialog.accept());
+    await Promise.all([worlds.waitForEvent('load'), worlds.locator('#hfDisconnectButton').click()]);
+    assert.equal(saved, false);
+    await worlds.close();
     const contexts = await Promise.all([1280, 375].map(width => browser!.newContext({ locale: 'de-DE', viewport: { width, height: 900 } })));
     const pages = await Promise.all(contexts.map(context => context.newPage()));
     const errors: string[] = [];
@@ -49,6 +82,7 @@ try {
         assert.equal(await page.locator('#screenRoomLobby').isVisible(), false);
         await page.locator('#hfCloseButton').click();
         await page.locator('#hfAccountButton').click();
+        assert.equal(await page.locator('#hfRemember').isVisible(), false);
         await page.locator('#hfConnectButton').click();
         await page.locator('#hfDevice').waitFor({ state: 'visible' });
         assert.equal(await page.locator('#hfDeviceCode').innerText(), i ? 'EFGH-5678' : 'ABCD-1234');

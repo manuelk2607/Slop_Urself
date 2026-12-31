@@ -57,7 +57,7 @@ export class ServiceDurableObject {
         const action = async () => {
             const data = await request.json() as { code: string; rounds: number; players?: number; quality?: unknown; generations: number; seconds: number; jobId?: string; url: string; name: string; id: string; key: string; rule: RateRule; time: number; command: HistoryDeletion;
                 participants?: BudgetPlayer[]; participant?: BudgetPlayer; playerId?: string; ownRemaining?: number; permit?: string; admission?: Omit<ValidationAdmission, 'claimed'>;
-                account: Account; accountId: string; connection?: string; jobStatusOnly?: boolean; includeQuota?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
+                account: Account; accountId: string; connection?: string; jobStatusOnly?: boolean; includeQuota?: boolean; remember?: boolean; transport?: unknown; state?: string; nonce?: string; origin: string; passwordHash?: string; ids?: unknown; reason: ReportReason; cost?: number; artifact?: ArchiveArtifact; urls: string[] };
             if (path === '/security/validation/identity') {
                 let phase = 'scope';
                 try {
@@ -150,7 +150,13 @@ export class ServiceDurableObject {
             if (path === '/security/content/report') { await this.reports.report(data.url, data.accountId, data.reason); return json({ ok: true }); }
             if (path === '/security/content/block') { await this.reports.block(data.url, data.accountId); return json({ ok: true }); }
             if (path === '/hf/start') { const result = await this.hf.start(data.account, data.origin); await this.scheduleCleanup(Date.now() + 600_000); return json(result); }
-            if (path === '/hf/device/start') { const result = await this.hf.startDevice(data.account, data.origin, data.nonce); await this.scheduleCleanup(result.expiresAt); return json(result); }
+            if (path === '/hf/restore') {
+                const session = await this.hf.restore(data.account, data.origin);
+                if (session.expiresAt) await this.scheduleCleanup(session.expiresAt);
+                return json(session);
+            }
+            if (path === '/hf/forget') { await this.hf.forget(data.account); return json({ ok: true }); }
+            if (path === '/hf/device/start') { const result = await this.hf.startDevice(data.account, data.origin, data.nonce, data.remember === true); await this.scheduleCleanup(result.expiresAt); return json(result); }
             if (path === '/hf/device/status') return json(await this.hf.deviceStatus(data.nonce, data.accountId, data.origin));
             if (path === '/hf/device/poll') {
                 const result = await this.hf.pollDevice(data.nonce, data.account, data.origin);

@@ -1,4 +1,4 @@
-import { hfCookie, hfOrigin, hfClient, hfClientMetadata, HfOAuthError, hfOAuthMessage, isHfOAuthCode, HF_COOKIE, HF_STATE_COOKIE, type HfConfig } from '../auth/huggingface';
+import { worldsOwner, hfCookie, hfOrigin, hfClient, hfClientMetadata, HfOAuthError, hfOAuthMessage, isHfOAuthCode, HF_COOKIE, HF_STATE_COOKIE, type HfConfig } from '../auth/huggingface';
 import { requestAccount, authFailureStatus } from '../auth/session';
 
 export type HfService = (path: string, data: Record<string, unknown>) => Promise<Record<string, any>>;
@@ -33,10 +33,18 @@ export async function huggingFaceResponse(request: Request, config: HfConfig, se
     try {
         const connection = hfCookie(request), accountId = account.id;
         const nonce = hfCookie(request, HF_STATE_COOKIE);
+        if (url.pathname === '/api/hf/restore' && request.method === 'POST') {
+            if (!worldsOwner(account)) return json({}, 403);
+            const result = await service('/hf/restore', { account, origin: url.origin });
+            if (result.connection) cookie(HF_COOKIE, result.connection, Math.max(0, Math.floor((result.expiresAt - Date.now()) / 1000)));
+            return json({ remembered: Boolean(result.connection) });
+        }
         if (url.pathname === '/api/hf/device') {
             if (request.method === 'GET') return json(await service('/hf/device/status', { nonce, accountId, origin: url.origin }));
             if (request.method === 'POST') {
-                const { nonce: nextNonce, ...result } = await service('/hf/device/start', { account, origin: url.origin, nonce });
+                const remember = url.searchParams.get('remember') === '1';
+                if (remember && !worldsOwner(account)) return json({}, 403);
+                const { nonce: nextNonce, ...result } = await service('/hf/device/start', { account, origin: url.origin, nonce, remember });
                 cookie(HF_STATE_COOKIE, nextNonce, Math.max(1, Math.ceil((result.expiresAt - Date.now()) / 1000)), true);
                 return json(result);
             }
@@ -71,6 +79,7 @@ export async function huggingFaceResponse(request: Request, config: HfConfig, se
             return json({ url: authorization.href.replaceAll('+', '%20') });
         }
         if (url.pathname === '/api/hf' && request.method === 'DELETE') {
+            if (worldsOwner(account) && !url.searchParams.has('logout')) await service('/hf/forget', { account });
             await service('/hf/disconnect', { connection, accountId });
             await service('/hf/device/cancel', { nonce, accountId, origin: url.origin });
             cookie(HF_COOKIE, '', 0); cookie(HF_STATE_COOKIE, '', 0, true);

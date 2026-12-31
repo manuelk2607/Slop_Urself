@@ -76,6 +76,10 @@
                 <a id="hfDeviceLink" class="btn-primary" target="_blank" rel="noopener noreferrer" data-ui-text="hfConfirm">Bei Hugging Face bestätigen</a>
                 <button id="hfDeviceCancel" class="btn-muted" type="button" data-ui-text="cancel">Abbrechen</button>
             </div>
+            <div id="hfRememberOption" hidden>
+                <label><input id="hfRemember" type="checkbox" autocomplete="off" aria-describedby="hfRememberHint"> <span data-ui-text="rememberHf">Mit meinem Worlds-Konto verbunden bleiben</span></label>
+                <p id="hfRememberHint" class="hint-text"></p>
+            </div>
             <button id="hfConnectButton" class="btn-primary" type="button" disabled data-ui-text="connectHf">Hugging Face verbinden</button>
             <button id="hfDisconnectButton" class="btn-muted" type="button" hidden data-ui-text="disconnectHf">Verbindung trennen</button>
             <a href="https://huggingface.co/join" target="_blank" rel="noopener noreferrer" data-ui-text="hfRegister">Kostenloses HF-Konto erstellen</a>

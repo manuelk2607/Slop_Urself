@@ -3,7 +3,7 @@ import { messages } from '../i18n/worlds';
 import {rememberWorldsInvitation,takeWorldsInvitation} from './room-invitation';
 interface Account { id: string; name: string; identityProof?: 'owner' | 'pending' }
 interface AuthUI {
-    signedIn(name: string, hfRequired: boolean): Promise<void>;
+    signedIn(name: string, hfRequired: boolean, worlds?: boolean): Promise<void>;
     signedOut(preserveRoom?: boolean): Promise<void>;
     showAuth(): void;
     refreshToken(token: string): void;
@@ -33,9 +33,9 @@ export async function initializeAccount(ui: AuthUI) {
         const result = await response.json() as { account?: Account; token?: string; source?: 'worlds'; error?: string; code?: string };
         if (!response.ok || !result.account || (!result.token && !(mode === 'refresh' && result.source === 'worlds'))) throw new SessionError(result.error || t(mode === 'create' ? 'registrationUnavailable' : 'signInUnavailable'), response.status, result.code);
         if (result.token) ui.refreshToken(result.token);
-        return result.account;
+        return { ...result.account, worlds: result.source === 'worlds' };
     }
-    async function signedIn(account: Account) {
+    async function signedIn(account: Account & { worlds?: boolean }) {
         password.value = ''; passwordSection.open = false;
         ready = true; bar.hidden = false;
         document.getElementById('accountName')!.innerText = account.name;
@@ -51,7 +51,7 @@ export async function initializeAccount(ui: AuthUI) {
                 }
             } catch { /* Sign-in also works when the tab blocks storage. */ }
         }
-        await ui.signedIn(account.name, hfRequired);
+        await ui.signedIn(account.name, hfRequired, account.worlds);
     }
     async function enter(mode: 'create' | 'login') {
         if (!form.reportValidity() || submit.disabled) return;

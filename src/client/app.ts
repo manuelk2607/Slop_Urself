@@ -955,9 +955,9 @@ restartButton.addEventListener('click', () => {
 
 socket.on('authExpired', () => { void refreshAccount(); showRoomNotice(() => t("renewingSignIn")); });
 void initializeAccount({
-    signedIn: async (name, hfRequired) => {
+    signedIn: async (name, hfRequired, worlds) => {
         hfConnection.lock(false);
-        hfConnection.signedIn(hfRequired);
+        await hfConnection.signedIn(hfRequired, worlds);
         if (name) usernameInput.value = name.slice(0, 15);
         usernameInput.type = name ? 'hidden' : 'text';
         showScreen(screenLobby);

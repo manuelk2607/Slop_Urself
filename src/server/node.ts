@@ -200,7 +200,9 @@ async function webResponse(response: Response, res: express.Response) {
 }
 app.all(['/.well-known/oauth-cimd', '/api/hf', '/api/hf/:action'], async (req, res) => webResponse(await huggingFaceResponse(webRequest(req), config, async (endpoint, data) => {
     if (endpoint === '/hf/start') return hf.start(data.account as any, data.origin as string);
-    if (endpoint === '/hf/device/start') return hf.startDevice(data.account as any, data.origin as string, data.nonce as string | undefined);
+    if (endpoint === '/hf/restore') return hf.restore(data.account as any, data.origin as string);
+    if (endpoint === '/hf/forget') { await hf.forget(data.account as any); return { ok: true }; }
+    if (endpoint === '/hf/device/start') return hf.startDevice(data.account as any, data.origin as string, data.nonce as string | undefined, data.remember === true);
     if (endpoint === '/hf/device/status') return hf.deviceStatus(data.nonce as string | undefined, data.accountId as string, data.origin as string);
     if (endpoint === '/hf/device/poll') return hf.pollDevice(data.nonce as string | undefined, data.account as any, data.origin as string);
     if (endpoint === '/hf/device/cancel') { await hf.cancelDevice(data.nonce as string | undefined, data.accountId as string, data.origin as string); return { ok: true }; }

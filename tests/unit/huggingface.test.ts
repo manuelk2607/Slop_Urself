@@ -588,3 +588,81 @@ test('snapshots never publish HF credentials and remaining rounds are computed p
     assert.equal(remainingVideosFor(room, 'a'), 2); assert.equal(remainingVideosFor(room, 'b'), 3);
     assert.ok(!JSON.stringify(roomSnapshot(room, 'b')).includes('private-capability'));
 });
+
+test('Worlds-only opt-in survives a new session, rotates once, isolates accounts and forgets access', async () => {
+    const f = fixture(), originalNow = Date.now, provider = globalThis.fetch;
+    let now = originalNow(), refreshes = 0, revoked = false;
+    Date.now = () => now;
+    try {
+        const owner = { id: 'alice', name: 'Alice', identityProof: 'owner' as const, worldsSessionKey: 'session-one', expiresAt: now + 86_400_000 };
+        const origin = 'https://game.test', legacy = { ...owner, worldsSessionKey: undefined };
+        const other = { ...owner, id: 'bob', worldsSessionKey: 'session-two' };
+        const again = { ...owner, worldsSessionKey: 'session-three' };
+        await f.connect('alice', 'hfAlice');
+        f.deviceError('');
+        globalThis.fetch = async (input, init) => {
+            const body = new URLSearchParams(String(init?.body));
+            if (String(input).endsWith('/oauth/revoke')) {
+                assert.equal(body.get('token'), 'private-rotation-2');
+                revoked = true; return new Response();
+            }
+            if (!String(input).endsWith('/oauth/token')) return provider(input, init);
+            if (body.get('grant_type') === 'refresh_token') {
+                assert.equal(body.get('client_id'), f.config.HF_OAUTH_CLIENT_ID);
+                assert.equal(init?.redirect, 'manual');
+                assert.equal(body.get('refresh_token'), 'private-rotation-' + refreshes++);
+            }
+            const result = await provider(input, init);
+            return Response.json({ ...await result.json(), refresh_token: 'private-rotation-' + refreshes });
+        };
+        await assert.rejects(f.connections.startDevice(legacy, origin, undefined, true));
+        const first = await f.connections.startDevice(owner, origin);
+        now += 5100;
+        await f.connections.pollDevice(first.nonce, owner, origin);
+        assert.deepEqual(await f.connections.restore(again, origin), {});
+        const device = await f.connections.startDevice(owner, origin, undefined, true);
+        now += 5100;
+        await assert.rejects(f.connections.pollDevice(device.nonce, again, origin));
+        const connected = await f.connections.pollDevice(device.nonce, owner, origin);
+        assert.ok('connection' in connected && connected.connection);
+        const vault = new HfConnections(f.storage, f.config);
+        assert.deepEqual(await vault.restore(other, origin), {});
+        await assert.rejects(vault.restore(legacy, origin));
+        await assert.rejects(vault.restore({ ...again, identityProof: 'pending' }, origin));
+        await assert.rejects(vault.restore(again, 'https://other.test'));
+        assert.equal((await vault.restore(again, origin)).connection, connected.connection);
+        assert.equal(refreshes, 0);
+        now += 8 * 3600_000;
+        f.setQuotaStatus(503);
+        await assert.rejects(vault.restore(again, origin), (e: any) => e.code === 'quota_unavailable');
+        f.setQuotaStatus(200);
+        const [left, right] = await Promise.all([vault.restore(owner, origin), vault.restore(again, origin)]);
+        assert.equal(left.connection, right.connection);
+        assert.notEqual(left.connection, connected.connection);
+        assert.equal(refreshes, 2);
+        await assert.rejects(vault.credential(left.connection, other.id));
+        assert.equal((await vault.credential(left.connection, owner.id)).subject, 'hfAlice');
+        assert.doesNotMatch(JSON.stringify([...f.data]), /private-rotation|private-access/);
+        await vault.forget(again);
+        assert.ok(revoked);
+        await assert.rejects(vault.credential(left.connection, owner.id));
+        assert.deepEqual(await vault.restore(owner, origin), {});
+    } finally { Date.now = originalNow; f.restore(); }
+});
+
+test('restore only accepts same-origin Worlds requests and sends an opaque HttpOnly cookie', async () => {
+    const f = fixture(), origin = 'https://game.test';
+    try {
+        const account = { id: 'a', name: 'a', identityProof: 'owner' as const, expiresAt: Date.now() + 60_000, worldsSessionKey: 'session' };
+        const config = { ...f.config, worlds: { read: async () => account, current: async () => true, signOut: async () => undefined } };
+        let calls = 0;
+        const request = (from: string, method: string) => huggingFaceResponse(new Request(origin + '/api/hf/restore', { method, headers: { origin: from } }), config,
+            async path => { calls++; assert.equal(path, '/hf/restore'); return { connection: 'a'.repeat(43), expiresAt: account.expiresAt }; });
+        assert.equal((await request('https://other.test', 'POST')).status, 403);
+        assert.equal((await request(origin, 'GET')).status, 405);
+        const allowed = await request(origin, 'POST');
+        assert.deepEqual(await allowed.json(), { remembered: true });
+        assert.match(allowed.headers.get('set-cookie')!, /HttpOnly; SameSite=Strict;.*Secure/);
+        assert.equal(calls, 1);
+    } finally { f.restore(); }
+});

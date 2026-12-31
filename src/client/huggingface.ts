@@ -2,7 +2,7 @@ import { copy, systemText, t } from './language';
 import { createElement, Link2, X, Copy } from 'lucide';
 
 interface Connection { configured?: boolean; connected?: boolean; username?: string; remainingSeconds?: number; totalSeconds?: number; quotaUnavailable?: boolean; error?: string }
-interface Device { pending?: boolean; userCode?: string; verificationUrl?: string; expiresAt?: number; retryAfter?: number; connected?: boolean; error?: string }
+interface Device { remember?: boolean; remembered?: boolean; pending?: boolean; userCode?: string; verificationUrl?: string; expiresAt?: number; retryAfter?: number; connected?: boolean; error?: string }
 export function huggingFaceConnection() {
     const open = document.getElementById('hfAccountButton') as HTMLButtonElement;
     const dialog = document.getElementById('hfDialog') as HTMLDialogElement;
@@ -17,6 +17,18 @@ export function huggingFaceConnection() {
     const copyButton = document.getElementById('hfCopyCode') as HTMLButtonElement;
     const cancel = document.getElementById('hfDeviceCancel') as HTMLButtonElement;
     const requirement = document.getElementById('hfRequirement')!;
+    const remember = document.getElementById('hfRemember') as HTMLInputElement;
+    const option = document.getElementById('hfRememberOption')!;
+    const hint = document.getElementById('hfRememberHint')!;
+    let worlds = false, remembered = false, restoreFailed = false;
+    async function restore() {
+        if (!worlds) return;
+        try {
+            const result = await requestDevice('POST', '/api/hf/restore');
+            remembered = result.remembered === true;
+            restoreFailed = false;
+        } catch { restoreFailed = true; }
+    }
     const management = document.getElementById('hfManagement')!;
     const matchHint = document.getElementById('hfMatchHint')!;
     open.prepend(createElement(Link2, { width: 16, height: 16, 'aria-hidden': 'true' }));
@@ -43,7 +55,7 @@ export function huggingFaceConnection() {
             const data = await requestDevice('POST', '/api/hf/device-poll');
             if (version !== epoch) return;
             if (data.connected) {
-                stop(); const target = new URL(location.href); target.searchParams.set('hf', 'connected'); location.replace(target.href); return;
+                stop(); const target = new URL(location.href); target.searchParams.set('hf', worlds && remember.checked ? 'remember' : 'connected'); location.replace(target.href); return;
             }
             if (data.error) { copy(error, () => systemText(data.error!, 'hfUnavailable')); resetDevice(); return; }
             error.textContent = ''; schedule(data.retryAfter || 5, version);
@@ -58,6 +70,8 @@ export function huggingFaceConnection() {
         if (!['https://huggingface.co', 'https://hf.co'].includes(target.origin) || target.pathname !== '/oauth/device'
             || !/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(data.userCode || '') || !Number.isFinite(data.expiresAt)) throw new Error(t("invalidHfAddress"));
         stop(); pending = true; expiresAt = data.expiresAt!;
+        remember.checked = Boolean(data.remember);
+        remember.disabled = true;
         code.textContent = data.userCode!; deviceLink.href = target.href;
         device.hidden = false; connect.hidden = true; disconnect.disabled = true;
         copy(status, () => t("waitingHf"));
@@ -66,6 +80,10 @@ export function huggingFaceConnection() {
     async function load() {
         resetDevice();
         management.hidden = locked;
+        option.hidden = !worlds;
+        remember.disabled = true;
+        remember.checked = remembered;
+        copy(hint, () => t(remembered ? 'rememberHfActive' : 'rememberHfHint'));
         matchHint.hidden = !locked;
         const version = epoch;
         connect.disabled = disconnect.disabled = true; error.textContent = '';
@@ -80,8 +98,10 @@ export function huggingFaceConnection() {
             requirement.hidden = !required || Boolean(data.connected);
             copy(open.querySelector('span')!, () => t(data.connected ? 'aiAccount' : 'connectHfShort'));
             copy(connect, () => data.connected ? t("reconnectHf") : t("connectHf"));
-            disconnect.hidden = !data.connected; disconnect.disabled = locked;
-            if (data.error) copy(error, () => systemText(data.error!, 'hfUnavailable'));
+            remember.disabled = remembered || locked || restoreFailed;
+            disconnect.hidden = !data.connected && !remembered && !restoreFailed; disconnect.disabled = locked;
+            if (restoreFailed) copy(error, () => t('rememberHfFailed'));
+            else if (data.error) copy(error, () => systemText(data.error!, 'hfUnavailable'));
             if (dialog.open && !locked) {
                 const active = await requestDevice('GET');
                 if (version !== epoch) return;
@@ -109,14 +129,15 @@ export function huggingFaceConnection() {
         if (locked || pending) return;
         pending = true; connect.disabled = disconnect.disabled = true; error.textContent = '';
         try {
-            const data = await requestDevice('POST');
+            remember.disabled = true;
+            const data = await requestDevice('POST', worlds && remember.checked ? '/api/hf/device?remember=1' : '/api/hf/device');
             if (dialog.open && !locked) showDevice(data);
         } catch (reason) {
-            copy(error, () => systemText((reason as Error).message, 'requestFailed')); pending = false; connect.disabled = locked;
+            copy(error, () => systemText((reason as Error).message, 'requestFailed')); pending = false; connect.disabled = locked; remember.disabled = remembered || locked || restoreFailed;
         }
     });
-    async function remove() {
-        const response = await fetch('/api/hf', { method: 'DELETE', signal: AbortSignal.timeout(15_000) });
+    async function remove(logout = false) {
+        const response = await fetch(logout && worlds ? '/api/hf?logout=1' : '/api/hf', { method: 'DELETE', signal: AbortSignal.timeout(15_000) });
         if (!response.ok) throw new Error(t("disconnectHfFailed"));
     }
     disconnect.addEventListener('click', async () => {
@@ -134,6 +155,7 @@ export function huggingFaceConnection() {
         },
         async ensurePlayer() {
             if (!required) return true;
+            if (remembered || restoreFailed) await restore();
             try {
                 const response = await fetch('/api/hf?quota=0', { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
                 if (response.ok && (await response.json() as Connection).connected) return true;
@@ -148,7 +170,10 @@ export function huggingFaceConnection() {
             if (!dialog.open) dialog.showModal();
             void load();
         },
-        signedIn(hfRequired: boolean) {
+        async signedIn(hfRequired: boolean, viaWorlds = false) {
+            worlds = viaWorlds;
+            remembered = restoreFailed = false;
+            await restore();
             recovering = false;
             required = hfRequired;
             requirement.hidden = !required;
@@ -156,12 +181,16 @@ export function huggingFaceConnection() {
             if (!result) { if (required) void load(); return; }
             url.searchParams.delete('hf'); history.replaceState(null, '', url);
             dialog.showModal();
-            void load().then(() => { if (result !== 'connected') copy(error, () => t("hfSignInAborted")); });
+            void load().then(() => {
+                if (result === 'remember') {
+                    if (!remembered) copy(error, () => t('rememberHfFailed'));
+                } else if (result !== 'connected') copy(error, () => t("hfSignInAborted"));
+            });
         },
         async signedOut(preserveConnection = false) {
             stop(); required = true; recovering = false; requirement.hidden = true; dialog.close();
-            if (!preserveConnection) {
-                try { await remove(); } catch { /* Logout also clears both HF cookies. */ }
+            if (!preserveConnection && !remembered) {
+                try { await remove(true); } catch { /* Logout also clears both HF cookies. */ }
             }
         }
     };

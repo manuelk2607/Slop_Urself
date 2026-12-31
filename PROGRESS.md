@@ -1,4 +1,21 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Optionale HF-Verbindung für Worlds
+- Opt-in im KI-Konto, standardmäßig aus. Bestätigtes Worlds-Profil, verschlüsselter
+  Erneuerungsschlüssel, 90 Tage ab Erneuerung. Trennen löscht die gespeicherte Freigabe.
+- Lokal Build, 317 Unit-Tests (1 optional übersprungen), WebKit mit Cloudflare-Integration,
+  Chromium-HF-Test und Wrangler-Probelauf grün. HF-Erneuerung simuliert. Kein echtes Opt-in
+  ohne Spielerentscheidung. Nächster Schritt: Release prüfen, echte Erneuerung nach Ablauf beobachten.
+- Neon-Leseprüfung E96D: GAME_OVER, Manuel_Test, eine Stimme und vier Punkte.
+
+## 31. Dezember – E96D abgeschlossen, kein weiterer Testauftrag
+- 17:10–17:12 UTC, einmal VACE V3, zehn Schritte, Auftrag 5ea98756-9453-401d-8937-84eea558685a.
+  Manuel260702 251,041 → 185,914 s, Manuel2607 unverändert 236,466 s.
+  Zusammen mit A440 Verbrauch in beiden Richtungen nur beim jeweiligen Ersteller beobachtet.
+- Automatische Prüfung und delegierte Sichtprüfung bestanden. Zwei Sprünge (0,52/0,50 Durchmesser),
+  dann Ruhe, blaue Farbartefakte. Safari-Wiedergabe bei Manuel, vier Sterne, beide Fenster im Finale.
+- Regulärer Worker d0bced1e wieder aktiv, generationBlocked=true. HF d87abb66 im Vorbereitungsmodus
+  ohne Generierung bestätigt. Termin deaktiviert, keine Wiederholung. Nächster Schritt: optionale HF-Erneuerung für Worlds.
+
 ## 31. Dezember – Einmaltest vorgezogen, Termin 17:41 deaktiviert
 
 - Nach A440 neue einmalige Freigabe erteilt. Ein Bodenball mit dem festen

@@ -59,10 +59,20 @@ Der nächste Freigabeschritt und der aktuelle Produktionsstand stehen in
    verbinden. **Abbrechen** beendet die ausstehende Verbindung.
 
 Das HF-Passwort wird ausschließlich auf `huggingface.co` eingegeben, nie
-im Spiel. Die Verbindung gilt nur für diesen Browser auf diesem Gerät und
-läuft spätestens nach acht Stunden ab; danach erneut verbinden. Andere
-Geräte brauchen ihre eigene HF-Verbindung. Der bisherige Benutzername
-allein reicht nicht, um einen gespeicherten HF-Zugang zu übernehmen.
+im Spiel. Standardmäßig endet die Verbindung in diesem Browser spätestens
+nach acht Stunden.
+
+Optional unter **KI-Konto** die Option **Mit meinem Worlds-Konto verbunden bleiben**
+ankreuzen und HF einmal verbinden oder die Verbindung erneuern. Danach stellt
+Slop Urself sie nach einer bestätigten Worlds-Anmeldung auch auf anderen Geräten
+wieder her. Die Worlds-Anmeldung selbst bleibt erforderlich. Der Server speichert
+dafür einen verschlüsselten Erneuerungsschlüssel bis zu 90 Tage seit der letzten
+Erneuerung. Bei Ablauf oder Widerruf ist eine neue HF-Bestätigung erforderlich.
+[HF dokumentiert Rotation und Laufzeiten](https://huggingface.co/docs/hub/oauth#token-lifetimes-and-refresh-tokens).
+
+**Abmelden** beendet die Worlds-Sitzung. **Verbindung trennen** löscht die
+gespeicherte Freigabe und fordert den Widerruf bei HF an. Die bestehende
+Zuordnung zur HF-Identität schützt das Profil weiter vor Kontoübernahmen.
 
 Jeder Spieler muss vor dem Erstellen oder Betreten eines Raums sein eigenes
 HF-Konto verbinden. Das gilt auch für Spieler in Archivpartien. Zuschauer
@@ -151,7 +161,7 @@ Kontrollierter Schlüsselwechsel (nur vorbereitet, nicht automatisch ausgeführt
    OAuth-Zwischenstände und gepinnte Aufträge werden beim Lesen umverschlüsselt;
    ihre Ablaufzeit, Identität und Kontingentzuordnung bleiben erhalten.
 3. Nach vollständigem Wechsel aller Instanzen und Ablauf der alten Zugänge
-   (maximal acht Stunden) den vorherigen Schlüssel aus Cloudflare und der lokalen
+   (bis zu 90 Tage bei gespeicherten Erneuerungsschlüsseln) den vorherigen Schlüssel aus Cloudflare und der lokalen
    Konfiguration entfernen. Er wird vom Standard-Secret-Upload nicht mitgesendet.
 
 Bei kompromittiertem Schlüssel keine Übergangsfrist verwenden, sondern sofort
