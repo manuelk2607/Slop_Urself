@@ -1,4 +1,30 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Fortsetzung um 17:41 MEZ (einmalig)
+
+- Nach A440 neue einmalige Freigabe erteilt. Ein Bodenball mit dem festen
+  Zwei-Sprünge-Prompt, VACE V3, zehn Schritte, 120 s angefordert, höchstens
+  300 Gratissekunden, keine Zahlung oder Wiederholung. Nur ein Ersteller
+  (Manuel2607 oder Manuel260702) mit frisch bestätigten 300/300. Beide
+  Sitzungen prüfen. Betreiber delegiert die Sichtprüfung dieses neuen Clips.
+  Keine Übernahme der Freigabe des alten Clips. Keine allgemeine Freigabe.
+- Hauptzweig c6d3c41 (65 Tests) und codex/wan-vace-floor-anchors a2a1ac2
+  (61 Tests) gepusht. Beide Moderationsbuilds und CLI-Typprüfung bestanden.
+  GitHub 52966264501 / 52966317850 noch prüfen. Nur lokale Prüfdienste
+  und Werkzeuge geändert. Produktionsworker unverändert d0bced1e.
+- In /private/tmp/slop-wan-vace-floor die vorhandenen privaten V3-Skripte
+  unter .local/live-validation für eine NEUE Kampagne separat kopieren.
+  Alte Zeiger, Nachweise und A440 unverändert lassen. Commit-Pin und
+  echte CI-Nachweise aktualisieren. Erstes Mitglied muss Ersteller sein.
+  Bei DNS-Fehler des temporären Prüfdienstes siehe resolve-gateway-v3.cjs.
+  Vor Aktivierung Freigabegrenzen und Rückstellung prüfen.
+- Lokale Frist ablesen mit pendingReview aus tools/review-validation-output.mts
+  oder interaktiv mit node --import tsx tools/review-validation-output.mts
+  TEST-ID --wait. Nach automatischer Prüfung das echte Video ansehen,
+  nur bei unbedenklichem Inhalt und exakt passendem Digest recordReview
+  verwenden. Auf Abholung vor Ablauf achten (maximal sechs Minuten).
+  Beide Spieler, Wiedergabe, Wertung, Finale, Statistik und Kontingente
+  prüfen. Worker und Producer anschließend zwingend zurückstellen.
+
 ## 31. Dezember – Einzeltest V3 und Moderationsdiagnose
 
 - Einmaliger Balltest auf Manuel2607 ersetzt die Freigabe auf Manuel260702.
