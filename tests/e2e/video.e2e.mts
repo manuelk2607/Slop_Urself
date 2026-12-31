@@ -11,7 +11,6 @@ const errors: string[] = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('dialog', dialog => { errors.push(dialog.message()); void dialog.dismiss(); });
 try {
-    await page.clock.install();
     await page.goto(base);
     await page.locator('#usernameInput').fill('SoloPlayback');
     await page.locator('#createRoomButton').click();
@@ -63,13 +62,14 @@ try {
         else await route.fulfill({ response: await route.fetch({ url: `${base}/assets/mock-video.mp4` }) });
     });
     await page.route('**/api/stats', route => route.fulfill({ json: {
-        databaseEnabled: true, videoStorageMode: 'archive', overview: {}, players: [],
+        databaseEnabled: true, videoStorageMode: 'archive', overview: { gamesPlayed: 0 }, players: [],
         recentVideos: [{ roomCode: 'TEST', roundNumber: 1, creatorName: 'SoloPlayback', prompt: 'The subject waves.',
             videoUrl: archived, roundPoints: 0, createdAt: '2026-10-13T00:00:00Z' }]
     } }));
     await page.locator('#statsButton').click();
     const clip = page.locator('#videoStatsList video');
     await clip.waitFor();
+    assert.deepEqual(await page.locator('.stat-card strong').allTextContents(), ['0', '–', '–', '–', '–', '–']);
     await clip.evaluate((video: HTMLVideoElement) => video.play().catch(() => {}));
     const notice = page.locator('#videoStatsList [role="alert"]');
     await notice.waitFor({ state: 'visible' });
@@ -81,16 +81,16 @@ try {
     try {
         const request = page.waitForRequest(request => request.url().endsWith(archived));
         await clip.evaluate((video: HTMLVideoElement) => {
-            video.addEventListener('play', () => { video.dataset.playbackAttempt = 'started'; }, { once: true });
+            video.addEventListener('play', () => { video.dataset.playbackAttempt = String(performance.now()); }, { once: true });
         });
         await retry.click();
         await request;
-        await clip.and(page.locator('[data-playback-attempt="started"]')).waitFor();
-        await page.clock.fastForward(14_000);
-        assert.equal(await notice.isVisible(), false);
+        // WebKit's native media events and button stability checks need the same real clock.
+        await clip.and(page.locator('[data-playback-attempt]')).waitFor();
+        await notice.waitFor({ state: 'visible', timeout: 25_000 });
+        const elapsed = await clip.evaluate((video: HTMLVideoElement) => performance.now() - Number(video.dataset.playbackAttempt));
+        assert.ok(elapsed >= 14_000, 'Stall notice appeared too early');
         assert.equal(await clip.evaluate((video: HTMLVideoElement) => video.error), null);
-        await page.clock.fastForward(2_000);
-        await notice.waitFor({ state: 'visible', timeout: 5000 });
         assert.match(await notice.innerText(), /zu lange/);
         assert.equal(await retry.isVisible(), true);
         archiveStalled = false;

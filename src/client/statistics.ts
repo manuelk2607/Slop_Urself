@@ -45,7 +45,7 @@ export function statisticsView({ statsOverview, statsList, statsNotice, videoSta
             card.className = 'stat-card';
 
             const value = document.createElement('strong');
-            copy(value, () => number(item.value));
+            copy(value, () => Number.isFinite(item.value) ? number(item.value) : '–');
 
             const caption = document.createElement('span');
             label(caption, item.key);

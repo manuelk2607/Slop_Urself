@@ -1,4 +1,11 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Archivtest und fehlende Messwerte
+- 2057ea3, GitHub 53050408033. WebKit lief beim zweiten Klick im Archivtest
+  in ein Zeitlimit. Nun reale Wartezeit für Medien und Klick, Kontrolle der
+  verstrichenen Zeit. Lokaler Build und Videotest in WebKit und Chromium grün.
+  Fehlende Kennzahlen als Strich, Null bleibt Null. Ergänzter WebKit-Test grün.
+- Worker-Update erst nach neuer grüner CI. Kein neuer KI-Auftrag.
+
 ## 31. Dezember – Persönliches Gratisbudget im allgemeinen offiziellen Wan-Pfad
 - Vor dem Upload sind eine bestätigte persönliche Gratisidentität, 300 s
   Tagesbasis, freier Lauf und keine Überschreitung erforderlich. Vor der Queue
