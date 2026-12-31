@@ -442,7 +442,7 @@ def build_app():
         try:
             authorization=personal_authorization(request)
             stage='hf_identity'
-            subject=hf_subject(authorization,require_free_account=bounded_test)
+            subject=hf_subject(authorization,require_free_account=True)
             stage='scheduler_context'
             transport_job=require_personal_gpu_context(request,subject,secret) if bounded_test else require_personal_gpu_context(request,subject)
             stage='uploaded_image'
@@ -460,12 +460,10 @@ def build_app():
             job_id=validate_permit(permit,secret,subject,hashlib.sha256(data).hexdigest(),prompt,seed)
             if bounded_test and transport_job!=job_id:raise ValueError('Signed transport and moderated input disagree')
             authorized_input=True
-            if bounded_test:
-                # The Worker checked before queueing. The caller's budget may
-                # have changed while waiting for this Gradio function to run.
-                stage='free_quota'
-                require_free_gpu_quota(authorization,gpu_budget[1])
-                if not validation_window():raise ValueError('Validation window expired before claiming')
+            # The personal allowance can change while queued, in either Space.
+            stage='free_quota'
+            require_free_gpu_quota(authorization,gpu_budget[1])
+            if bounded_test and not validation_window():raise ValueError('Validation window expired before claiming')
             stage='local_claim'
             ledger.prune(output_root);ledger.reserve(job_id,subject)
             stage='durable_claim'

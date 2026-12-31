@@ -1,4 +1,21 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Persönliches Gratisbudget im allgemeinen offiziellen Wan-Pfad
+- Vor dem Upload sind eine bestätigte persönliche Gratisidentität, 300 s
+  Tagesbasis, freier Lauf und keine Überschreitung erforderlich. Vor der Queue
+  erneut dasselbe Konto und Budget prüfen. Auch der allgemeine Producer prüft
+  nach der Wartezeit vor dem Claim. Der Scheduler kann mehr als die angeforderte
+  Zeit abrechnen. Kein garantierter tatsächlicher Verbrauch oder Kostenbeleg.
+- Build, 318 App-Tests (1 optional übersprungen), workerd mit simulierten Diensten,
+  43 Python-Tests inklusive Gradio und Cloudflare-Dry-Run bestanden. Kein GPU-Auftrag.
+- Externe Datenprüfung nur Metadaten: PKU-Alignment/SafeSora-Eval (179c4bc6)
+  enthält englische Prompts. SafeSora (7dc5b385) enthält Präferenzvergleiche und
+  Videos im Sammelarchiv. Die Zuordnung von SafeSora-Label gilt Text-Video-Paaren,
+  nicht den erforderlichen separaten Bild- und stillen Videokontrollen.
+  Siehe https://github.com/PKU-Alignment/safe-sora und
+  https://huggingface.co/datasets/PKU-Alignment/SafeSora-Eval .
+  Kein Medienimport, keine ungeprüfte Übernahme von Labels. Fachlicher Satz
+  und geeigneter Dienst weiterhin offen. Kein Wechsel am Test-Space.
+
 ## 31. Dezember – Lokale Messung fachlich geprüfter Medien
 - c279752 auf main, GitHub 53048239691 vollständig grün (Safety-CPU,
   Chromium, WebKit/macOS). Nur separater Moderationsdienst geändert.

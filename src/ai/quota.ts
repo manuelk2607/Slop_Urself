@@ -33,8 +33,8 @@ export function playerCount(value: unknown = 1) {
 export function roundsForPlayers(generations: number, players: number) {
     return Math.max(0, Math.floor(generations / playerCount(players)));
 }
-const FREE_TEST_DAILY_SECONDS = 300;
-const freeTestAccountError = () => new Error('Der kostenlose Test benötigt ein bestätigtes persönliches HF-Gratisbudget.');
+const FREE_DAILY_SECONDS = 300;
+const freeAccountError = () => new Error('Die Videoerstellung benötigt ein bestätigtes persönliches HF-Gratisbudget.');
 export async function fetchGpuQuota(config: QuotaConfig, { freeValidation = false } = {}): Promise<GpuQuota> {
     if (!config.HF_TOKEN) throw new Error('HF_TOKEN fehlt.');
     const response = await fetch('https://huggingface.co/api/spaces/zero-gpu/quota', {
@@ -49,23 +49,23 @@ export async function fetchGpuQuota(config: QuotaConfig, { freeValidation = fals
         // HF returns null before any daily run has started. This is not a
         // malformed timestamp or permission failure; keep the reset unknown.
         || (quota.runs?.resetsAt != null && (typeof quota.runs.resetsAt !== 'string' || !Number.isFinite(Date.parse(quota.runs.resetsAt))))) throw new Error('Ungültiges KI-Kontingent.');
-    if (freeValidation && (quota.base !== FREE_TEST_DAILY_SECONDS || quota.current > quota.base || !quota.runs
-        || (quota.overquotaUsed !== 0 && quota.overquotaUsed !== false))) throw freeTestAccountError();
+    if (freeValidation && (quota.base !== FREE_DAILY_SECONDS || quota.current > quota.base || !quota.runs
+        || (quota.overquotaUsed !== 0 && quota.overquotaUsed !== false))) throw freeAccountError();
     // Never propagate unrelated billing/profile fields received from upstream.
     return { base: quota.base, current: quota.current, resetsAt: quota.resetsAt === null ? null : new Date(quota.resetsAt).toISOString(),
         ...(quota.runs ? { runs: { remaining: quota.runs.remaining,
             ...(quota.runs.resetsAt ? { resetsAt: new Date(quota.runs.resetsAt).toISOString() } : {}) } } : {}) };
 }
-export async function requireFreeValidationBudget(token: string, subject: string, seconds: number) {
+export async function requirePersonalFreeBudget(token: string, subject: string, seconds: number) {
     const response = await fetch('https://huggingface.co/api/whoami-v2', {
         headers: { Authorization: `Bearer ${token}` }, redirect: 'manual', signal: AbortSignal.timeout(10_000)
     });
-    if (!response.ok) { await response.body?.cancel(); throw freeTestAccountError(); }
+    if (!response.ok) { await response.body?.cancel(); throw freeAccountError(); }
     const profile = await boundedJson(response, 65_536) as { id?: unknown; type?: unknown; isPro?: unknown } | null;
-    if (profile?.id !== subject || profile.type !== 'user' || profile.isPro !== false) throw freeTestAccountError();
+    if (profile?.id !== subject || profile.type !== 'user' || profile.isPro !== false) throw freeAccountError();
     const quota = await fetchGpuQuota({ HF_TOKEN: token }, { freeValidation: true });
     if (!Number.isSafeInteger(seconds) || seconds < 1 || quota.current < seconds || !quota.runs?.remaining) {
-        throw new Error('Das bestätigte kostenlose KI-Kontingent reicht für den Testauftrag nicht aus.');
+        throw new Error('Das bestätigte kostenlose KI-Kontingent reicht für den Auftrag nicht aus.');
     }
 }
 export const requiredGpuSeconds = (duration: number) => providerGpuSeconds('wan22', { LTX_DURATION: String(duration) });

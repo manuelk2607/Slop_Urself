@@ -405,7 +405,12 @@ class AdapterTests(unittest.TestCase):
                 self.assertFalse(new.exists())
                 infer.assert_not_called()
 
-    def test_waiting_public_job_with_depleted_budget_never_claims_or_allocates(self):
+    def test_queued_job_with_depleted_budget_never_claims_or_allocates(self):
+        for public in (False, True):
+            with self.subTest(public=public):
+                self._depleted_job(public)
+
+    def _depleted_job(self, public):
         import app
         import gradio as gr
         from PIL import Image
@@ -419,6 +424,8 @@ class AdapterTests(unittest.TestCase):
                 'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite',
                 'GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space',
                 'GRADIO_ANALYTICS_ENABLED':'False'}
+            if not public:
+                env.update(SPACE_ID='fixture/controlled', WAN_VALIDATION_ONLY='no')
             upload=Path(root)/'uploads'
             upload.mkdir()
             image=upload/'image.png'
@@ -538,7 +545,7 @@ class AdapterTests(unittest.TestCase):
         def fake_infer(*args):
             calls.append('fixture-inference');return [Image.new('RGB',(640,640),'yellow')]*121
         spaces=types.SimpleNamespace(GPU=lambda **kwargs:lambda fn:fn)
-        with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False'}),patch.dict(sys.modules,{'spaces':spaces}),patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'infer',side_effect=fake_infer),patch.object(app,'hf_subject',return_value='account-a'),patch.object(app,'claim_on_game') as claim:
+        with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private','WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes','SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False'}),patch.dict(sys.modules,{'spaces':spaces}),patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'infer',side_effect=fake_infer),patch.object(app,'hf_subject',return_value='account-a'),patch.object(app,'require_free_gpu_quota') as allowance,patch.object(app,'claim_on_game') as claim:
             upload=Path(root)/'uploads';upload.mkdir();image=upload/'image.png';Image.new('RGB',(640,640),'yellow').save(image)
             digest=hashlib.sha256(image.read_bytes()).hexdigest();token,body=permit(imageSha256=digest)
             api,ready=app.build_app()
@@ -556,6 +563,7 @@ class AdapterTests(unittest.TestCase):
             finally:LocalContext.request.reset(context)
             self.assertEqual(calls,['fixture-inference']);self.assertFalse(image.exists())
             self.assertEqual(claim.call_count,1)
+            allowance.assert_called_once_with('Bearer fixture',120)
             Image.new('RGB',(640,640),'yellow').save(image)
             with self.assertRaises(gr.Error):function(*args,token,gr.Request(headers={'authorization':'Bearer fixture'}))
             self.assertEqual(calls,['fixture-inference'])

@@ -131,7 +131,8 @@ try {
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.equal(uploaded, false, 'Never send image bytes when the producer cannot bind the caller');
     assert.equal(joins.length, 0);
-    mode = 'paid-plan'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
+    mode = 'paid-plan'; uploaded = false; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
+    assert.equal(uploaded, false, 'Paid plans never reach the upload endpoint');
     mode = 'quota-spent-during-upload'; uploaded = false;
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.equal(uploaded, true); assert.equal(joins.length, 0, 'Recheck the free budget before the GPU queue');

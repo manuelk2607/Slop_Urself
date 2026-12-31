@@ -1,4 +1,4 @@
-import { fetchGpuQuota, requireFreeValidationBudget } from './quota';
+import { fetchGpuQuota, requirePersonalFreeBudget } from './quota';
 import { preparedImageSize } from './images';
 import { validateImage } from './image-input';
 import { normalizeImage } from '../security/images';
@@ -232,7 +232,8 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         if (response.status === 401 || response.status === 403) throw new Error('Der Hugging-Face-Zugang ist ungültig oder abgelaufen. Bitte die persönliche HF-Verbindung oder den Serverzugang erneuern.');
         if (!response.ok) throw new Error('Hugging-Face-Anmeldung ist momentan nicht erreichbar.');
         if (official) {
-            const identity = await boundedJson(response, 64 * 1024) as { id?: unknown };
+            const identity = await boundedJson(response, 64 * 1024) as { id?: unknown; type?: unknown; isPro?: unknown };
+            if (identity?.type !== 'user' || identity.isPro !== false) throw new ProviderTrustError();
             if (typeof identity.id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(identity.id)) throw new ProviderTrustError();
             subject = identity.id;
             if (validation && validationMember(validation, validation.accountId).subject !== subject) throw new ProviderTrustError();
@@ -253,7 +254,7 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         try {
             const needed = providerGpuSeconds(provider, config, provider.startsWith('wan22') ? size : undefined);
             if (!Number.isFinite(needed)) throw new Error('Dieser Space unterstützt keine Videos mit mindestens 5 Sekunden.');
-            const quota = await fetchGpuQuota(config);
+            const quota = await fetchGpuQuota(config, { freeValidation: official });
             if (quota.current < needed || quota.runs?.remaining === 0) throw new Error('Das kostenlose GPU-Kontingent ist aufgebraucht.');
             const space = providerSpace(provider, config);
             const get = async (url: string, init?: RequestInit) => {
@@ -320,10 +321,10 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
             if (validation) values.seed = validationMember(validation, validation.accountId).seed;
             if (provider === 'wan22-official') values.permit = await officialPermit(config.WAN_PRODUCER_SECRET!, subject!, bytes, String(values.prompt), Number(values.seed), Date.now(), validation?.jobId);
             const data = orderProviderValues(parameters, values);
-            if (validation) {
-                // A fresh quota check after the upload minimizes the window in
-                // which usage elsewhere could invalidate a free test reservation.
-                await requireFreeValidationBudget(config.HF_TOKEN!, validationMember(validation, validation.accountId).subject, needed);
+            if (official) {
+                stage = 'quota';
+                // Recheck the same subject and free balance after upload, before queue submission.
+                await requirePersonalFreeBudget(config.HF_TOKEN!, subject!, needed);
             }
             job = { provider, providerIdentity, root, endpoint, submittedAt: Date.now(), status: 'submitting',
                 ...(queue ? { sessionHash: crypto.randomUUID() } : {}),

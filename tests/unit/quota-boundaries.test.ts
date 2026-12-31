@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fetchGpuQuota, requireFreeValidationBudget, QuotaBudget, type Reservation } from '../../src/ai/quota';
+import { fetchGpuQuota, requirePersonalFreeBudget, QuotaBudget, type Reservation } from '../../src/ai/quota';
 
 test('a bounded test requires an identified free personal account and an unused paid allowance', async t => {
     const account = { id: 'fixture-a', type: 'user', isPro: false };
@@ -16,7 +16,7 @@ test('a bounded test requires an identified free personal account and an unused 
         paths.push(url.pathname);
         return Response.json(url.pathname === '/api/whoami-v2' ? profile : quota);
     });
-    const check = () => requireFreeValidationBudget('own-fixture', account.id, 120);
+    const check = () => requirePersonalFreeBudget('own-fixture', account.id, 120);
     await check();
     assert.deepEqual(paths, ['/api/whoami-v2', '/api/spaces/zero-gpu/quota']);
     for (profile of [null, { ...account, id: 'fixture-b' }, { ...account, type: 'org' },
@@ -31,7 +31,7 @@ test('a bounded test requires an identified free personal account and an unused 
         await assert.rejects(check, /bestätigtes persönliches HF-Gratisbudget/);
     }
     for (quota of [{ ...daily, current: 119 }, { ...daily, runs: { remaining: 0 } }]) {
-        await assert.rejects(check, /reicht für den Testauftrag nicht aus/);
+        await assert.rejects(check, /reicht für den Auftrag nicht aus/);
     }
 });
 

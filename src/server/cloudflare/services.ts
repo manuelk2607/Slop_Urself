@@ -6,7 +6,7 @@ import { HfConnections, HfOAuthError, HfRequiredError, requirePlayerHf } from '.
 import type { Account } from '../../auth/session';
 import { cloudflareAuth } from './profiles';
 import { generationQuality, providerGpuSeconds } from '../../ai/providers';
-import { requireFreeValidationBudget } from '../../ai/quota';
+import { requirePersonalFreeBudget } from '../../ai/quota';
 import { archiveVideo, deleteArchivedVideo, listArchive, archiveLimit, archiveEnabled, MAX_VIDEO_BYTES, VideoSourceExpiredError, type ArchiveArtifact } from '../../storage/archive';
 import { ArchiveStatusCache } from '../archive';
 import { takeRateLimit, type RateBuckets, type RateRule } from '../../security/rate-limit';
@@ -126,7 +126,7 @@ export class ServiceDurableObject {
                 for (const player of data.participants) {
                     const member = validationMember(scope, player.accountId), credential = await this.hf.credential(player.hfConnectionId, player.accountId);
                     if (credential.subject !== member.subject) throw new HfRequiredError();
-                    await requireFreeValidationBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
+                    await requirePersonalFreeBudget(credential.token, member.subject, providerGpuSeconds('wan22-official', config));
                     const identity = await probePersonalProxy(credential.token);
                     if (identity.personalIdentityVerified !== true || identity.testTransportVerified !== true) throw new Error('Persönlicher ZeroGPU-Prüftransport nicht bestätigt.');
                 }
