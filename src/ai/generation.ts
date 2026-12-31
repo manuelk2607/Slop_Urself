@@ -252,7 +252,8 @@ export async function generateAiVideo(imageBase64: string, prompt: string, confi
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 180_000);
         try {
-            const needed = providerGpuSeconds(provider, config, provider.startsWith('wan22') ? size : undefined);
+            const needed = validation?.campaign.operatorApproval === VACE.approval ? VACE.minimumFreeSeconds
+                : providerGpuSeconds(provider, config, provider.startsWith('wan22') ? size : undefined);
             if (!Number.isFinite(needed)) throw new Error('Dieser Space unterstützt keine Videos mit mindestens 5 Sekunden.');
             const quota = await fetchGpuQuota(config);
             if (quota.current < needed || quota.runs?.remaining === 0) throw new Error('Das kostenlose GPU-Kontingent ist aufgebraucht.');

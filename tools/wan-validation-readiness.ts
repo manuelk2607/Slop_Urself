@@ -75,9 +75,9 @@ export function wanHealthReady(health: WanHealth | null, approval: ValidationCam
             throw new Error('The active runtime does not use the previously approved flow shift');
     }
     const budget = health.gpuBudget;
-    const reservation = approval === VACE.approval ? 90 : 120;
+    const reservation = approval === VACE.approval ? VACE.reservationSeconds : 120;
     if (budget?.size !== 'large' || budget.quotaSeconds !== reservation || ![reservation / 1.5, reservation].includes(budget.decoratorSeconds ?? 0))
-        throw new Error('The active runtime has no verified reservation within the approved 120 ZeroGPU seconds');
+        throw new Error(`The active runtime has no verified reservation of ${reservation} ZeroGPU seconds`);
     return health.preparationOnly === preparation && health.generationAvailable === !preparation;
 }
 

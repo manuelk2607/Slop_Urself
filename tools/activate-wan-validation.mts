@@ -95,4 +95,4 @@ if ((await readGame('/api/release') as { release?: string }).release !== rollbac
 await verifyValidationModerator(campaign, env.LIVE_VALIDATION_MODERATION_SECRET);
 if (Date.now() >= campaign.expiresAt) throw Error('The reviewed test window expired during the final checks');
 await saveReceipt(true, true);
-console.info(JSON.stringify({ acknowledged: true, runtimeReady: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: 120, actualDebitVerified: false, gpuRequests: 0 }));
+console.info(JSON.stringify({ acknowledged: true, runtimeReady: true, campaign: campaign.id, freeHardware: 'zero-a10g', maximumVideos, requestedQuotaSecondsPerAccount: vace ? VACE.reservationSeconds : 120, minimumCreatorSeconds: vace ? VACE.minimumFreeSeconds : 120, actualDebitVerified: false, gpuRequests: 0 }));

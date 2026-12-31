@@ -180,7 +180,12 @@ test('finite moderator rejects unknown inputs and keeps complete output private 
     assert.equal(comparison.personalDebitObserved, true);
     assert.deepEqual(comparison.accounts?.map(account => [account.role, account.secondsUsed, account.runsUsed]),
         [['creator', 89, 1], ['observer', 0, 0]]);
-    assert.equal(readValidationQuota(bindingPath, jobId, 80).status, 'inconclusive');
+    assert.equal(comparison.excessSeconds, 0);
+    const overrun = readValidationQuota(bindingPath, jobId, 80);
+    assert.equal(overrun.status, 'inconclusive');
+    assert.equal(overrun.personalDebitObserved, false);
+    assert.equal(overrun.creatorOnlyBalanceDrop, true);
+    assert.equal(overrun.excessSeconds, 9);
     assert.equal(readValidationQuota(bindingPath, randomUUID(), 120).status, 'incomplete');
     await until(async () => readFile(oldReview).then(() => false, (err: NodeJS.ErrnoException) => err.code === 'ENOENT'));
     assert.deepEqual(await readFile(otherFile), video);

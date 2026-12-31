@@ -665,7 +665,7 @@ class PrivatePreparationTests(unittest.TestCase):
                 patch.object(vace, "load_local_model"), patch.object(vace, "infer_conditioned", side_effect=simulate), \
                 patch.object(app, "hf_subject", return_value="account-a"), \
                 patch.object(app, "require_personal_gpu_context", return_value=job), \
-                patch.object(app, "require_free_gpu_quota", side_effect=lambda *a:events.append("quota")), \
+                patch.object(app, "require_free_gpu_quota", side_effect=lambda *a, **kw:events.append(kw.get("full_balance"))), \
                 patch.object(app, "claim_on_game", side_effect=lambda t:events.append("claim")):
             (Path(root)/"vace-comparison.sha256").write_text(vace.REVIEWED_DIGEST)
             api, ready = app.build_app()
@@ -681,7 +681,7 @@ class PrivatePreparationTests(unittest.TestCase):
                 submit(permit(**{**signed, "campaign":str(uuid4())})[0])
             self.assertEqual(events, [])
             self.assertIn(job, submit(token)["url"])
-            self.assertEqual(events, ["quota", "claim", "allocate"])
+            self.assertEqual(events, [True, "claim", "allocate"])
             with self.assertRaises(gr.Error):
                 submit(token)
-            self.assertEqual(events, ["quota", "claim", "allocate", "quota"])
+            self.assertEqual(events, [True, "claim", "allocate", True])

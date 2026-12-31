@@ -23,9 +23,15 @@ export function readValidationQuota(path: string, generationId: string, limit: n
                 secondsUsed: start.quota.current - end.quota.current, runsUsed: start.quota.runs.remaining - end.quota.runs.remaining,
                 matches: quotaProbeDebit(start.quota, end.quota, limit, start.role === 'creator', afterTime) };
         });
-        const personalDebitObserved = Date.parse(before.at) < afterTime && accounts.every(account => account.matches);
+        const creator = accounts.find(account => account.role === 'creator')!;
+        const observer = accounts.find(account => account.role === 'observer')!;
+        const chronological = Date.parse(before.at) < afterTime;
+        const personalDebitObserved = chronological && accounts.every(account => account.matches);
+        // Diagnostics only. A debit beyond the limit never passes validation.
+        const creatorOnlyBalanceDrop = chronological && creator.secondsUsed > 0 && creator.runsUsed === 1 && observer.matches;
+        const excessSeconds = Number(Math.max(0, creator.secondsUsed - limit).toFixed(6));
         return { generationId, status: personalDebitObserved ? 'consistent' : 'inconclusive', personalDebitObserved,
-            beforeAt: before.at, afterAt: after.at, outcome: after.outcome, accounts };
+            creatorOnlyBalanceDrop, limit, excessSeconds, beforeAt: before.at, afterAt: after.at, outcome: after.outcome, accounts };
     } finally { database.close(); }
 }
 

@@ -94,7 +94,8 @@ async function run() {
         await Promise.all([first.goto(origin), second.goto(origin)]);
         console.log('Sign in with Manuel and Manuel2607 in one window, Manuel_Test and Manuel260702 in the other.');
         let host: Page | undefined, guest: Page | undefined;
-        const pollSeat = async (page: Page, minimumCreatorBudget = 120): Promise<{ status: string; remaining?: number }> => {
+        const minimum = campaign.operatorApproval === VACE.approval ? VACE.minimumFreeSeconds : 120;
+        const pollSeat = async (page: Page, minimumCreatorBudget: number = minimum): Promise<{ status: string; remaining?: number }> => {
             const profile = await account(page);
             if (!profile?.identityVerified) return { status: 'game-sign-in-needed' };
             const index = campaign.members.findIndex(member => member.accountId === profile.id);
@@ -162,7 +163,7 @@ async function run() {
                     report('floor-ball-worker-receipt-mismatch'); continue;
                 }
             }
-            before = await signedIn(120);
+            before = await signedIn(minimum);
             if (before.some(value => value === undefined)) {
                 report('preflight-sign-ins-or-quotas-changed');
                 continue;

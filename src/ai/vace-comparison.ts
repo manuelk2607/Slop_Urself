@@ -8,4 +8,6 @@ export const VACE = {
     pixelSha256: 'a437444499bea45ad9f8734c7fcb4b99283c0af2d8c1e0b63823d3e6f4ec1bfe',
     promptSha256: '6e19efe6df43178283251c503164368869e869f11166adc567b95d5801794acd',
     steps: 10,
+    reservationSeconds: 90,
+    minimumFreeSeconds: 300,
 } as const;

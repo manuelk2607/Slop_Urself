@@ -70,7 +70,7 @@ const bundle = await build({ stdin: { contents, resolveDir: process.cwd(), sourc
 const binding = { AI_PROVIDER: 'wan22', AI_GENERATION_RELEASE: 'bounded-validation', LIVE_VALIDATION_CAMPAIGN: JSON.stringify(campaign),
     LIVE_VALIDATION_MODERATION_SECRET: secret, WAN_PRODUCER_SECRET: secret, AUTH_COOKIE_SECRET: secret };
 let runtime: Miniflare;
-let mode: 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' | 'gateway-lost-before-claim' = 'evaluation';
+let mode: 'partial-budget' | 'normal' | 'evaluation' | 'drift' | 'index-lag' | 'quota-spent-during-upload' | 'paid-plan' | 'proxy-unbound' | 'gateway-lost-before-claim' = 'evaluation';
 const producerRevision = validationProducerRevision(campaign);
 const retiredProducerRevision = lowFlowPair || floorImagePath ? '33ab07b4fc6f975a94a84c65ad0570966347bd16' : dpmBall ? '5ead193aa761252e012c2ce3d0e76bb10dacacaf' : guidanceBall ? VALIDATION_PRODUCER_REVISION : 'edb01d861a8c4fd58522651d7429b861579fd937';
 const allocations: string[] = [], joins: string[] = [];
@@ -116,7 +116,7 @@ runtime = new Miniflare({ logRequests: false, telemetry: { enabled: false }, wor
     } else assert.equal(grant, null);
     if (url.pathname === '/api/whoami-v2') return Response.json({ id: subject, type: 'user', isPro: mode === 'paid-plan' });
     if (url.pathname === '/api/spaces/zero-gpu/quota') return Response.json({
-        base: 300, current: mode === 'quota-spent-during-upload' && uploaded ? 119 : 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
+        base: 300, current: mode === 'partial-budget' || (mode === 'quota-spent-during-upload' && uploaded) ? (vace ? 299.999 : 119) : 300, resetsAt: null, overquotaUsed: 0, runs: { remaining: 8 }
     });
     if (url.pathname.endsWith('/refs')) return Response.json({ branches: [{ name: 'main', ref: 'refs/heads/main', targetCommit: mode === 'drift' ? retiredProducerRevision : producerRevision }] });
     if (url.hostname === 'huggingface.co') return Response.json({
@@ -156,6 +156,12 @@ try {
     assert.equal(uploaded, false, 'Never send image bytes when the producer cannot bind the caller');
     assert.equal(joins.length, 0);
     mode = 'paid-plan'; assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409); assert.equal(joins.length, 0);
+    if (vace) {
+        mode = 'partial-budget'; uploaded = false;
+        assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
+        assert.equal(uploaded, false, 'Require the full free quota before sending a VACE image');
+        assert.equal(joins.length, 0);
+    }
     mode = 'quota-spent-during-upload'; uploaded = false;
     assert.equal((await runtime.dispatchFetch('https://game.test/run/a')).status, 409);
     assert.equal(uploaded, true); assert.equal(joins.length, 0, 'Recheck the free budget before the GPU queue');

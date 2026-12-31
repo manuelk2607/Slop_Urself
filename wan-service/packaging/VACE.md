@@ -16,7 +16,7 @@ input, prompt and ordered RGB/mask digest are supported. UniPC, flow shift 3,
 guidance 5, 10 steps, 81 frames at 16 fps, encoded at 24 fps. One approved
 personal job per campaign. No automatic fallback or alternate model.
 The large ZeroGPU scheduler request is reduced to 90 quota seconds.
-Admission still requires at least 120 free seconds. The step callback reserves
+Admission requires the full 300 free seconds. The step callback reserves
 15 seconds for decoding. This cannot cap provider-side billing or startup.
 Actual duration and billed usage can differ.
 Requests require the caller's own HF identity and a signed moderated-input permit.
