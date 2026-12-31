@@ -1,15 +1,26 @@
 # Slop Urself – Worlds-Integration
-## 31. Dezember – Fortsetzung um 17:41 MEZ (einmalig)
+## 31. Dezember – Einmaltest vorgezogen, Termin 17:41 deaktiviert
 
 - Nach A440 neue einmalige Freigabe erteilt. Ein Bodenball mit dem festen
   Zwei-Sprünge-Prompt, VACE V3, zehn Schritte, 120 s angefordert, höchstens
   300 Gratissekunden, keine Zahlung oder Wiederholung. Nur ein Ersteller
-  (Manuel2607 oder Manuel260702) mit frisch bestätigten 300/300. Beide
+  (Manuel2607 oder Manuel260702) mit mehr Restguthaben, mindestens
+  150 freie Sekunden (120 + 30 Puffer), ein freier Lauf. Beide
   Sitzungen prüfen. Betreiber delegiert die Sichtprüfung dieses neuen Clips.
   Keine Übernahme der Freigabe des alten Clips. Keine allgemeine Freigabe.
+- Neue Freigabe für Restguthaben. Wan-Zweig 27b7381 mit GitHub 52967249623
+  grün. Native CPU 59/59, Worker-Grenztest 150 und 149,999 Sekunden.
+  HF d87abb66f972ae11645084fe9b898c97b8c71cdc im Vorbereitungsmodus
+  bestätigt, zwölf Dateien verifiziert. Pin 2d3d90e, CI 53001491933 grün.
+  WebKit komplett sowie Bildauswahl ohne Absenden in Chromium und WebKit lokal grün.
+  Manuel2607 236 s. Manuel_Test trifft auf eine Anmeldebegrenzung.
+  18:00 MEZ: Slop-Urself-Neon SELECT 1 ok, keine Aussage über Neon Auth.
+  Kein neuer Auftrag. Erst nach beiderseitiger Anmeldung fortfahren.
+  Nur die neuen *-partial-Skripte nutzen. A440 und V3-Zeiger bleiben unberührt.
 - Hauptzweig c6d3c41 (65 Tests) und codex/wan-vace-floor-anchors a2a1ac2
   (61 Tests) gepusht. Beide Moderationsbuilds und CLI-Typprüfung bestanden.
-  GitHub 52966264501 / 52966317850 noch prüfen. Nur lokale Prüfdienste
+  GitHub 52966264501 nach V8-Abbruch im Wiederholungslauf grün.
+  52966317850 abgelöst, Nachfolger 52967249623 und 53001491933 grün. Nur lokale Prüfdienste
   und Werkzeuge geändert. Produktionsworker unverändert d0bced1e.
 - In /private/tmp/slop-wan-vace-floor die vorhandenen privaten V3-Skripte
   unter .local/live-validation für eine NEUE Kampagne separat kopieren.
