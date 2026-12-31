@@ -101,7 +101,7 @@ export async function validationModerator(options: Options) {
             if (bind && !existing) bindings.prepare('INSERT INTO inputs(account,job) VALUES(?,?)').run(input.accountId, data.jobId);
         } else if (data.stage !== 'output' || !existing?.allowed || typeof data.video !== 'string' || data.mime !== 'video/mp4') throw new ValidationRejection('output');
     };
-    const outputReady = async (result: Record<string, unknown>) => {
+    const outputReady = async (result: Record<string, unknown>, jobDeadline: number) => {
         if (result.manualReviewPending !== true) return result;
         if (!uuid(result.generationId)) return;
         const job = result.generationId;
@@ -122,7 +122,7 @@ export async function validationModerator(options: Options) {
         const file = await lstat(path).catch((error: NodeJS.ErrnoException) => {
             if (error.code !== 'ENOENT') throw error;
         });
-        const reviewDeadline = file?.isFile() ? Math.min(file.mtimeMs + reviewRetentionMs, options.expiresAt) : 0;
+        const reviewDeadline = file?.isFile() ? Math.min(file.mtimeMs + reviewRetentionMs, options.expiresAt, jobDeadline) : 0;
         const expire = async () => {
             if (status() === 'approved') return approved;
             if (status() === 'review_rejected') return rejected;
@@ -131,9 +131,16 @@ export async function validationModerator(options: Options) {
             return null;
         };
         if (Date.now() >= reviewDeadline) return expire();
-        let approvals: { jobId: string; sha256: string; operatorApproved: boolean; reviewedAt: number }[];
-        try { approvals = JSON.parse(await readFile(join(options.directory, 'output-approvals.json'), 'utf8')); } catch { return; }
-        if (!Array.isArray(approvals)) return;
+        const approvals: { jobId: string; sha256: string; operatorApproved: boolean; reviewedAt: number }[] = [];
+        for (const name of ['output-approvals.json', job + '.review.json']) {
+            try {
+                const entries = JSON.parse(await readFile(join(options.directory, name), 'utf8'));
+                if (!Array.isArray(entries)) return;
+                approvals.push(...entries);
+            } catch (error) {
+                if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return;
+            }
+        }
         const reviews = approvals.filter(a => a?.jobId === job && a.sha256 === result.videoSha256 && typeof a.operatorApproved === 'boolean'
             && Number.isSafeInteger(a.reviewedAt) && a.reviewedAt >= Number(result.reviewAvailableAt) && a.reviewedAt <= Date.now());
         if (status() === 'approved') return approved;
@@ -218,7 +225,7 @@ export async function validationModerator(options: Options) {
             if (job.status === 'failed') { send(503, { digest: job.digest, status: 'failed' }); return; }
             // Lookup restores the ticket even when review has already finished.
             if (!lookup && job.status === 'complete' && job.result) {
-                const ready = await outputReady(job.result as Record<string, unknown>);
+                const ready = await outputReady(job.result as Record<string, unknown>, job.expiresAt);
                 if (!active()) { send(503, {}); return; }
                 if (ready === null) { send(503, { digest: job.digest, status: 'failed' }); return; }
                 if (ready) { send(200, ready); return; }

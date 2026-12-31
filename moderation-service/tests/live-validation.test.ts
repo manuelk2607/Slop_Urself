@@ -1,3 +1,4 @@
+import { awaitReview, pendingReview, recordReview } from '../../tools/review-validation-output.mjs';
 import { test, type TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm, utimes } from 'node:fs/promises';
@@ -255,6 +256,7 @@ async function pendingOutput(t: TestContext, requireFirstReview = false, outputE
     const path = join(directory, jobId + '.mp4');
     if (!outputError) await until(() => readFile(path).then(file => file.equals(bytes), () => false));
     const secondJob = randomUUID();
+    await writeFile(join(directory, 'campaign.json'), JSON.stringify({id, expiresAt: Date.now()+3600000}));
     return { directory, output, path, jobId, bytes,
         submitSecond: () => submit({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }),
         moderateSecond: () => request({ stage: 'input', accountId: secondAccountId, jobId: secondJob, image, prompt }) };
@@ -399,4 +401,45 @@ test('a failed attempt can debit only the creator without proving a counted run'
     assert.equal(result.singleRunObserved, false);
     assert.equal(result.personalDebitObserved, false);
     assert.equal(result.status, 'inconclusive');
+});
+
+test('interactive operator decision is bound to the exact pending clip and cannot be overwritten', async t => {
+    const { directory, jobId, output, bytes } = await pendingOutput(t);
+    await until(async () => { try { return !!pendingReview(directory, jobId); } catch { return false; } });
+    const review = pendingReview(directory, jobId);
+    await assert.rejects(awaitReview(directory, randomUUID()));
+    assert.deepEqual(await awaitReview(directory, review.id), review);
+    assert.equal(review.sha256, hash(bytes));
+    assert.ok(review.deadline <= Date.now() + 360000);
+    assert.throws(() => pendingReview(directory, randomUUID()));
+    assert.throws(() => recordReview(review, 'yes'));
+    assert.equal((await output.poll()).status, 202);
+    recordReview(review, 'FREIGEBEN');
+    assert.throws(() => recordReview(review, 'ABLEHNEN'), { code: 'EEXIST' });
+    assert.equal((await (await output.poll()).json()).decision, 'allow');
+    assert.throws(() => pendingReview(directory, jobId));
+});
+
+test('operator cannot approve swapped previews or renew the deadline', async t => {
+    const { directory, jobId, output, path } = await pendingOutput(t);
+    await until(async () => { try { return !!pendingReview(directory, jobId); } catch { return false; } });
+    const review = pendingReview(directory, jobId);
+    await writeFile(path, 'different');
+    assert.throws(() => recordReview(review, 'FREIGEBEN'));
+    await writeFile(join(directory, 'campaign.json'), JSON.stringify({id:review.id, expiresAt: Date.now()-1}));
+    assert.throws(() => pendingReview(directory, jobId));
+    assert.equal((await output.poll()).status, 202);
+});
+
+test('local decline is final even alongside an earlier matching approval', async t => {
+    const { directory, jobId, output } = await pendingOutput(t);
+    const { id } = JSON.parse(await readFile(join(directory, 'campaign.json'), 'utf8'));
+    const review = await awaitReview(directory, id);
+    await writeFile(join(directory, 'output-approvals.json'), JSON.stringify([{
+        jobId, sha256: review.sha256, operatorApproved: true, reviewedAt: Date.now()
+    }]));
+    recordReview(review, 'ABLEHNEN');
+    const result = await (await output.poll()).json();
+    assert.equal(result.operatorRejected, true);
+    assert.equal(result.decision, 'review');
 });
