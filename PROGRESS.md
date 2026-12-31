@@ -1,4 +1,61 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Vergleich mit zehn Schritten
+
+- GitHub 52837189654 und 52837757344 erfolgreich. Vergleichszweig
+  codex/wan-vace-floor-anchors, 117aa5c gepusht. Nur dieser Test verlangt
+  300/300 beim Ersteller vor und nach dem Upload sowie unmittelbar vor
+  der GPU-Reservierung. Reservierung 90 s, kein garantiertes Kostenlimit.
+- Der letzte Beleg zeigt 139,680949 s nur beim Ersteller. Das Prüfwerkzeug
+  meldet 19,680949 s über der Vorgabe und wertet das Ergebnis weiterhin
+  als unbestätigt. Kein neuer Auftrag. Betreiber erlaubt genau einen
+  10-Schritt-Balltest über Manuel260702 bei vollem Guthaben bis zu 300
+  Gratissekunden, keine Wiederholung oder Zahlung.
+- 343 App-Tests bestanden, 1 übersprungen, 59 Producer- und 57
+  Moderationstests bestanden. Build, strikte Typprüfung, Worker-Simulation
+  und Testbildauswahl in Chromium und WebKit bestanden. Gemini akzeptierte
+  die feste Eingabe, keine allgemeine Qualifikation. Safari zeigte 300/300.
+  Produktion d0bced1e, Worlds und HF aktiv, freie Generierung gesperrt.
+- CI 52910829782 grün. HF 9eeb44705caf7fcca2020a0108be51d32671ee78
+  im genehmigten öffentlichen Vergleichs-Space veröffentlicht, 12/12
+  Dateien identisch zurückgelesen. Aktiver SHA bestätigt, Modell geladen,
+  10 Schritte, large 60/90, nur Vorbereitung. 4cb7595 bindet diese Version,
+  gepusht. Workerd prüfte die Bindung mit simulierten Anbietern.
+- CI 52912658585, lokale WebKit-Suite und beide Browser für die
+  Bildauswahl bestanden. Einmaliger Live-Versuch im Raum B225 unter
+  b07a42af-7580-4114-9d00-eaf696923110, Auftrag
+  6c10d6d9-0d0b-4fff-8340-e2620689ffbc. Beide Profile eingeloggt,
+  Eingabe erlaubt. Vorher 300/300 je Konto im Serverbeleg, nachher
+  beide 300/300 im Safari-Kontodialog. Kein GPU-Start, kein Video,
+  kein Nachher-Beleg vom Producer. Beide Fenster zeigten denselben Fehler.
+  Cloudflare und HF-Vorbereitungsmodus wiederhergestellt und geprüft,
+  befristeten Prüfdienst und Tunnel beendet.
+- Ursache reproduziert: Der lokale Budgetvorbehalt von 300 erreichte
+  eine nur auf 120 ausgelegte Cloudflare-Route. 017eba0 auf dem
+  Vergleichszweig vereinheitlicht die Prüfung je Profil. HF-Reservierung
+  bleibt bei 90. Der Integrationstest durchläuft jetzt die echte
+  /quota/attempt-Route mit synthetischen Konten, verweigert falsche Werte
+  vor dem Upload und erreicht mit richtigen Werten die simulierte Queue.
+  Build, Typprüfung und fünf Worker-Varianten bestanden.
+- CI 52915290191 und lokale WebKit- und Testbildprüfung bestanden.
+  Nach erneuter ausdrücklicher Freigabe und 300/300 bei beiden Profilen
+  am 31.12. in Raum 560F unter 12133b0d-2a1f-4467-8f3e-9ca357c6e6ef
+  genau einen Auftrag abgesendet. ID 623392d4-f7a2-416c-94bb-73e2409e037d.
+  Eingabe erlaubt. HF meldete 8/10 und TimeoutError, kein Video.
+  Serverbelege 06:39:31–06:40:26 UTC zeigen beim Ersteller
+  300 → 251,040976 und beim Beobachter 300 → 300. Laufzähler jeweils
+  unverändert, daher keine vollständige Abrechnungsbestätigung.
+  Keine Wiederholung. Öffentliche Version d0bced1e, HF-Vorbereitung
+  und gesperrte Generierung wiederhergestellt und geprüft. Tunnel und
+  lokaler Prüfdienst beendet. Einzelgenehmigung verbraucht.
+- Vergleichszweig 8f3bfa8 gepusht. Zehn Schritte mit 120 statt 90
+  angeforderten Quotensekunden vorbereitet. 80 statt 60 Sekunden Laufzeit auf dem
+  beobachteten large-Profil, weiterhin 15 Sekunden Reserve. Vor erneutem
+  Auftrag sind eine neue Freigabe und 300/300 erforderlich.
+  343 App-Tests (1 Skip), 59 Producer-Tests, 58 Moderationstests,
+  Typprüfung, Build und workerd bestanden. Nach CI 52957829062
+  zunächst nur die zwölf geprüften Dateien in Vorbereitung übertragen,
+  HF-Revision neu binden. Keine automatische Wiederholung.
+
 ## 30. Dezember – Folgearbeit zum gemessenen Mehrverbrauch
 
 - main e601013, Vergleichszweig codex/wan-vace-floor-anchors 8241a10
