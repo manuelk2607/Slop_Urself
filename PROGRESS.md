@@ -1,5 +1,9 @@
 # Slop Urself – Worlds-Integration
 ## Wan – Aufnahme in die Warteschlange
+- 3588236 auf main, Build und GitHub 53054413984 grün (Safety-CPU, Chromium,
+  WebKit). Paket mit neun Dateien gebaut, qualified=false, modelLoading=false.
+  Keine Änderung am Worker erforderlich. Nach CI produktiv 55b75847 bestätigt,
+  Worlds aktiv, HF erforderlich, allgemeine Generierung gesperrt.
 - Offizieller Producer, nur Quellstand. Persönliche Gratisidentität und Proxy
   vor Upload und Queue, begrenzte Multipart-Daten auch ohne Größenangabe,
   genau eine normalisierte PNG-Datei. Abgleich der signierten Freigabe mit
