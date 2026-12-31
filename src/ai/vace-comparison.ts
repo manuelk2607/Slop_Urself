@@ -1,7 +1,7 @@
 // Fixed comparison only. Never resolve a model alias or infer a fallback.
 export const VACE = {
     approval: 'fixed-floor-ball-vace-10-step-v2',
-    spaceRevision: '2fae615a8d82b9038ee84dbc2c8b131782f4b6a4',
+    spaceRevision: '9eeb44705caf7fcca2020a0108be51d32671ee78',
     id: 'Wan-AI/Wan2.1-VACE-1.3B-diffusers',
     revision: 'ec4d2cb062b548996b179d493fdd05340de702a1',
     conditioningSha256: '6214690cc0186c39b3b8ad8ad68fdcdb6f7286d577f0980040db9aafa1da800d',
