@@ -1,6 +1,17 @@
 # Official controlled endpoint – not released for public inference
 
-Stand1.11.: `app.py` ist ein ausführbarer Gradio-/FastAPI-Adapter mit einem
+Aktueller Quellstand (kein Nachweis eines aktiven HF-Releases):
+- Allgemeines Profil Wan2.2, 12 Schritte, 121 Frames bei 24 fps. Der separate
+  Zehn-Schritt-Test mit Wan2.1 VACE qualifiziert dieses Profil nicht.
+- Beide HTTP-Pfade prüfen zuerst das persönliche Gratiskonto und den
+  jeweiligen Proxy-Kontext. Pro Upload genau eine normalisierte input.png,
+  maximal 11 MiB inklusive Multipart auch bei fehlendem Content-Length.
+  Gradio erhält nur geprüfte PNG-Struktur und Abmessungen. Die Prüfung
+  ersetzt keine Inhaltsmoderation. Vor Eintritt in die Queue wird der
+  signierte Auftrag mit Bildhash, Prompt, Parametern und Konto abgeglichen.
+  Unmittelbar vor GPU-Zuteilung bleiben die Prüfungen im Callback erforderlich.
+
+Historischer Stand 1.11.: `app.py` ist ein ausführbarer Gradio-/FastAPI-Adapter mit einem
 **explizit anderen** offiziellen Wan2.2-TI2V5B-Profil. Alte Merge-Vorbereitung
 bleibt unten als historische Referenz erhalten; sie ist kein Ersatzprofil.
 

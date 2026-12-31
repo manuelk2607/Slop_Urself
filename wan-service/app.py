@@ -19,7 +19,7 @@ from datetime import timedelta
 from urllib.request import Request
 from urllib.parse import urlencode
 from official import manifest, parameters, load_pipeline, infer
-from producer import write_video
+from producer import BOUNDED_SIZES, write_video
 from jobs import (JobLedger, MEDIA_TTL_SECONDS, ProxyObservation, prune_orphan_videos, prune_upload_cache, validate_permit,
                   media_capability, validate_media_capability, validation_window, validate_proxy_token,
                   proxy_user_format, proxy_actor_relation)
@@ -143,6 +143,32 @@ def input_path(value, upload_root):
     if root not in path.parents or not path.is_file() or path.stat().st_size>10*1024*1024:
         raise ValueError('Invalid upload path')
     return path
+
+
+def check_uploaded_png(stream):
+    from PIL import Image
+    with Image.open(stream,formats=['PNG']) as image:
+        if image.size not in BOUNDED_SIZES or getattr(image,'n_frames',1)!=1:
+            raise ValueError('Expected one normalized PNG')
+        image.verify()
+
+
+def check_queue_input(data,upload_root,secret,subject,transport_job):
+    # Reject unapproved requests before Gradio schedules work or rewrites paths.
+    # Revalidate the actual bytes and permit in generate_video after queueing.
+    from PIL import Image
+    image,prompt,seed,steps,duration,permit=data
+    path=input_path(image,upload_root)
+    if 'meta' in image:raise ValueError('Expected plain uploaded image')
+    with path.open('rb') as stream:
+        digest=hashlib.file_digest(stream,'sha256').hexdigest()
+    job=validate_permit(permit,secret,subject,digest,prompt,seed)
+    if transport_job is not None and transport_job!=job:
+        raise ValueError('Wrong transport job')
+    with Image.open(path) as decoded:
+        if decoded.format!='PNG' or getattr(decoded,'n_frames',1)!=1:
+            raise ValueError('Expected one PNG')
+        parameters(prompt,*decoded.size,seed,steps,duration)
 
 
 class ProxyBindingError(ValueError):
@@ -690,13 +716,32 @@ def build_app():
                     return JSONResponse({'error':'generation_unavailable'},status_code=503)
                 bounded_test=os.environ.get('SPACE_ID')==PUBLIC_VALIDATION_SPACE
                 authorization=personal_authorization(request)
-                subject=await run_in_threadpool(hf_subject,authorization,require_free_account=bounded_test)
-                if bounded_test:validation_transport_job(request,authorization,subject,secret)
-                if path.endswith('/queue/join'):
-                    input_path(data[0],upload_root)
-                elif not bounded_test:
-                    # Check before Gradio reads or stores multipart data.
+                subject=await run_in_threadpool(hf_subject,authorization,require_free_account=True)
+                transport_job=None
+                if bounded_test:
+                    _,transport_job=validation_transport_job(request,authorization,subject,secret)
+                else:
                     await run_in_threadpool(verified_proxy_payload,request,subject)
+                if path.endswith('/queue/join'):
+                    await run_in_threadpool(check_queue_input,data,upload_root,secret,subject,transport_job)
+                else:
+                    # Content-Length may be missing on streamed uploads.
+                    body=bytearray()
+                    async for chunk in request.stream():
+                        if len(body)+len(chunk)>11*1024*1024:
+                            return JSONResponse({'error':'upload_too_large'},status_code=413)
+                        body.extend(chunk)
+                    request._body=bytes(body)
+                    del body
+                    try:
+                        async with request.form(max_files=1,max_fields=0) as form:
+                            upload=form['files']
+                            if (upload.filename!='input.png' or upload.content_type!='image/png'
+                                    or not 0<upload.size<=10*1024*1024):
+                                raise ValueError('Invalid upload')
+                            await run_in_threadpool(check_uploaded_png,upload.file)
+                    except Exception:
+                        return JSONResponse({'error':'invalid_image'},status_code=422)
             except Exception:
                 return JSONResponse({'error':'unauthorized'},status_code=401)
         if request.method=='POST' and any(marker in path for marker in ('/call/','/run/','/api/')):

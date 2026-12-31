@@ -1,4 +1,16 @@
 # Slop Urself – Worlds-Integration
+## Wan – Aufnahme in die Warteschlange
+- Offizieller Producer, nur Quellstand. Persönliche Gratisidentität und Proxy
+  vor Upload und Queue, begrenzte Multipart-Daten auch ohne Größenangabe,
+  genau eine normalisierte PNG-Datei. Abgleich der signierten Freigabe mit
+  Bildbytes, Prompt, Seed und Modell vor der Queue und erneut im Callback.
+- 43 lokale CPU-Tests grün einschließlich Gradio-HTTP mit simuliertem HF.
+  Ungültige Uploads ohne Gradio-Datei. Geänderte Aufträge ohne Queue-Eintritt.
+  Keine echte Inferenz. Worker 55b75847 bestätigt. Öffentlicher Test-Space
+  d87abb66 RUNNING, Modell geladen, preparationOnly=true, generationAvailable=false.
+- Kein Austausch des Ball-Space. Nächster Schritt für allgemeine KI bleibt die
+  fachliche Medienqualifikation und separate Freigabe des allgemeinen Producers.
+
 ## 31. Dezember – Archivtest und fehlende Messwerte
 - 2057ea3, GitHub 53050408033. WebKit lief beim zweiten Klick im Archivtest
   in ein Zeitlimit. Nun reale Wartezeit für Medien und Klick, Kontrolle der

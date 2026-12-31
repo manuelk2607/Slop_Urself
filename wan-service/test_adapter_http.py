@@ -352,11 +352,18 @@ class AdapterTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root,patch.dict(os.environ,{'WAN_PRODUCER_SECRET':SECRET,'WAN_OUTPUT_DIR':root+'/private',
                 'WAN_JOB_DB':root+'/jobs.sqlite','GRADIO_TEMP_DIR':root+'/uploads','WAN_ENABLE_MODEL_LOADING':'yes',
                 'SPACE_HOST':'fixture.hf.space','GRADIO_ANALYTICS_ENABLED':'False'}),patch.dict(sys.modules,{'spaces':spaces}),\
-                patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',return_value='account-a'),patch.object(app,'infer') as infer:
+                patch.object(app,'load_pipeline',return_value=object()),patch.object(app,'hf_subject',return_value='account-a') as identity,patch.object(app,'infer') as infer:
             api,ready=app.build_app()
             self.assertTrue(ready)
             upload_root=Path(root)/'uploads'
-            files={'files':('input.png',b'fixture image','image/png')}
+            import io
+            from PIL import Image
+            def png(width):
+                stream=io.BytesIO()
+                Image.new('RGB',(width,640),'yellow').save(stream,format='PNG')
+                return stream.getvalue()
+            image=png(640)
+            files={'files':('input.png',image,'image/png')}
             def headers(actor):
                 payload=base64.urlsafe_b64encode(json.dumps({'sub':actor,'exp':int(time.time())+30}).encode()).decode().rstrip('=')
                 return {'x-slop-hf-authorization':'Bearer fixture','x-ip-token':'e30.'+payload+'.Zml4dHVyZQ'}
@@ -364,11 +371,24 @@ class AdapterTests(unittest.TestCase):
                 path='/gradio_api/upload'
                 self.assertEqual(client.post(path,files=files,headers=headers('account-b')).status_code,401)
                 self.assertFalse(any(upload_root.iterdir()))
+                def streaming():
+                    for _ in range(12):yield b'x'*(1024*1024)
+                self.assertEqual(client.post(path,content=streaming(),headers=headers('account-a')).status_code,413)
+                self.assertFalse(any(upload_root.iterdir()))
+                for malformed in ([('files',files['files'])]*2,
+                        {'files':('input.png',image,'image/jpeg')},
+                        {'files':('input.png',b'not an image','image/png')},
+                        {'files':('input.png',png(641),'image/png')},
+                        {'files':('input.png',image[:60],'image/png')}):
+                    self.assertEqual(client.post(path,files=malformed,headers=headers('account-a')).status_code,422)
+                    self.assertFalse(any(upload_root.iterdir()))
+                identity.reset_mock()
                 accepted=client.post(path,files=files,headers=headers('account-a'))
+                identity.assert_called_once_with('Bearer fixture',require_free_account=True)
                 self.assertEqual(accepted.status_code,200)
                 uploaded=Path(accepted.json()[0])
                 self.assertTrue(uploaded.is_relative_to(upload_root.resolve()))
-                self.assertEqual(uploaded.read_bytes(),b'fixture image')
+                self.assertEqual(uploaded.read_bytes(),image)
                 self.assertEqual(client.get('/gradio_api/file='+str(uploaded)).status_code,404)
                 infer.assert_not_called()
 
@@ -481,7 +501,7 @@ class AdapterTests(unittest.TestCase):
                       {'id':'account-a','name':'canonical-a'} if kw.get('include_username') else ('account-a' if auth==bearer else 'account-b')),
                   patch.object(app,'require_free_gpu_quota') as quota,patch.object(app,'claim_on_game') as claim,
                   patch.object(app,'write_video',side_effect=lambda _,file,**kw:file.write_bytes(b'local-fixture')),
-                  patch.object(app,'infer') as infer,patch.object(app,'print',create=True) as diagnostic):
+                  patch.object(app,'infer') as infer):
                 api,ready=app.build_app()
                 self.assertTrue(ready)
                 invalid=[{'x-slop-wan-transport':''},{'authorization':'Bearer foreign'}, {'x-hf-authorization':'Bearer foreign'},
@@ -510,13 +530,16 @@ class AdapterTests(unittest.TestCase):
                     old_session=str(uuid.uuid4())
                     tagged_image={**image_value,'meta':{'_type':'gradio.FileData'}}
                     legacy={**payload,'session_hash':old_session,'data':[tagged_image,*data[1:]]}
-                    self.assertEqual(client.post('/gradio_api/queue/join',headers=headers,json=legacy).status_code,200)
-                    result=client.get('/gradio_api/queue/data',params={'session_hash':old_session})
-                    events=[json.loads(line[6:]) for line in result.text.splitlines() if line.startswith('data: ')]
-                    self.assertTrue(any(event.get('msg')=='process_completed' and event.get('success') is False
-                                        and 'no GPU request' in event.get('output',{}).get('error','') for event in events),events)
-                    diagnostic.assert_any_call(
-                        json.dumps({'event':'validation_video_rejected','stage':'uploaded_image','gpuCalls':0}),flush=True)
+                    for invalid_payload in (legacy,
+                            {**payload,'data':[image_value,'A different prompt',*data[2:]]},
+                            {**payload,'data':[image_value,data[1],True,*data[3:]]},
+                            {**payload,'data':[*data[:3],50,5,token]},
+                            {**payload,'data':[*data[:4],4,token]},
+                            {**payload,'data':[*data[:5],permit(imageSha256=hashlib.sha256(image).hexdigest())[0]]},
+                            {**payload,'data':[*data[:5],permit(id=job)[0]]}):
+                        self.assertEqual(client.post('/gradio_api/queue/join',headers=headers,json=invalid_payload).status_code,401)
+                    self.assertTrue(Path(uploaded.json()[0]).exists())
+                    quota.assert_not_called()
                     claim.assert_not_called();infer.assert_not_called()
                     queued=client.post('/gradio_api/queue/join',headers=headers,json=payload)
                     self.assertEqual(queued.status_code,200)
