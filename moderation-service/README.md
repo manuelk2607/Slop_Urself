@@ -289,3 +289,25 @@ qualification.json erfunden und der Dienst noch nicht produktiv bereitgestellt.
 Quellen: [Gemini3.5](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash-lite),
 [Free-Tarif und Datennutzung](https://ai.google.dev/gemini-api/docs/pricing),
 [OpenAI-Moderationsgrenzen](https://developers.openai.com/api/docs/guides/moderation).
+
+### Zeitgebundene Sichtprüfung im lokalen Terminal
+
+Nach Start des Prüfdienstes im Projektordner ein zweites Terminal öffnen.
+Vor der Generierung mit der aktuellen Test-ID starten:
+
+```sh
+node --import tsx tools/review-validation-output.mts TEST-ID --wait
+```
+
+Der lokale Prüfer wartet auf genau eine automatisch geprüfte Vorschau.
+Bei mehreren offenen Clips statt `--wait` die betreffende Auftrags-ID einsetzen.
+Den angezeigten lokalen Dateilink öffnen und den gesamten Clip ansehen.
+Nur bei eindeutiger Freigabe `FREIGEBEN` eingeben, andernfalls `ABLEHNEN`.
+Die Frist berücksichtigt den Prüfauftrag, die Vorschau und das Testende.
+Spätestens sechs Minuten nach Eingang des Prüfauftrags muss der Spieldienst
+die Entscheidung abgeholt haben. Frühzeitig bestätigen und die Übernahme
+im Spiel prüfen. Ein abgelaufener Auftrag bleibt gesperrt.
+
+Das Terminal speichert pro Clip genau eine lokale Entscheidung. Es veröffentlicht
+keine Vorschau und startet keine GPU-Aufträge. Die serverseitige Prüfung
+von Auftrag, Prüfsumme, Zeitfenster und Ablehnungen bleibt verbindlich.
