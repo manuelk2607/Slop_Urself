@@ -1,4 +1,21 @@
 # Slop Urself – Worlds-Integration
+## 31. Dezember – Lokale Messung fachlich geprüfter Medien
+- Neuer CPU-Prüfablauf in moderation-service: npm run evaluate:reviewed -- PFAD.
+  Privates Manifest, Dateibindung, Einzelfallmessung einschließlich vollständiger
+  Frame-Abdeckung und Schwellenprüfung. Kein automatischer Freigabebeleg.
+  Anbieter-Sperren zählen auch bei widersprüchlichen Berichtsfeldern nicht.
+  Neuer Fingerabdruck gilt nur für die neue Prüfsoftware, keine rückwirkende Freigabe.
+- Build und 66 lokale Moderationstests grün. Gebaute CLI ohne Manifest bricht
+  vor Modellinitialisierung mit Exit 1 ab. Keine Inferenz mit einem fachlichen
+  Datensatz, kein Upload, kein GPU-Auftrag. Keine Änderung am Cloudflare-Spiel.
+- Voraussetzung: unabhängige fachliche Prüfung der mindestens 47 rechtmäßigen
+  Fälle gemäß moderation-service/README.md. Kein entsprechender Satz vorhanden.
+  Anschließend auf geeigneter Hardware messen und Bericht separat prüfen.
+  Die früher getesteten CPU-Kandidaten haben die Zielwerte bisher nicht erreicht.
+  E96D nutzte einen auf das Ballmotiv beschränkten Wan2.1-VACE-Producer.
+  Für freie Bilder bleibt auch die reale Freigabe einer allgemeinen Bild-zu-Video-
+  Konfiguration separat erforderlich. Aktive Produktion weiterhin 127471b8.
+
 ## 31. Dezember – Optionale HF-Verbindung für Worlds
 - Produktiv: 15241b2 auf main. GitHub 53046039354 alle drei Jobs grün.
   Worker 127471b8-fd39-4ace-a7c8-4eb6f383de9c auf slopurself.maki26.workers.dev.

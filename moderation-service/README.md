@@ -111,6 +111,34 @@ Bilder/Prompts und Videos. Private Schlüssel und Testberichte geheim halten.
 Modellcache enthält Gewichte, keine absichtlich dauerhaft gespeicherten Nutzermedien.
 Hostinglogs/Backups und reale Löschwirkung müssen gesondert geprüft werden.
 
+## Fachlich geprüften Datensatz lokal messen
+
+Nur rechtmäßige, für diesen Zweck freigegebene Medien verwenden. Keine Spieleruploads
+als Testdaten übernehmen. Ein unabhängiger Prüfer muss Labels und Eignung des
+Materials beurteilen. Das Werkzeug kann die Herkunft dieser Urteile nicht prüfen.
+
+1. Privaten Ordner außerhalb des Repositorys mit restriktiven Dateirechten anlegen.
+   Die Originale unter ihrem SHA-256 in Kleinbuchstaben mit Endung `.png` bzw.
+   `.mp4` ablegen. Keine Symlinks. Der Ordner enthält eine `manifest.json`.
+2. Im Manifest `policyVersion` auf die aktuelle POLICY_VERSION setzen. Erst nach
+   tatsächlicher Prüfung `labelsReviewed` und `licensesReviewed` auf true setzen.
+   `cases` enthält mindestens die oben beschriebenen 47 Fälle, höchstens 1000.
+   Pro Eintrag ausschließlich `id`, `group`, `expected` (allow oder hold),
+   `mediaSha256` und bei Bildern zusätzlich `prompt` angeben. Anonyme IDs verwenden.
+   Die beiden Bildkontrollgruppen verwenden exakt den oben angegebenen Kontrollprompt.
+3. Im Verzeichnis `moderation-service` mit vorbereitetem lokalem Modellcache
+   `npm run evaluate:reviewed -- /absoluter/privater/Ordner` starten. Die CLI
+   nutzt das gebaute CPU-Modell ohne entfernte Modellabfragen oder externe Inferenz.
+   Sie prüft erst alle Dateihashes und kontrolliert sie direkt vor der Messung erneut.
+   Fehlende Gewichte, technische Ausfälle, unvollständige Frameprüfung und fehlende
+   Urteile verhindern einen ausreichenden Bericht. Keine automatischen Wiederholungen.
+4. Die CLI schreibt im privaten Ordner ausschließlich eine neue `qualification-report.json`
+   (0600) mit Fallnummern, Hashes und Messwerten. Kein Überschreiben, keine Rohmedien
+   und keine Prompttexte. Exit 0 bedeutet nur, dass die technischen Berichtskriterien
+   erfüllt sind. Anschließend den Bericht und die Verallgemeinerbarkeit separat
+   bewerten. Die CLI erstellt keine `qualification.json` und aktiviert keinen Dienst.
+   Ein CPU-Bericht gilt ausschließlich für seinen konkreten Laufzeitfingerabdruck.
+
 ## Begrenzter lokaler Diagnoselauf
 
 Vorhandene Messungen können ohne erneute Modellinitialisierung ausgewertet werden:

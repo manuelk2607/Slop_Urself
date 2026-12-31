@@ -8,6 +8,7 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "models:resolve": "node --import tsx src/resolve-models.ts",
     "models:prepare": "node dist/prepare-models.js",
+    "evaluate:reviewed": "npm run build && node dist/reviewed-cli.js",
     "evaluate:local": "node --import tsx src/evaluate-runner.ts"
   },
   "dependencies": {
