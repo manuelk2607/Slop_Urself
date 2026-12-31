@@ -49,12 +49,23 @@
   lokaler Prüfdienst beendet. Einzelgenehmigung verbraucht.
 - Vergleichszweig 8f3bfa8 gepusht. Zehn Schritte mit 120 statt 90
   angeforderten Quotensekunden vorbereitet. 80 statt 60 Sekunden Laufzeit auf dem
-  beobachteten large-Profil, weiterhin 15 Sekunden Reserve. Vor erneutem
-  Auftrag sind eine neue Freigabe und 300/300 erforderlich.
+  beobachteten large-Profil, weiterhin 15 Sekunden Reserve.
   343 App-Tests (1 Skip), 59 Producer-Tests, 58 Moderationstests,
-  Typprüfung, Build und workerd bestanden. Nach CI 52957829062
-  zunächst nur die zwölf geprüften Dateien in Vorbereitung übertragen,
-  HF-Revision neu binden. Keine automatische Wiederholung.
+  Typprüfung, Build und workerd bestanden. CI 52957829062 erfolgreich.
+- HF-Testversion 564c1ad559de20a6d59d94364e2d7d035d20ba65 veröffentlicht,
+  12 Dateien verglichen. Laufzeit bestätigt: Modell geladen, large 80/120,
+  10 Schritte, nur Vorbereitung. bf0016d bindet diese Version im
+  Vergleichszweig. CI 52959956560 (Chromium, WebKit und safety-cpu),
+  lokale WebKit-Suite und beide Browser für die Testbildauswahl bestanden.
+- Genau ein neuer v3-Balltest bei vollen 300/300 auf Manuel260702 ist
+  genehmigt (120 angefordert, höchstens 300 Gratissekunden, keine Zahlung,
+  keine Wiederholung). Noch NICHT gestartet. Safari zeigt nach Aktualisierung
+  251/300. HF nennt 2027-01-01 06:39:36 UTC als Rücksetzzeitpunkt.
+  Danach Guthaben und beide persönlichen Sitzungen erneut prüfen, erst
+  bei 300/300 eine neue v3-Kampagne mit Manuel_Test als Host starten.
+  Keine aktive Testfreigabe im Worker, kein Tunnel, kein geplanter Neustart.
+  Weiter offen: erfolgreiche Ausgabeprüfung, Bewegungsqualität, Wertung
+  der vollständigen KI-Partie und Moderationsnachweis für Spielermedien.
 
 ## 30. Dezember – Folgearbeit zum gemessenen Mehrverbrauch
 
