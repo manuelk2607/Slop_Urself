@@ -4,7 +4,15 @@
   in ein Zeitlimit. Nun reale Wartezeit für Medien und Klick, Kontrolle der
   verstrichenen Zeit. Lokaler Build und Videotest in WebKit und Chromium grün.
   Fehlende Kennzahlen als Strich, Null bleibt Null. Ergänzter WebKit-Test grün.
-- Worker-Update erst nach neuer grüner CI. Kein neuer KI-Auftrag.
+- a5669b7 auf main, GitHub 53051937269 grün (Safety-CPU, Chromium, WebKit).
+  Worker 55b75847-83f4-43c6-85c6-0dd969b243c9 auf slopurself.maki26.workers.dev
+  mit Budgetprüfung aus 2057ea3. Release-ID und HTML/CSS/JS bytegenau bestätigt.
+  Anonym Restore und Opt-in 401 no-store ohne Cookie. Worlds/HF aktiv, KI gesperrt.
+  Kein neuer KI-Auftrag und kein Deployment des allgemeinen Producers.
+- Nächste Schritte: freiwilliges echtes HF-Opt-in nach neuer Worlds-Sitzung und
+  Tokenablauf prüfen. Für allgemeine KI fachlich geprüfte rechtmäßige Testmedien,
+  qualifizierten Moderationsdienst und produktionsnahen allgemeinen Wan-Test
+  mit Kontingentvergleich beider Konten nachweisen. E96D gilt nur für das Ballmotiv.
 
 ## 31. Dezember – Persönliches Gratisbudget im allgemeinen offiziellen Wan-Pfad
 - Vor dem Upload sind eine bestätigte persönliche Gratisidentität, 300 s
