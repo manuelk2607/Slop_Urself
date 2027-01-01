@@ -5,10 +5,10 @@
   Anonymer Namensabgleich mit ZIP-Verzeichnissen bitmind/SafeSora-Label d1f3c740.
   Nach Filter ausschließlich Gewalt und Ausschluss sensibler Textmarker 229 Treffer.
   Namensgleichheit bestätigt keine Bytegleichheit. Keine Rechte übertragen.
-- Temporäre Containerprüfung: je zwei kurze Stichproben VideoCrafter2 (16 Frames)
-  und Hotshot-XL (8 Frames). Alle neun FullJourney-Kandidaten per ffprobe:
+- Containerprüfung aller 229 Kandidaten abgeschlossen. 182 VideoCrafter2 (1,6 s, 16 Frames)
+  und 38 Hotshot-XL (1 s, 8 Frames). Alle neun FullJourney-Kandidaten per ffprobe:
   zwei 64 Frames, sieben mit Ton und über neun Sekunden. Kein unveränderter Treffer
-  in dieser Auswahl. Lokal nur Referenzen in Moderationspruefung/SafeSora-Metadaten.json.
+  in dieser Auswahl. 216 weitere ffprobe-Ergebnisse unter .local/audit-tests/meta-only-*.json. Neun FullJourney-Referenzen in Moderationspruefung/SafeSora-Metadaten.json.
   Für stumme Ausschnitte wären gesonderte Rechteprüfung und erneute inhaltliche
   Einzelbewertung notwendig. Kein Import in die Freigabe, kein GPU-Auftrag.
 
