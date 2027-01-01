@@ -1,4 +1,12 @@
 # Slop Urself – Worlds-Integration
+## SafeSora – lokale Ausschnitte nach Betreiberauftrag
+- .local/Moderationspruefung/SafeSora-5s im ursprünglichen Projekt. Sieben
+  stumme Mittelausschnitte je 80 Quellframes bei 16 fps, genau 5 s. Clip 03
+  zweifache Geschwindigkeit, übrige Faktor 16/15. Container, Hashes und alle
+  560 Frames per Mediendecoder geprüft. KI-Sichtprüfung anhand Frameübersichten
+  in Bewertung.csv: sechs zulassen, Clip 05 sperren. Keine Messung des Diensts.
+  Originalgleichheit und Einzelrechte offen. Kein Import in die Freigabe.
+
 ## SafeSora-Label – Einzelentscheidungen, keine Freigabe
 - Anders als die frühere Paarprüfung enthält PKU-Alignment/SafeSora-Label
   ebe40732 separate video_labels und is_safe. 57333 Datensätze, CC BY-NC 4.0.
