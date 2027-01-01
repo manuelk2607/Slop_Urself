@@ -1,4 +1,17 @@
 # Slop Urself – Worlds-Integration
+## SafeSora-Label – Einzelentscheidungen, keine Freigabe
+- Anders als die frühere Paarprüfung enthält PKU-Alignment/SafeSora-Label
+  ebe40732 separate video_labels und is_safe. 57333 Datensätze, CC BY-NC 4.0.
+  Anonymer Namensabgleich mit ZIP-Verzeichnissen bitmind/SafeSora-Label d1f3c740.
+  Nach Filter ausschließlich Gewalt und Ausschluss sensibler Textmarker 229 Treffer.
+  Namensgleichheit bestätigt keine Bytegleichheit. Keine Rechte übertragen.
+- Temporäre Containerprüfung: je zwei kurze Stichproben VideoCrafter2 (16 Frames)
+  und Hotshot-XL (8 Frames). Alle neun FullJourney-Kandidaten per ffprobe:
+  zwei 64 Frames, sieben mit Ton und über neun Sekunden. Kein unveränderter Treffer
+  in dieser Auswahl. Lokal nur Referenzen in Moderationspruefung/SafeSora-Metadaten.json.
+  Für stumme Ausschnitte wären gesonderte Rechteprüfung und erneute inhaltliche
+  Einzelbewertung notwendig. Kein Import in die Freigabe, kein GPU-Auftrag.
+
 ## Offene Quelle VHD11K, Revision 910acf34
 - https://huggingface.co/datasets/denny3388/VHD11K, Croissant-Metadaten
   cc-by-nc-sa-4.0. Nur anonym gelesen. Annotationsverfahren mit Modellen,
