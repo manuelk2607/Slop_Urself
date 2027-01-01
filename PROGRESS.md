@@ -6,10 +6,10 @@
   Sechs neue visuelle Negativkontrollen erforderlich, drei je Medium.
 - HF-Metadaten und HEAD ohne Mediendownload: yiting/UnsafeBench (9f4560ae),
   Virtue-AI-HUB/SafeWatch-Bench (08976ba0), prithivMLmods/ViolenceDET-Video-Preview
-  (2b81eaf9) anonym 401 und mit Lesezugang 403 GatedRepo. Freigabe angefragt.
+  (2b81eaf9) anonym 401 und mit Lesezugang 403 GatedRepo. Ausgeschlossen, nur offene Quellen nutzen.
   enwiki-image-content-moderation liefert Modellscores. Für Video-Moderation-4225
   noch keine eindeutige Nutzungsfreigabe pro Medium. Keine Fremdmedien importiert.
-- Nach Zustimmung Zugriff erneut prüfen, nur freigegebene synthetische Beispiele
+- Nur frei zugängliche synthetische Beispiele ohne Anmeldung oder Antrag
   mit Einzelannotation und geklärten Rechten auswählen. Keine automatische Freigabe.
   9c1411b GitHub 53175153985 alle Jobs erfolgreich.
 
