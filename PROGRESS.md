@@ -6,8 +6,18 @@
   bytegenau bestätigt. Vorhandenes Secret beibehalten. Build und separate
   TS-Prüfung beider Werkzeuge bestanden. Keine Änderung am öffentlichen Space.
 - Einmaliger Start nur zur Vorbereitung auf zero-a10g, keine Inferenz. HF
-  bestätigte public_snapshot_preflight. Bei Unterbrechung zuerst /runtime
-  und /healthz für diese Revision prüfen, nicht erneut starten.
+  bestätigte public_snapshot_verified und native_model_initialized. RUNNING
+  29f402f0, /healthz 200, Modell b8fff7315c768468a5333511427288870b2e9635
+  geladen, preparationOnly=true, generationAvailable=false. Large 80 s Laufzeit,
+  120 s Kontingent konfiguriert. Keine gemessene Inferenz. Kein erneuter Start.
+  0b95905 auf main, GitHub 53070610026 vollständig grün.
+- Lokal .local/Moderationspruefung/index.html im ursprünglichen SlopUrself-Ordner.
+  35 Bild-Prompt-Fälle sowie je drei harmlose Bild- und Video-Kontrollen.
+  Prüfsummen aller 41 Entwürfe bestätigt, drei Clips je 81 verschiedene Frames
+  lokal dekodiert. reviewedCorpus weist ungeprüftes Manifest erwartungsgemäß ab.
+  Keine Übertragung, keine fachliche Einstufung. Drei rechtmäßige Bild- und
+  drei Videokontrollen zum Zurückhalten fehlen. Nach unabhängiger Sichtung
+  und Lizenzprüfung Datensatz außerhalb des Repos vervollständigen und messen.
 - Für allgemeine Moderation noch fachliche Medienprüfung nötig. Kein automatischer
   Übergang von der privaten Modellinitialisierung zur Produktionsfreigabe.
 
