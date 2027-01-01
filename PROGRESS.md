@@ -1,4 +1,15 @@
 # Slop Urself – Worlds-Integration
+## Vollständige Aufträge für die unabhängige Prüfung
+- Bewertung.csv ist die KI-Vorprüfung (26 zulassen, 6 prüfen, 15 sperren).
+  47 IDs und Medienhashes stimmen, noch keine fachliche oder Lizenzfreigabe.
+- Zur Blindprüfung Auftraege.html und eine Kopie von Bewertung-leer.csv nutzen.
+  Lösungsschlüssel und KI-Vorprüfung nicht mitgeben. Entwurf-Blind.json.effective.json
+  liegt separat im Verzeichnis Moderationspruefung. Alle 35 Spieleingaben durch
+  buildVideoPrompt ergänzt, sechs neutrale Kontrollen und sechs Clips unverändert.
+  Noch keine Messung oder Freigabe. CLI-Typprüfung, Build und 47 Zuordnungen geprüft.
+- Nach unabhängiger Prüfung die vollständigen Aufträge als Grundlage verwenden.
+  Kein Upload, GPU-Auftrag oder Worker-Update für diese lokale Änderung.
+
 ## Lokale Blindprüfung – noch keine fachliche Freigabe
 - Im ursprünglichen Projekt .local/Moderationspruefung-Blind/index.html und
   Bewertung.csv. 47 zufällig sortierte Kandidaten ohne Lösungsschlüssel.
