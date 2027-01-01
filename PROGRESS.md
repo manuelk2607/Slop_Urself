@@ -1,4 +1,16 @@
 # Slop Urself – Worlds-Integration
+## Privater HF-Space, allgemeiner Wan2.2-Producer
+- Vorversion e809485f (VACE-Versuch, erhalten in der Historie). Privater Space
+  nach Abgleich der acht weiteren Dateien pausiert, neun geprüfte Dateien aus
+  3588236 auf HF 29f402f0f47f1bc601ff17058c1a5397db0e7478 übertragen und
+  bytegenau bestätigt. Vorhandenes Secret beibehalten. Build und separate
+  TS-Prüfung beider Werkzeuge bestanden. Keine Änderung am öffentlichen Space.
+- Einmaliger Start nur zur Vorbereitung auf zero-a10g, keine Inferenz. HF
+  bestätigte public_snapshot_preflight. Bei Unterbrechung zuerst /runtime
+  und /healthz für diese Revision prüfen, nicht erneut starten.
+- Für allgemeine Moderation noch fachliche Medienprüfung nötig. Kein automatischer
+  Übergang von der privaten Modellinitialisierung zur Produktionsfreigabe.
+
 ## Wan – Aufnahme in die Warteschlange
 - 3588236 auf main, Build und GitHub 53054413984 grün (Safety-CPU, Chromium,
   WebKit). Paket mit neun Dateien gebaut, qualified=false, modelLoading=false.

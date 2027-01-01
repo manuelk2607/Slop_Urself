@@ -7,7 +7,7 @@ const repo='Manuel2607/SlopUrself-Wan22-GPU-Test';
 const flag=process.argv.indexOf('--revision');
 const revision=flag<0?'':process.argv[flag+1];
 if(!process.argv.includes('--prepare-free-remote-only')||!revision||!/^[a-f0-9]{40}$/.test(revision))throw new Error('Explicit remote-only approval and --revision are required');
-const env=dotenv.parse(await readFile('.env.local'));
+const env=dotenv.parse(await readFile(process.env.SLOP_LOCAL_ENV_FILE||'.env.local'));
 if(!env.HF_DEPLOY_TOKEN)throw new Error('Missing scoped deployment credential; never send credentials in chat');
 async function api(path:string,init:RequestInit={}){
     const response=await fetch(`https://huggingface.co/api/spaces/${repo}${path}`,{...init,redirect:'error',
@@ -23,13 +23,14 @@ function assertPaused(metadata:Metadata){
         throw new Error('Expected the reviewed private paused source on existing free ZeroGPU hardware; no change made to hardware or storage');
 }
 assertPaused(await(await api('')).json() as Metadata);
-for(const name of ['app.py','prepare_official.py','official.py']){
-    const remote=await fetch(`https://huggingface.co/spaces/${repo}/resolve/${revision}/${name}`,{
+for(const name of ['app.py','prepare_official.py','official.py','jobs.py','producer.py','official-model-lock.json','SPACE-README.md','requirements-space.txt','requirements-space-bootstrap.txt']){
+    const target=({'SPACE-README.md':'README.md','requirements-space.txt':'pre-requirements.txt','requirements-space-bootstrap.txt':'requirements.txt'} as Record<string,string>)[name]||name;
+    const remote=await fetch(`https://huggingface.co/spaces/${repo}/resolve/${revision}/${target}`,{
         redirect:'error',headers:{authorization:`Bearer ${env.HF_DEPLOY_TOKEN}`},signal:AbortSignal.timeout(15_000)});
-    if(!remote.ok||Number(remote.headers.get('content-length'))>100_000){await remote.body?.cancel();throw new Error('Remote preparation source unavailable');}
+    if(!remote.ok||Number(remote.headers.get('content-length'))>512_000){await remote.body?.cancel();throw new Error('Remote preparation source unavailable');}
     const bytes=Buffer.from(await remote.arrayBuffer());
     const local=await readFile(`wan-service/${name}`);
-    if(bytes.length>100_000||createHash('sha256').update(bytes).digest('hex')!==createHash('sha256').update(local).digest('hex'))
+    if(bytes.length>512_000||createHash('sha256').update(bytes).digest('hex')!==createHash('sha256').update(local).digest('hex'))
         throw new Error('Remote preparation source must match the locally reviewed package');
 }
 // The public app must independently remain blocked, even if this Space is
@@ -50,5 +51,5 @@ const evidence={space:repo,sourceRevision:revision,requestedHardware:'zero-a10g'
     preparationOnly:true,localWeightDownloads:0,inferenceRequests:0,gpuCalls:0,qualified:false,
     storage:'Existing ephemeral Space filesystem only; no storage service requested',
     next:'Read native preflight/download/hash/init events; a restart acknowledgement is not successful model initialization'};
-await writeFile('.local/audit-tests/wan-native-preparation-2026-11-01.json',JSON.stringify(evidence,null,2)+'\n',{mode:0o600});
+await writeFile(`.local/audit-tests/wan-native-preparation-${revision}.json`,JSON.stringify(evidence,null,2)+'\n',{mode:0o600});
 console.info(JSON.stringify(evidence));
