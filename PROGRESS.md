@@ -1,4 +1,15 @@
 # Slop Urself – Worlds-Integration
+## Visuelle Vorprüfung – lokale Kandidaten
+- VHD11K-Bewertung.csv in der bisherigen privaten Moderationspruefung. 73/73
+  Bildvorschauen einzeln bewertet, 4 Sperrvorschläge (09, 19, 23, 39) vergrößert
+  geprüft, 61 unklar, 8 zulassen. IDs, CSV und 73 verschiedene SHA256 geprüft.
+- Hemgg/SafeSora-Label-2 7fa961d2, Batches 053–101. Neun weitere Ausschnitte
+  gesichtet. SafeSora-Zusatz/Extra-01 und Extra-03 als Sperrkandidaten wegen
+  drastischer Verletzungen neben Clip-05. Je 5 s stumm, H.264, 15 auf 16 fps,
+  je 80 verschiedene Frames im Projektdecoder und Frameübersichten geprüft.
+- Keine eindeutige Angriffshandlung aus den zwei Ausschnitten ableitbar.
+  Nächster Schritt: unabhängige fachliche Prüfung der Grenzfälle und Sperrgründe,
+  Einzelrechte und Originalabgleich vor Übernahme. Keine Dienstmessung oder Freigabe.
 ## SafeSora – lokale Ausschnitte nach Betreiberauftrag
 - .local/Moderationspruefung/SafeSora-5s im ursprünglichen Projekt. Sieben
   stumme Mittelausschnitte je 80 Quellframes bei 16 fps, genau 5 s. Clip 03
