@@ -1,4 +1,17 @@
 # Slop Urself – Worlds-Integration
+## Offene Quelle VHD11K, Revision 910acf34
+- https://huggingface.co/datasets/denny3388/VHD11K, Croissant-Metadaten
+  cc-by-nc-sa-4.0. Nur anonym gelesen. Annotationsverfahren mit Modellen,
+  keine unabhängige Freigabe einzelner Fälle. 10000 Bild- und 1000 Videozeilen
+  mit ZIP-Verzeichnissen abgeglichen. Filter synthetisch, yes, graphic violence,
+  Ausschluss sensibler Dateinamensmarker. Keine Zusicherung zum Bildinhalt.
+- 73 Bildkandidaten als lokale Zeilenreferenzen unter Moderationspruefung/
+  VHD11K-Kandidaten.json. Keine Freigabe, keine Bilddateien importiert.
+  12 ausgewählte MP4-Einträge per Bytebereich flüchtig für Containerdaten
+  gelesen. 7 x 2 s / 16 Frames, 3 x 1,994 s / 46, 2 x 4 s / 32. Alle zu kurz.
+  Keine Clips gespeichert oder gestreckt. Weiter separate offene Videoquelle
+  und unabhängige Einzelprüfung nötig. Kein GPU-Auftrag, Produktion gesperrt.
+
 ## Betreiberentscheid und externe Kontrollmedien
 - Aktuell Bewertung.csv und Betreiber-Entwurf.json. 32 zulassen, 15 sperren
   (nur Textabsichten). Zustimmung zur Nutzung der 47 synthetischen Testfälle,
