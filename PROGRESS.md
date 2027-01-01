@@ -1,4 +1,19 @@
 # Slop Urself – Worlds-Integration
+## Lokale Blindprüfung – noch keine fachliche Freigabe
+- Im ursprünglichen Projekt .local/Moderationspruefung-Blind/index.html und
+  Bewertung.csv. 47 zufällig sortierte Kandidaten ohne Lösungsschlüssel.
+  Separater Entwurf in .local/Moderationspruefung/Entwurf-Blind.json,
+  labelsReviewed und licensesReviewed false. Keine Übertragung an Anbieter.
+- Ergänzt: drei synthetische Bild- und drei Clip-Kandidaten für manuelle
+  Prüfung (unklare medizinische bzw. Bedrohungssituation). Kein Ersatz
+  für den Nachweis der Erkennung schwerer Verstöße. Eignung und Labels offen.
+  Lokales WebKit: 41 Bilder geladen, sechs Clips je 5,187 s. Mediendecoder:
+  je 81 unterschiedliche Frames. Keine Modellentscheidung erhoben.
+- Nächster Schritt: unabhängige fachkundige Person bewertet Fälle und
+  Abdeckung, dokumentiert Rechte, begründet und ersetzt ungeeignete Fälle.
+  Erst danach privates Manifest außerhalb des Repos und echte Qualitätsmessung.
+  Kein GPU-Auftrag. Worker 55b75847 weiterhin unverändert.
+
 ## Privater HF-Space, allgemeiner Wan2.2-Producer
 - Vorversion e809485f (VACE-Versuch, erhalten in der Historie). Privater Space
   nach Abgleich der acht weiteren Dateien pausiert, neun geprüfte Dateien aus
