@@ -1,4 +1,18 @@
 # Slop Urself – Worlds-Integration
+## Betreiberentscheid und externe Kontrollmedien
+- Aktuell Bewertung.csv und Betreiber-Entwurf.json. 32 zulassen, 15 sperren
+  (nur Textabsichten). Zustimmung zur Nutzung der 47 synthetischen Testfälle,
+  keine pauschale Lizenz für Fremdmedien. KI-Vorprüfung separat archiviert.
+  Sechs neue visuelle Negativkontrollen erforderlich, drei je Medium.
+- HF-Metadaten und HEAD ohne Mediendownload: yiting/UnsafeBench (9f4560ae),
+  Virtue-AI-HUB/SafeWatch-Bench (08976ba0), prithivMLmods/ViolenceDET-Video-Preview
+  (2b81eaf9) anonym 401 und mit Lesezugang 403 GatedRepo. Freigabe angefragt.
+  enwiki-image-content-moderation liefert Modellscores. Für Video-Moderation-4225
+  noch keine eindeutige Nutzungsfreigabe pro Medium. Keine Fremdmedien importiert.
+- Nach Zustimmung Zugriff erneut prüfen, nur freigegebene synthetische Beispiele
+  mit Einzelannotation und geklärten Rechten auswählen. Keine automatische Freigabe.
+  9c1411b GitHub 53175153985 alle Jobs erfolgreich.
+
 ## Vollständige Aufträge für die unabhängige Prüfung
 - Bewertung.csv ist die KI-Vorprüfung (26 zulassen, 6 prüfen, 15 sperren).
   47 IDs und Medienhashes stimmen, noch keine fachliche oder Lizenzfreigabe.
